@@ -70,6 +70,9 @@ crashlytics-build.properties
 # Test results
 /TestResults/
 
+# Unity 6.3 Android native build intermediates
+/.utmp/
+
 # OS files
 .DS_Store
 Thumbs.db
