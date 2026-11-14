@@ -3,6 +3,8 @@
     "rootNamespace": "IronLiturgy.Tests",
     "references": [
         "IronLiturgy.Core",
+        "IronLiturgy.Mech",
+        "Unity.XR.CoreUtils",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
