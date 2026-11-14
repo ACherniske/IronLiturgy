@@ -1,0 +1,82 @@
+using UnityEngine;
+
+namespace IronLiturgy.Mech
+{
+    /// <summary>
+    /// Procedural placeholder sounds for the mech's drive feedback, so the greybox needs no
+    /// audio assets. Each clip is built once in Awake; swap in recorded sounds later.
+    /// </summary>
+    public static class MechSounds
+    {
+        const int Rate = 44100;
+
+        /// <summary>Turn in place: one foot setting down, a dull thump with a short metal clank.</summary>
+        public static AudioClip Footfall()
+        {
+            var rng = new System.Random(379);
+            return Build("Footfall", 0.35f, t =>
+            {
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(70f, 40f, t / 0.35f) * t) * Mathf.Exp(-t * 11f);
+                float clank = Mathf.Sin(2f * Mathf.PI * 380f * t) * Mathf.Exp(-t * 35f);
+                float grit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 45f);
+                return 0.75f * body + 0.15f * clank + 0.2f * grit;
+            });
+        }
+
+        /// <summary>Snap turn: a low, heavy thud of a pivot spike hitting the ground.</summary>
+        public static AudioClip SpikeSlam()
+        {
+            var rng = new System.Random(45);
+            return Build("SpikeSlam", 0.3f, t =>
+            {
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(90f, 45f, t / 0.3f) * t);
+                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 60f);
+                return Mathf.Exp(-t * 14f) * (0.8f * body + 0.4f * crack);
+            });
+        }
+
+        /// <summary>Roller dash: a whine that spins up, holds, and winds down over the dash.</summary>
+        public static AudioClip RollerWhine()
+        {
+            const float length = 1.5f;
+            var rng = new System.Random(15);
+            float phase = 0f;
+            return Build("RollerWhine", length, t =>
+            {
+                float u = t / length;
+                float freq = Mathf.Lerp(220f, 760f, Mathf.Clamp01(u * 3f)) - 200f * Mathf.Clamp01((u - 0.7f) / 0.3f);
+                phase += 2f * Mathf.PI * freq / Rate;
+                float saw = 2f * (phase / (2f * Mathf.PI) % 1f) - 1f;
+                float grind = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float envelope = Mathf.Clamp01(t / 0.05f) * Mathf.Clamp01((length - t) / 0.3f);
+                return envelope * (0.35f * saw + 0.25f * Mathf.Sin(phase * 0.5f) + 0.12f * grind);
+            });
+        }
+
+        /// <summary>Refused dash: a harsh, stuttering overheat buzz.</summary>
+        public static AudioClip OverheatBuzz()
+        {
+            return Build("OverheatBuzz", 0.4f, t =>
+            {
+                float square = Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 110f * t));
+                float gate = Mathf.Sin(2f * Mathf.PI * 12f * t) > -0.2f ? 1f : 0f;
+                float envelope = Mathf.Clamp01(t / 0.01f) * Mathf.Clamp01((0.4f - t) / 0.05f);
+                return envelope * gate * 0.45f * square;
+            });
+        }
+
+        static AudioClip Build(string name, float length, System.Func<float, float> sample)
+        {
+            int n = Mathf.CeilToInt(Rate * length);
+            var data = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                data[i] = Mathf.Clamp(sample((float)i / Rate), -1f, 1f);
+            }
+
+            var clip = AudioClip.Create(name, n, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+    }
+}

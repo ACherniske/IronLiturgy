@@ -24,13 +24,18 @@ namespace IronLiturgy.Core
         private readonly ThresholdTrigger _snapTrigger = new ThresholdTrigger(0.75f, 0.25f);
 
         /// <summary>Snap or smooth turning.</summary>
-        public TurnMode Mode { get; set; } = TurnMode.Snap;
+        public TurnMode Mode { get; set; } = TurnMode.Smooth;
 
         /// <summary>Degrees turned by one snap.</summary>
         public float SnapDegrees { get; set; } = 45f;
 
-        /// <summary>Smooth turning speed at full stick (degrees per second).</summary>
-        public float SmoothDegreesPerSecond { get; set; } = 90f;
+        /// <summary>Smooth turning speed at full stick (degrees per second). Kept slow: a heavy machine, and gentler on comfort.</summary>
+        public float SmoothDegreesPerSecond { get; set; } = 35f;
+
+        /// <summary>Seconds for a smooth turn to spin up from rest to full rate (and to wind down); 0 is instant.</summary>
+        public float SmoothEaseSeconds { get; set; } = 0.25f;
+
+        private float _smoothRate;   // current smooth turn rate, degrees per second
 
         /// <summary>
         /// Feed this frame's stick value (-1 left .. +1 right). Returns the yaw change in
@@ -43,12 +48,12 @@ namespace IronLiturgy.Core
                 return _snapTrigger.Update(Math.Abs(stickX)) ? Math.Sign(stickX) * SnapDegrees : 0f;
             }
 
-            if (Math.Abs(stickX) < SmoothDeadzone)
-            {
-                return 0f;
-            }
-
-            return stickX * SmoothDegreesPerSecond * dt;
+            float target = Math.Abs(stickX) < SmoothDeadzone ? 0f : stickX * SmoothDegreesPerSecond;
+            float maxChange = SmoothEaseSeconds > 0f
+                ? SmoothDegreesPerSecond / SmoothEaseSeconds * dt
+                : float.PositiveInfinity;
+            _smoothRate = SpeedRamp.Step(_smoothRate, target, maxChange);
+            return _smoothRate * dt;
         }
     }
 }
