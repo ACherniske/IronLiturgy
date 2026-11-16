@@ -36,6 +36,15 @@ namespace IronLiturgy.Mech
             {
                 Recenter();
             }
+
+            // Polled here rather than in a callback, so this sees the same "stick held" as
+            // AimController (both run after XRI updates the grab): on the frame the stick is
+            // grabbed or let go, B goes to exactly one of the view recenter or the torso return.
+            if (recenterAction != null && recenterAction.action.WasPressedThisFrame()
+                && !(aimStick != null && aimStick.IsHeld))
+            {
+                Recenter();
+            }
         }
 
         // Over Link the first tracked head pose arrives about a second after Play; before that
@@ -51,21 +60,7 @@ namespace IronLiturgy.Mech
 
         void OnEnable()
         {
-            if (recenterAction == null) return;
-            recenterAction.action.performed += OnRecenterPressed;
-            recenterAction.action.Enable();
-        }
-
-        void OnDisable()
-        {
-            if (recenterAction == null) return;
-            recenterAction.action.performed -= OnRecenterPressed;
-        }
-
-        void OnRecenterPressed(InputAction.CallbackContext _)
-        {
-            if (aimStick != null && aimStick.IsHeld) return;
-            Recenter();
+            if (recenterAction != null) recenterAction.action.Enable();
         }
 
         public void Recenter()

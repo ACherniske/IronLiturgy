@@ -67,8 +67,13 @@ namespace IronLiturgy.Core
 
             // Pushing into a stop is the pilot taking the torso back; otherwise a return heads home.
             if (YawPinned) Returning = false;
+
+            // A swing past centre ends once the torso stops heading home (it may come to rest
+            // just short of centre, and then winds home as a normal return).
+            if (_swingPast && Math.Sign(TwistRate) != -Math.Sign(Twist)) _swingPast = false;
+
             float target = YawPinned ? sx * TwistDegreesPerSecond
-                : Returning ? -Math.Sign(Twist) * TwistDegreesPerSecond
+                : Returning && !_swingPast ? -Math.Sign(Twist) * TwistDegreesPerSecond
                 : 0f;
             float accel = TwistEaseSeconds > 0f ? TwistDegreesPerSecond / TwistEaseSeconds : float.PositiveInfinity;
             float rate = SpeedRamp.Step(TwistRate, target, accel * dt);
@@ -76,7 +81,7 @@ namespace IronLiturgy.Core
             // (a) Wind down onto the stop: no faster than the ease could brake from.
             if (rate != 0f)
             {
-                bool homing = Returning && Math.Sign(rate) == -Math.Sign(Twist);
+                bool homing = Returning && !_swingPast && Math.Sign(rate) == -Math.Sign(Twist);
                 float left = homing ? Math.Abs(Twist)
                     : rate > 0f ? TwistLimit - Twist : TwistLimit + Twist;
                 float brakeCap = float.IsPositiveInfinity(accel)
@@ -97,8 +102,13 @@ namespace IronLiturgy.Core
             float before = Twist;
             float next = Twist + rate * dt;
 
+            // A swing past carries on over centre and comes back from the other side.
+            if (_swingPast && next != 0f && Math.Sign(next) != Math.Sign(before))
+            {
+                _swingPast = false;
+            }
             // A return lands exactly on centre and stops there (the brake leaves a hair to cover).
-            if (Returning && (next == 0f || Math.Sign(next) != Math.Sign(before)))
+            else if (Returning && (next == 0f || Math.Sign(next) != Math.Sign(before)))
             {
                 Twist = 0f;
                 TwistRate = 0f;
@@ -117,11 +127,23 @@ namespace IronLiturgy.Core
         /// <summary>
         /// Winds the torso back to 0 at the twist rate, with the same ease and braking, and
         /// stops exactly there. Pushing the arm into a yaw stop hands control back to the stick.
+        /// If the torso is already swinging home too fast to stop on centre, it eases down,
+        /// swings a little past, and comes back, rather than braking harder than the ease.
         /// </summary>
         public void ReturnToCentre()
         {
-            if (Twist != 0f) Returning = true;
+            if (Twist == 0f || Returning) return;
+            Returning = true;
+
+            // Already heading home too fast to stop on centre: braking hard would jolt the view,
+            // so ease down at the normal rate, swing a little past, and come back.
+            float accel = TwistEaseSeconds > 0f ? TwistDegreesPerSecond / TwistEaseSeconds : float.PositiveInfinity;
+            _swingPast = !float.IsPositiveInfinity(accel)
+                && Math.Sign(TwistRate) == -Math.Sign(Twist)
+                && TwistRate * TwistRate / (2f * accel) > Math.Abs(Twist);
         }
+
+        bool _swingPast;
 
         /// <summary>An aim pulled inside the arm's yaw and pitch window (the arm itself does not move).</summary>
         public Vector2 Clamp(Vector2 aim)

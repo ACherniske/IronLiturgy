@@ -211,6 +211,150 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(45f, s.Twist, 1e-4);
         }
 
+        /// <summary>
+        /// Biggest one-frame twist-rate change a return may make at dt 0.02: the ease (120 deg/s^2,
+        /// 2.4 per frame), and on the last frame onto centre the discrete brake's final step,
+        /// which is at most (1 + sqrt 5) times that.
+        /// </summary>
+        private const float MaxBrakeStep = 3.3f * 2.4f;
+
+        /// <summary>
+        /// Runs a return with the stick let go until it lands (or <paramref name="frames"/> run out)
+        /// and reports the twist range, the fastest twist rate and the biggest one-frame rate change.
+        /// </summary>
+        private static (float min, float max, float maxRate, float maxStep) RunReturn(
+            AimSwing s, float dt, int frames, float hull = 0f)
+        {
+            float min = s.Twist, max = s.Twist, maxRate = 0f, maxStep = 0f;
+            for (int i = 0; i < frames && s.Returning; i++)
+            {
+                float rateBefore = s.TwistRate;
+                s.Update(Vector2.zero, hull, dt);
+                min = Mathf.Min(min, s.Twist);
+                max = Mathf.Max(max, s.Twist);
+                maxRate = Mathf.Max(maxRate, Mathf.Abs(s.TwistRate));
+                maxStep = Mathf.Max(maxStep, Mathf.Abs(s.TwistRate - rateBefore));
+            }
+            return (min, max, maxRate, maxStep);
+        }
+
+        [Test]
+        public void Return_FromTheLeft_LandsOnZero()
+        {
+            var s = new AimSwing();
+            s.SetAim(new Vector2(-20f, 0f));
+            for (int i = 0; i < 200; i++) s.Update(-Right, 0f, 0.02f);
+            for (int i = 0; i < 20; i++) s.Update(Vector2.zero, 0f, 0.02f);
+            Assert.AreEqual(-45f, s.Twist, 1e-4);
+
+            s.ReturnToCentre();
+            var r = RunReturn(s, 0.02f, 300);
+            Assert.LessOrEqual(r.max, 0f, "never overshoots past centre");
+            Assert.AreEqual(0f, s.Twist);
+            Assert.IsFalse(s.Returning);
+        }
+
+        [Test]
+        public void Return_OnLongFrames_LandsOnZero_WithoutOvershoot()
+        {
+            foreach (float dt in new[] { 0.1f, 0.25f, 0.5f, 1f })
+            {
+                var s = TwistedRight();
+                s.ReturnToCentre();
+                var r = RunReturn(s, dt, 50);
+                Assert.GreaterOrEqual(r.min, 0f, $"dt {dt}: never overshoots past centre");
+                Assert.LessOrEqual(r.maxRate, 30f + 1e-4f, $"dt {dt}");
+                Assert.AreEqual(0f, s.Twist, $"dt {dt}");
+                Assert.IsFalse(s.Returning, $"dt {dt}");
+            }
+        }
+
+        [Test]
+        public void Return_WithInstantEase_LandsOnZero()
+        {
+            var s = new AimSwing { TwistEaseSeconds = 0f };
+            s.SetAim(new Vector2(20f, 0f));
+            for (int i = 0; i < 100; i++) s.Update(Right, 0f, 0.02f);
+            s.Update(Vector2.zero, 0f, 0.02f);
+            Assert.AreEqual(45f, s.Twist, 1e-4);
+
+            s.ReturnToCentre();
+            var r = RunReturn(s, 0.02f, 300);
+            Assert.GreaterOrEqual(r.min, 0f);
+            Assert.AreEqual(0f, s.Twist);
+            Assert.IsFalse(s.Returning);
+        }
+
+        [Test]
+        public void Return_StartedWhileTurningAway_EasesBackAndLands()
+        {
+            var s = Pinned();
+            for (int i = 0; i < 30; i++) s.Update(Right, 0f, 0.02f);
+            float start = s.Twist;
+            Assert.AreEqual(30f, s.TwistRate, 1e-4);
+
+            s.ReturnToCentre();
+            var r = RunReturn(s, 0.02f, 300);
+            Assert.LessOrEqual(r.max, start + 3.75f + 1e-3f, "coasts no further than the ease allows");
+            Assert.LessOrEqual(r.maxStep, MaxBrakeStep, "never brakes harder than the ease");
+            Assert.AreEqual(0f, s.Twist);
+            Assert.IsFalse(s.Returning);
+        }
+
+        [Test]
+        public void Return_CarriesOn_OnceTheHullStopsTurning()
+        {
+            var s = TwistedRight();
+            s.ReturnToCentre();
+            for (int i = 0; i < 25; i++) s.Update(Vector2.zero, -35f, 0.02f);
+            Assert.AreEqual(45f, s.Twist, 1e-4);
+
+            RunReturn(s, 0.02f, 300);
+            Assert.AreEqual(0f, s.Twist);
+            Assert.IsFalse(s.Returning);
+        }
+
+        [Test]
+        public void Return_StartedFastNearCentre_EasesDownInsteadOfBraking()
+        {
+            // Torso swinging home at full rate, 3 deg from centre: too fast to stop on centre
+            // (easing down from 30 deg/s at 120 deg/s^2 takes 3.75 deg).
+            var s = TwistedRight();
+            for (int i = 0; i < 300 && s.Twist > 3f; i++) s.Update(-Right, 0f, 0.02f);
+            Assert.AreEqual(-30f, s.TwistRate, 1e-4);
+            float start = s.Twist;
+
+            s.ReturnToCentre();
+            float before = s.TwistRate;
+            s.Update(Vector2.zero, 0f, 0.02f);
+            Assert.LessOrEqual(Mathf.Abs(s.TwistRate - before), 2.4f + 1e-3f, "the first frame eases, it does not brake");
+
+            var r = RunReturn(s, 0.02f, 300);
+            Assert.LessOrEqual(r.maxStep, MaxBrakeStep, "never brakes harder than the ease");
+            Assert.Less(r.min, 0f, "swings a little past centre");
+            Assert.GreaterOrEqual(r.min, start - 3.75f, "but no further than easing down takes");
+            Assert.AreEqual(0f, s.Twist);
+            Assert.IsFalse(s.Returning);
+        }
+
+        [Test]
+        public void Return_SwingingPast_StalledByTheHull_StillLandsOnZero()
+        {
+            var s = TwistedRight();
+            for (int i = 0; i < 300 && s.Twist > 3f; i++) s.Update(-Right, 0f, 0.02f);
+            s.ReturnToCentre();
+            s.Update(Vector2.zero, 0f, 0.02f);
+
+            // The hull pivots left at the comfort cap: the torso gives way and stops short of centre.
+            for (int i = 0; i < 10; i++) s.Update(Vector2.zero, -35f, 0.02f);
+            Assert.AreEqual(0f, s.TwistRate);
+            Assert.Greater(s.Twist, 0f);
+
+            RunReturn(s, 0.02f, 300);
+            Assert.AreEqual(0f, s.Twist, "winds home once the hull stops");
+            Assert.IsFalse(s.Returning);
+        }
+
         [Test]
         public void Return_AtCentre_DoesNothing()
         {

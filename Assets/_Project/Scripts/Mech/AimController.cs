@@ -148,6 +148,7 @@ namespace IronLiturgy.Mech
             // A paused frame moves nothing (and the hull's rate below would divide by 0).
             if (!(dt > 0f))
             {
+                Input = default;   // a press from before the pause must not repeat every paused frame
                 return;
             }
 
