@@ -147,6 +147,90 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(new Vector2(-20f, 20f), s.Aim);
         }
 
+        /// <summary>A swing with the torso twisted to +45 and the stick let go.</summary>
+        private static AimSwing TwistedRight()
+        {
+            var s = Pinned();
+            for (int i = 0; i < 200; i++) s.Update(Right, 0f, 0.02f);
+            for (int i = 0; i < 20; i++) s.Update(Vector2.zero, 0f, 0.02f);
+            Assert.AreEqual(45f, s.Twist, 1e-4);
+            return s;
+        }
+
+        [Test]
+        public void Return_WindsTheTorsoBackToZero_AndStopsThere()
+        {
+            var s = TwistedRight();
+            s.ReturnToCentre();
+            Assert.IsTrue(s.Returning);
+            for (int i = 0; i < 200; i++)
+            {
+                s.Update(Vector2.zero, 0f, 0.02f);
+                Assert.GreaterOrEqual(s.Twist, 0f, "never overshoots past centre");
+                Assert.LessOrEqual(Mathf.Abs(s.TwistRate), 30f + 1e-4f);
+            }
+            Assert.AreEqual(0f, s.Twist);
+            Assert.AreEqual(0f, s.TwistRate);
+            Assert.IsFalse(s.Returning);
+        }
+
+        [Test]
+        public void Return_EasesIn_AndBrakesOntoCentre()
+        {
+            var s = TwistedRight();
+            s.ReturnToCentre();
+            s.Update(Vector2.zero, 0f, 0.02f);
+            Assert.AreEqual(-2.4f, s.TwistRate, 1e-3, "ramps at 30 deg/s per 0.25 s");
+            for (int i = 0; i < 200 && s.Returning; i++)
+            {
+                float left = s.Twist;
+                s.Update(Vector2.zero, 0f, 0.02f);
+                Assert.LessOrEqual(Mathf.Abs(s.TwistRate), Mathf.Sqrt(2f * 120f * left) + 1e-3f);
+            }
+        }
+
+        [Test]
+        public void Return_PushingIntoAStop_HandsBackToTheStick()
+        {
+            var s = TwistedRight();
+            s.ReturnToCentre();
+            for (int i = 0; i < 25; i++) s.Update(Vector2.zero, 0f, 0.02f);
+            Assert.Less(s.TwistRate, 0f);
+            for (int i = 0; i < 25; i++) s.Update(Right, 0f, 0.02f);
+            Assert.IsFalse(s.Returning);
+            Assert.Greater(s.TwistRate, 0f);
+        }
+
+        [Test]
+        public void Return_GivesWay_ToHullPivotTheSameWay()
+        {
+            var s = TwistedRight();
+            s.ReturnToCentre();
+            for (int i = 0; i < 25; i++) s.Update(Vector2.zero, -35f, 0.02f);
+            Assert.AreEqual(0f, s.TwistRate);
+            Assert.AreEqual(45f, s.Twist, 1e-4);
+        }
+
+        [Test]
+        public void Return_AtCentre_DoesNothing()
+        {
+            var s = new AimSwing();
+            s.ReturnToCentre();
+            Assert.IsFalse(s.Returning);
+            s.Update(Vector2.zero, 0f, 0.02f);
+            Assert.AreEqual(0f, s.Twist);
+        }
+
+        [Test]
+        public void Clamp_KeepsAnAimInsideTheWindow_WithoutMovingTheArm()
+        {
+            var s = new AimSwing();
+            Assert.AreEqual(new Vector2(20f, -10f), s.Clamp(new Vector2(26f, -14f)));
+            Assert.AreEqual(new Vector2(-20f, 20f), s.Clamp(new Vector2(-30f, 25f)));
+            Assert.AreEqual(new Vector2(5f, 5f), s.Clamp(new Vector2(5f, 5f)));
+            Assert.AreEqual(Vector2.zero, s.Aim);
+        }
+
         [Test]
         public void Twist_BrakesOntoTheStop()
         {

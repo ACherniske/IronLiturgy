@@ -120,7 +120,8 @@ Transform:
   m_LocalPosition: {x: 0.9, y: 3, z: -0.3}
   m_LocalScale: {x: 0.5, y: 0.6, z: 0.8}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 8316410243433964805}
   m_Father: {fileID: 5293949355327929058}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &111742632131529709
@@ -205,7 +206,7 @@ Transform:
   m_GameObject: {fileID: 318974353763593751}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1, y: 2.65, z: 0}
+  m_LocalPosition: {x: 1.22, y: 2.65, z: 0.1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -296,6 +297,7 @@ MonoBehaviour:
   throttle: {fileID: 4872121539589981799}
   text: {fileID: 3711343036611481394}
   aimStick: {fileID: 8385275095472824432}
+  showAimDebug: 0
   refreshRate: 15
 --- !u!1 &662960083119763657
 GameObject:
@@ -1905,6 +1907,135 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &4451684150291795375
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8316410243433964805}
+  - component: {fileID: 6877629216753995105}
+  m_Layer: 0
+  m_Name: ServoWhir
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8316410243433964805
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4451684150291795375}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6228403407569811723}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &6877629216753995105
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4451684150291795375}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 0
+  m_Pitch: 1
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 20
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &4634787516216027519
 GameObject:
   m_ObjectHideFlags: 0
@@ -9495,6 +9626,7 @@ GameObject:
   - component: {fileID: 40716849198718087}
   - component: {fileID: 7468644955407990690}
   - component: {fileID: 9077894436370130741}
+  - component: {fileID: 5018991596952469892}
   m_Layer: 6
   m_Name: Mech
   m_TagString: Untagged
@@ -9703,6 +9835,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.MechVignetteProvider
   controller: {fileID: 6662619241116050045}
   mover: {fileID: 40716849198718087}
+  aim: {fileID: 5018991596952469892}
   speedThreshold: 0.2
   snapHold: 0.4
   moveParameters:
@@ -9725,6 +9858,51 @@ MonoBehaviour:
     m_VignetteColor: {r: 0, g: 0, b: 0, a: 1}
     m_VignetteColorBlend: {r: 0, g: 0, b: 0, a: 1}
     m_ApertureVerticalPosition: 0
+--- !u!114 &5018991596952469892
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8693545272382138328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 290fecfb917a94e49b3896cb03b55e51, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.AimController
+  mover: {fileID: 40716849198718087}
+  stick: {fileID: 8385275095472824432}
+  torso: {fileID: 5293949355327929058}
+  eyePoint: {fileID: 8347617059297770347}
+  armPivot: {fileID: 7935192047319264660}
+  head: {fileID: 3346663311602136587}
+  rangeMask:
+    serializedVersion: 2
+    m_Bits: 257
+  invertPitch: 0
+  fireAction: {fileID: 1296656742391611745, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  laseAction: {fileID: 7527111847404567613, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  rangeStickAction: {fileID: -7669549629941476028, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  rangeModeAction: {fileID: -1107957427439773793, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  returnTorsoAction: {fileID: 3563020029909371008, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  servo: {fileID: 6877629216753995105}
+  knock: {fileID: 0}
+  haptics: {fileID: 1714964745007635368}
+  servoMaxVolume: 0.5
+  yawLimit: 20
+  pitchMin: -10
+  pitchMax: 20
+  armDegreesPerSecond: 45
+  deadzone: 0.15
+  twistLimit: 45
+  twistDegreesPerSecond: 30
+  twistEaseSeconds: 0.25
+  viewRateCap: 35
+  lockCone: 4
+  releaseCone: 6
+  breakStick: 0.7
+  rearmStick: 0.5
+  pullDegreesPerSecond: 90
 --- !u!1 &8701680356110936724
 GameObject:
   m_ObjectHideFlags: 0

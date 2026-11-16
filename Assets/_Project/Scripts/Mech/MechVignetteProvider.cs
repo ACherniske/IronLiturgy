@@ -14,6 +14,8 @@ namespace IronLiturgy.Mech
     {
         [SerializeField] TunnelingVignetteController controller;
         [SerializeField] MechMover mover;
+        [Tooltip("Optional: the torso twist turns the view too, so it counts as turning.")]
+        [SerializeField] AimController aim;
         [Tooltip("Speed, m/s either way, above which walking closes the vignette.")]
         [SerializeField] float speedThreshold = 0.2f;
         [Tooltip("Seconds the vignette stays after a snap turn.")]
@@ -43,7 +45,8 @@ namespace IronLiturgy.Mech
                 return;
             }
 
-            _demand.Update(mover.Motion.Speed, mover.Motion.IsDashing, mover.YawDeltaThisFrame, mover.SnappedThisFrame, Time.deltaTime);
+            float yaw = mover.YawDeltaThisFrame + (aim != null ? aim.TwistDeltaThisFrame : 0f);
+            _demand.Update(mover.Motion.Speed, mover.Motion.IsDashing, yaw, mover.SnappedThisFrame, Time.deltaTime);
             _moveOn = Apply(this, _demand.Moving, _moveOn);
             _dashOn = Apply(_dash, _demand.Dashing, _dashOn);
         }

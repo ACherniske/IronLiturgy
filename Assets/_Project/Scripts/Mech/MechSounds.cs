@@ -94,6 +94,47 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>
+        /// Arm and torso servos: a geared electric whir. Loops seamlessly (every partial is a
+        /// whole number of cycles in the 0.5 s clip); the controller sets its volume and pitch.
+        /// </summary>
+        public static AudioClip ServoWhir()
+        {
+            return Build("ServoWhir", 0.5f, t =>
+            {
+                float motor = Mathf.Sin(2f * Mathf.PI * 180f * t);
+                float gear = Mathf.Sin(2f * Mathf.PI * 540f * t + 0.6f * Mathf.Sin(2f * Mathf.PI * 24f * t));
+                float hum = Mathf.Sin(2f * Mathf.PI * 60f * t);
+                return 0.35f * motor + 0.2f * gear + 0.25f * hum;
+            });
+        }
+
+        /// <summary>Torso reaching its twist stop: a low, padded thud of the ring hitting its buffer.</summary>
+        public static AudioClip TorsoStopThud()
+        {
+            var rng = new System.Random(4545);
+            return Build("TorsoStopThud", 0.3f, t =>
+            {
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(65f, 38f, t / 0.3f) * t) * Mathf.Exp(-t * 16f);
+                float ring = Mathf.Sin(2f * Mathf.PI * 230f * t) * Mathf.Exp(-t * 30f);
+                float knock = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 80f);
+                return 0.8f * body + 0.12f * ring + 0.15f * knock;
+            });
+        }
+
+        /// <summary>Torso passing centre: a short, light mechanical detent click.</summary>
+        public static AudioClip DetentClick()
+        {
+            var rng = new System.Random(90);
+            return Build("DetentClick", 0.06f, t =>
+            {
+                float tick = Mathf.Sin(2f * Mathf.PI * 1800f * t) * Mathf.Exp(-t * 160f);
+                float body = Mathf.Sin(2f * Mathf.PI * 420f * t) * Mathf.Exp(-t * 90f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 300f);
+                return 0.4f * tick + 0.4f * body + 0.3f * snap;
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);

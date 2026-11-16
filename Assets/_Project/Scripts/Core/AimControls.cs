@@ -15,9 +15,12 @@ namespace IronLiturgy.Core
         public readonly int RangeStep;
         /// <summary>Auto/Manual range toggle clicked this frame.</summary>
         public readonly bool ToggleMode;
+        /// <summary>B went down this frame with the stick in hand: wind the torso back to centre.</summary>
+        public readonly bool ReturnTorso;
 
-        public AimInput(Vector2 tilt, bool fire, bool lase, int rangeStep, bool toggleMode)
+        public AimInput(Vector2 tilt, bool fire, bool lase, int rangeStep, bool toggleMode, bool returnTorso = false)
         {
+            ReturnTorso = returnTorso;
             Tilt = tilt;
             Fire = fire;
             Lase = lase;
@@ -46,7 +49,9 @@ namespace IronLiturgy.Core
         /// <param name="lasePressed">Lase button went down this frame.</param>
         /// <param name="rangeStickY">Thumbstick up/down, -1..1.</param>
         /// <param name="modeClicked">Thumbstick click went down this frame.</param>
-        public AimInput Update(bool stickHeld, Vector2 tilt, bool firePressed, bool lasePressed, float rangeStickY, bool modeClicked)
+        /// <param name="returnPressed">B went down this frame (B with the stick released recentres the view instead).</param>
+        public AimInput Update(bool stickHeld, Vector2 tilt, bool firePressed, bool lasePressed, float rangeStickY, bool modeClicked,
+            bool returnPressed = false)
         {
             if (!stickHeld)
             {
@@ -55,7 +60,7 @@ namespace IronLiturgy.Core
             }
 
             int step = _flick.Update(Mathf.Abs(rangeStickY)) ? (rangeStickY > 0f ? 1 : -1) : 0;
-            return new AimInput(tilt, firePressed, lasePressed, step, modeClicked);
+            return new AimInput(tilt, firePressed, lasePressed, step, modeClicked, returnPressed);
         }
     }
 }

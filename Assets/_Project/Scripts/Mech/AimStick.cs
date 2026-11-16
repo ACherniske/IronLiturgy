@@ -26,9 +26,30 @@ namespace IronLiturgy.Mech
         StickTilt _tilt;
 
         /// <summary>(side, forward) tilt, each -1..1: +x is right, +y is pushed forward.</summary>
-        public Vector2 Tilt => _tilt != null ? _tilt.Value : Vector2.zero;
+        public Vector2 Tilt => DebugHeld ? _debugTilt : _tilt != null ? _tilt.Value : Vector2.zero;
 
-        public bool IsHeld => isSelected;
+        public bool IsHeld => isSelected || DebugHeld;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        bool _debugHeld;
+        Vector2 _debugTilt;
+        bool DebugHeld => _debugHeld;
+
+        /// <summary>
+        /// Play checks only (Editor and development builds): reads as held at this tilt without
+        /// a hand, so a script can drive the aim. Call DebugRelease() to hand back to the hand.
+        /// </summary>
+        public void DebugHold(Vector2 tilt)
+        {
+            _debugHeld = true;
+            _debugTilt = new Vector2(Mathf.Clamp(tilt.x, -1f, 1f), Mathf.Clamp(tilt.y, -1f, 1f));
+        }
+
+        public void DebugRelease() => _debugHeld = false;
+#else
+        const bool DebugHeld = false;
+        static readonly Vector2 _debugTilt = Vector2.zero;
+#endif
 
         protected override void Awake()
         {
@@ -99,7 +120,7 @@ namespace IronLiturgy.Mech
                 return;
             }
 
-            Vector2 angles = _tilt.Value * (maxAngle * Mathf.Deg2Rad);
+            Vector2 angles = Tilt * (maxAngle * Mathf.Deg2Rad);   // shows a debug hold too
             var dir = new Vector3(Mathf.Tan(angles.x), 1f, Mathf.Tan(angles.y));
             handle.localRotation = Quaternion.FromToRotation(Vector3.up, dir);
         }

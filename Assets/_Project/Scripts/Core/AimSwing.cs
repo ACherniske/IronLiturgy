@@ -65,14 +65,20 @@ namespace IronLiturgy.Core
 
             YawPinned = (sx > 0f && Aim.x >= YawLimit) || (sx < 0f && Aim.x <= -YawLimit);
 
-            float target = YawPinned ? sx * TwistDegreesPerSecond : 0f;
+            // Pushing into a stop is the pilot taking the torso back; otherwise a return heads home.
+            if (YawPinned) Returning = false;
+            float target = YawPinned ? sx * TwistDegreesPerSecond
+                : Returning ? -Math.Sign(Twist) * TwistDegreesPerSecond
+                : 0f;
             float accel = TwistEaseSeconds > 0f ? TwistDegreesPerSecond / TwistEaseSeconds : float.PositiveInfinity;
             float rate = SpeedRamp.Step(TwistRate, target, accel * dt);
 
             // (a) Wind down onto the stop: no faster than the ease could brake from.
             if (rate != 0f)
             {
-                float left = rate > 0f ? TwistLimit - Twist : TwistLimit + Twist;
+                bool homing = Returning && Math.Sign(rate) == -Math.Sign(Twist);
+                float left = homing ? Math.Abs(Twist)
+                    : rate > 0f ? TwistLimit - Twist : TwistLimit + Twist;
                 float brakeCap = float.IsPositiveInfinity(accel)
                     ? float.PositiveInfinity
                     : Mathf.Sqrt(2f * accel * Math.Max(0f, left));
@@ -89,17 +95,46 @@ namespace IronLiturgy.Core
                 Math.Max(0f, ViewRateCap - hullYawRate));
 
             float before = Twist;
-            Twist = Mathf.Clamp(Twist + rate * dt, -TwistLimit, TwistLimit);
+            float next = Twist + rate * dt;
+
+            // A return lands exactly on centre and stops there (the brake leaves a hair to cover).
+            if (Returning && (next == 0f || Math.Sign(next) != Math.Sign(before)))
+            {
+                Twist = 0f;
+                TwistRate = 0f;
+                Returning = false;
+                return -before;
+            }
+
+            Twist = Mathf.Clamp(next, -TwistLimit, TwistLimit);
             TwistRate = Math.Abs(Twist) >= TwistLimit && Math.Sign(rate) == Math.Sign(Twist) ? 0f : rate;
             return Twist - before;
+        }
+
+        /// <summary>The torso is winding back to centre by itself (see <see cref="ReturnToCentre"/>).</summary>
+        public bool Returning { get; private set; }
+
+        /// <summary>
+        /// Winds the torso back to 0 at the twist rate, with the same ease and braking, and
+        /// stops exactly there. Pushing the arm into a yaw stop hands control back to the stick.
+        /// </summary>
+        public void ReturnToCentre()
+        {
+            if (Twist != 0f) Returning = true;
+        }
+
+        /// <summary>An aim pulled inside the arm's yaw and pitch window (the arm itself does not move).</summary>
+        public Vector2 Clamp(Vector2 aim)
+        {
+            return new Vector2(
+                Mathf.Clamp(aim.x, -YawLimit, YawLimit),
+                Mathf.Clamp(aim.y, PitchMin, PitchMax));
         }
 
         /// <summary>Sets the arm aim, clamped to the yaw and pitch window (used while locked).</summary>
         public void SetAim(Vector2 aim)
         {
-            Aim = new Vector2(
-                Mathf.Clamp(aim.x, -YawLimit, YawLimit),
-                Mathf.Clamp(aim.y, PitchMin, PitchMax));
+            Aim = Clamp(aim);
         }
     }
 }

@@ -32,6 +32,15 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void ReturnTorso_OnlyWhileHeld()
+        {
+            var c = new AimControls();
+            Assert.IsTrue(c.Update(true, Vector2.zero, false, false, 0f, false, returnPressed: true).ReturnTorso);
+            Assert.IsFalse(c.Update(false, Vector2.zero, false, false, 0f, false, returnPressed: true).ReturnTorso);
+            Assert.IsFalse(c.Update(true, Vector2.zero, false, false, 0f, false).ReturnTorso);
+        }
+
+        [Test]
         public void RangeFlick_StepsOncePerFlick()
         {
             var c = new AimControls();
