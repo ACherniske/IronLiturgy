@@ -12,13 +12,16 @@ namespace IronLiturgy.Mech
     /// "Recenter Seat": moves the XR Origin so the pilot's tracked head lands on the
     /// cockpit eye point, facing the canopy. The origin is a child of the eye point,
     /// so after recentering the pilot rides along with the mech. Runs by itself once the
-    /// headset is tracked (and again whenever tracking comes back), and on the B button.
+    /// headset is tracked (and again whenever tracking comes back), and on the B button
+    /// unless the right hand is holding the aim stick.
     /// </summary>
     public class PilotSeat : MonoBehaviour
     {
         [SerializeField] XROrigin origin;
         [SerializeField] Transform eyePoint;
         [SerializeField] InputActionReference recenterAction;
+        [Tooltip("B does nothing while this stick is held, so a thumb slip mid-fight can't recenter the view.")]
+        [SerializeField] AimStick aimStick;
         [Tooltip("Seconds the headset must report a steady tracked pose before the automatic recenter. " +
                  "It recenters at spawn and again each time tracking or presence comes back.")]
         [SerializeField] float autoRecenterSettle = 0.2f;
@@ -59,13 +62,21 @@ namespace IronLiturgy.Mech
             recenterAction.action.performed -= OnRecenterPressed;
         }
 
-        void OnRecenterPressed(InputAction.CallbackContext _) => Recenter();
+        void OnRecenterPressed(InputAction.CallbackContext _)
+        {
+            if (aimStick != null && aimStick.IsHeld) return;
+            Recenter();
+        }
 
         public void Recenter()
         {
             // Both calls pivot on the tracked camera, so their order does not matter.
             origin.MatchOriginUpCameraForward(eyePoint.up, eyePoint.forward);
             origin.MoveCameraToWorldLocation(eyePoint.position);
+
+            // The hands moved with the rig; a held stick takes the new hand point as its grab
+            // so an automatic recenter mid-fight doesn't swing the aim.
+            if (aimStick != null) aimStick.RebaseGrab();
         }
     }
 }
