@@ -1,0 +1,102 @@
+using System;
+using UnityEngine;
+
+namespace IronLiturgy.Core
+{
+    /// <summary>
+    /// Swings the arm cannon with the right stick inside a small window, and twists the
+    /// torso when the arm is held against its yaw stop. Pure rules with no Unity objects,
+    /// so they are unit-tested in the Editor. Angles are degrees, rates degrees per second.
+    /// </summary>
+    public sealed class AimSwing
+    {
+        /// <summary>Arm yaw stop either side of the torso's forward.</summary>
+        public float YawLimit { get; set; } = 20f;
+
+        /// <summary>Lowest arm pitch (negative is down).</summary>
+        public float PitchMin { get; set; } = -10f;
+
+        /// <summary>Highest arm pitch.</summary>
+        public float PitchMax { get; set; } = 20f;
+
+        /// <summary>Arm swing speed at full stick. The arm has no ease.</summary>
+        public float ArmDegreesPerSecond { get; set; } = 45f;
+
+        /// <summary>Each stick axis below this reads 0.</summary>
+        public float Deadzone { get; set; } = 0.15f;
+
+        /// <summary>Torso twist stop either side of the hull's forward.</summary>
+        public float TwistLimit { get; set; } = 45f;
+
+        /// <summary>Torso twist speed at full stick.</summary>
+        public float TwistDegreesPerSecond { get; set; } = 30f;
+
+        /// <summary>Seconds for the twist to spin up from rest to full rate (and to wind down); 0 is instant.</summary>
+        public float TwistEaseSeconds { get; set; } = 0.25f;
+
+        /// <summary>Comfort cap: hull turn rate plus twist rate stays within this.</summary>
+        public float ViewRateCap { get; set; } = 35f;
+
+        /// <summary>The stick-set arm aim (yaw, pitch) against the torso. Starts (0, 0).</summary>
+        public Vector2 Aim { get; private set; }
+
+        /// <summary>Torso twist against the hull. Starts 0; never recentres by itself.</summary>
+        public float Twist { get; private set; }
+
+        /// <summary>Current twist rate; positive twists right.</summary>
+        public float TwistRate { get; private set; }
+
+        /// <summary>The arm is at a yaw stop and the stick pushes further that way.</summary>
+        public bool YawPinned { get; private set; }
+
+        /// <summary>
+        /// Feed this frame's stick (-1..1; x right, y up) and the hull's turn rate this frame
+        /// (degrees per second, right positive). Returns the twist change in degrees this frame.
+        /// </summary>
+        public float Update(Vector2 stick, float hullYawRate, float dt)
+        {
+            float sx = Math.Abs(stick.x) < Deadzone ? 0f : stick.x;
+            float sy = Math.Abs(stick.y) < Deadzone ? 0f : stick.y;
+
+            SetAim(Aim + new Vector2(sx, sy) * (ArmDegreesPerSecond * dt));
+
+            YawPinned = (sx > 0f && Aim.x >= YawLimit) || (sx < 0f && Aim.x <= -YawLimit);
+
+            float target = YawPinned ? sx * TwistDegreesPerSecond : 0f;
+            float accel = TwistEaseSeconds > 0f ? TwistDegreesPerSecond / TwistEaseSeconds : float.PositiveInfinity;
+            float rate = SpeedRamp.Step(TwistRate, target, accel * dt);
+
+            // (a) Wind down onto the stop: no faster than the ease could brake from.
+            if (rate != 0f)
+            {
+                float left = rate > 0f ? TwistLimit - Twist : TwistLimit + Twist;
+                float brakeCap = float.IsPositiveInfinity(accel)
+                    ? float.PositiveInfinity
+                    : Mathf.Sqrt(2f * accel * Math.Max(0f, left));
+                rate = Mathf.Clamp(rate, -brakeCap, brakeCap);
+            }
+
+            // (b) Comfort: the twist gives way at once so hull + twist stays inside the cap.
+            // It only gives way (down to 0), never reverses: a hull turn faster than the cap
+            // on its own (a snap turn reads as thousands of deg/s for one frame) must not
+            // fling the torso the other way.
+            rate = Mathf.Clamp(
+                rate,
+                Math.Min(0f, -ViewRateCap - hullYawRate),
+                Math.Max(0f, ViewRateCap - hullYawRate));
+
+            float before = Twist;
+            Twist = Mathf.Clamp(Twist + rate * dt, -TwistLimit, TwistLimit);
+            TwistRate = Math.Abs(Twist) >= TwistLimit && Math.Sign(rate) == Math.Sign(Twist) ? 0f : rate;
+            return Twist - before;
+        }
+
+        /// <summary>Sets the arm aim, clamped to the yaw and pitch window (used while locked).</summary>
+        public void SetAim(Vector2 aim)
+        {
+            Aim = new Vector2(
+                Mathf.Clamp(aim.x, -YawLimit, YawLimit),
+                Mathf.Clamp(aim.y, PitchMin, PitchMax));
+        }
+    }
+}
