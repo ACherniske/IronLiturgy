@@ -96,5 +96,17 @@ namespace IronLiturgy.Tests
             g.Update(Z, t, true, t, true, 0f, 0.01f);
             Assert.AreEqual(0.9f, g.Aim.x, 1e-4);
         }
+
+        [Test]
+        public void Lock_NeedsGazeNearTarget_SoItDoesNotFlicker()
+        {
+            // Gaze near the stick's aim but 7 deg from the target's centre: entering would
+            // drop straight back out next frame.
+            var g = new GazeLock();
+            var gaze = new Vector2(3, 0);
+            var target = new Vector2(10, 0);
+            for (int i = 0; i < 10; i++)
+                Assert.AreEqual(AimState.Nudge, g.Update(Z, gaze, true, target, true, 0f, 1f / 90f), "frame " + i);
+        }
     }
 }

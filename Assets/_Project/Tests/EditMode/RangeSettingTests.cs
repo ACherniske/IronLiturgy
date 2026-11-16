@@ -115,5 +115,16 @@ namespace IronLiturgy.Tests
             r.Tick(-1f, 0.2f);
             Assert.AreEqual(33.333f, r.Current, 0.01f);
         }
+
+        [Test]
+        public void Step_FromLaseJustShortOfAStep_GoesToTheNextOne()
+        {
+            var r = new RangeSetting();
+            r.ToggleMode();
+            r.Lase(49.8f);
+            Assert.IsTrue(r.Step(+1)); Assert.AreEqual(75f, r.Target);
+            r.Lase(75.3f);
+            Assert.IsTrue(r.Step(-1)); Assert.AreEqual(50f, r.Target);
+        }
     }
 }

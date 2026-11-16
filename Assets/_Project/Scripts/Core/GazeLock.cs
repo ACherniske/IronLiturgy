@@ -60,7 +60,9 @@ namespace IronLiturgy.Core
             bool lockable = hasTarget && targetInWindow;
             bool locked = State == AimState.Locked
                 ? lockable && stick < BreakStick && AimMath.Separation(gaze, target) <= ReleaseCone
-                : lockable && _armed && AimMath.Separation(gaze, Aim) <= LockCone;
+                : lockable && _armed && AimMath.Separation(gaze, Aim) <= LockCone
+                    // Only enter where staying is possible, or it flips every other frame.
+                    && AimMath.Separation(gaze, target) <= ReleaseCone;
 
             if (locked)
             {

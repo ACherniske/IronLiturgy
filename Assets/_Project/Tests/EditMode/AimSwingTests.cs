@@ -146,5 +146,32 @@ namespace IronLiturgy.Tests
             s.SetAim(new Vector2(-50f, 50f));
             Assert.AreEqual(new Vector2(-20f, 20f), s.Aim);
         }
+
+        [Test]
+        public void Twist_BrakesOntoTheStop()
+        {
+            // Each frame the twist rate is no faster than the ease could still brake from.
+            var s = Pinned();
+            float accel = s.TwistDegreesPerSecond / s.TwistEaseSeconds;
+            for (int i = 0; i < 300; i++)
+            {
+                float left = 45f - s.Twist;
+                s.Update(Right, 0f, 0.02f);
+                Assert.LessOrEqual(s.TwistRate, Mathf.Sqrt(2f * accel * left) + 1e-3f, "frame " + i);
+            }
+            Assert.AreEqual(45f, s.Twist, 1e-3);
+        }
+
+        [Test]
+        public void ZeroDt_WithInstantEase_StaysFinite()
+        {
+            var s = Pinned();
+            s.TwistEaseSeconds = 0f;
+            s.Update(Right, 0f, 0f);                    // paused frame
+            Assert.IsFalse(float.IsNaN(s.Twist));
+            Assert.IsFalse(float.IsNaN(s.TwistRate));
+            s.Update(Right, 0f, 0.1f);
+            Assert.AreEqual(3f, s.Twist, 1e-4);
+        }
     }
 }

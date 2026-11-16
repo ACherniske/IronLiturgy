@@ -26,6 +26,12 @@ namespace IronLiturgy.Core
         /// <summary>The ranges Manual steps through, nearest first.</summary>
         public static readonly float[] ManualSteps = { 25f, 50f, 75f, 100f, 150f };
 
+        /// <summary>
+        /// A step within this many metres of a lased range counts as already reached, so a
+        /// click from 49.8 m goes on to 75 rather than nudging to 50.
+        /// </summary>
+        public const float StepMargin = 0.5f;
+
         /// <summary>Where the range comes from. Starts Auto.</summary>
         public RangeMode Mode { get; private set; } = RangeMode.Auto;
 
@@ -70,12 +76,12 @@ namespace IronLiturgy.Core
             if (direction > 0)
             {
                 for (int i = 0; i < ManualSteps.Length; i++)
-                    if (ManualSteps[i] > Target) return SetStep(ManualSteps[i]);
+                    if (ManualSteps[i] > Target + StepMargin) return SetStep(ManualSteps[i]);
             }
             else
             {
                 for (int i = ManualSteps.Length - 1; i >= 0; i--)
-                    if (ManualSteps[i] < Target) return SetStep(ManualSteps[i]);
+                    if (ManualSteps[i] < Target - StepMargin) return SetStep(ManualSteps[i]);
             }
             return false;
         }

@@ -55,6 +55,9 @@ namespace IronLiturgy.Core
         /// </summary>
         public float Update(Vector2 stick, float hullYawRate, float dt)
         {
+            // A paused frame changes nothing (and an instant ease times dt 0 would be NaN).
+            if (!(dt > 0f)) return 0f;
+
             float sx = Math.Abs(stick.x) < Deadzone ? 0f : stick.x;
             float sy = Math.Abs(stick.y) < Deadzone ? 0f : stick.y;
 
