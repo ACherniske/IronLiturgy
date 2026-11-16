@@ -65,6 +65,35 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>Coolant purge: a sharp release, then a hiss of steam that tails off.</summary>
+        public static AudioClip SteamHiss()
+        {
+            const float length = 1.4f;
+            var rng = new System.Random(20);
+            float low = 0f;
+            return Build("SteamHiss", length, t =>
+            {
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                low += 0.15f * (white - low);               // one-pole low-pass for body
+                float hiss = white - low;                   // what's left is the bright hiss
+                float pop = Mathf.Sin(2f * Mathf.PI * 140f * t) * Mathf.Exp(-t * 40f);
+                float envelope = Mathf.Clamp01(t / 0.02f) * Mathf.Exp(-t * 1.6f) * Mathf.Clamp01((length - t) / 0.2f);
+                return envelope * (0.55f * hiss + 0.25f * low) + 0.4f * pop;
+            });
+        }
+
+        /// <summary>Purge pulled while recharging: a dull, dead mechanical clunk.</summary>
+        public static AudioClip PurgeClunk()
+        {
+            var rng = new System.Random(7);
+            return Build("PurgeClunk", 0.25f, t =>
+            {
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(160f, 90f, t / 0.25f) * t) * Mathf.Exp(-t * 28f);
+                float knock = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 90f);
+                return 0.7f * body + 0.25f * knock;
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);

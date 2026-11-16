@@ -19,6 +19,16 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void SwitchingMode_DropsLeftoverSmoothTurn()
+        {
+            var p = new PivotTurn();                           // Smooth by default
+            for (int i = 0; i < 60; i++) p.Update(1f, 0.016f); // up to full rate
+            p.Mode = TurnMode.Snap;
+            p.Mode = TurnMode.Smooth;
+            Assert.AreEqual(0f, p.Update(0f, 0.016f), "stick centred: no coasting turn");
+        }
+
+        [Test]
         public void Snap_IgnoresPartialPush_AndUsesSnapDegrees()
         {
             var p = new PivotTurn { Mode = TurnMode.Snap, SnapDegrees = 30f };

@@ -34,6 +34,9 @@ namespace IronLiturgy.Mech
         /// <summary>Yaw applied this frame in degrees; positive turns right.</summary>
         public float YawDeltaThisFrame { get; private set; }
 
+        /// <summary>True on the frame a snap turn happened.</summary>
+        public bool SnappedThisFrame { get; private set; }
+
         void Awake()
         {
             Motion = new MechMotion(new DashHeat());
@@ -79,6 +82,7 @@ namespace IronLiturgy.Mech
             var frame = _drive.Update(throttle.IsHeld, stickX, dashPressed, throttle.Step, dt);
 
             YawDeltaThisFrame = frame.Yaw;
+            SnappedThisFrame = frame.Snapped;
             if (frame.Yaw != 0f)
             {
                 transform.Rotate(Vector3.up, frame.Yaw, Space.World);

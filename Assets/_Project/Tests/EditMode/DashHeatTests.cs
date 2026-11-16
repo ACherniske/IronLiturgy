@@ -52,6 +52,19 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void PurgeSecondsShown_RoundsUp_SoZeroMeansReady()
+        {
+            var h = new DashHeat();
+            Assert.AreEqual(0, h.PurgeSecondsShown);
+            h.TryPurge();
+            Assert.AreEqual(20, h.PurgeSecondsShown);
+            h.Tick(19.7f, dashing: false);                     // 0.3 s left: a pull still clunks
+            Assert.AreEqual(1, h.PurgeSecondsShown);
+            h.Tick(0.3f, dashing: false);
+            Assert.AreEqual(0, h.PurgeSecondsShown);
+        }
+
+        [Test]
         public void Dash_IgnoredWhileDashing()
         {
             var m = new MechMotion(new DashHeat());

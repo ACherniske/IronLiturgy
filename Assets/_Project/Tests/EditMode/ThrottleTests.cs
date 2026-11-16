@@ -38,6 +38,18 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Detents_DoNotFlicker_AtBoundary_WhenPullingBack()
+        {
+            var d = new ThrottleDetents(0.03f);
+            d.Update(0.90f);                                   // FastWalk
+            Assert.IsFalse(d.Update(0.74f));                   // within hysteresis below 0.75
+            Assert.IsFalse(d.Update(0.76f));
+            Assert.AreEqual(ThrottleStep.FastWalk, d.Current);
+            Assert.IsTrue(d.Update(0.71f));
+            Assert.AreEqual(ThrottleStep.Walk, d.Current);
+        }
+
+        [Test]
         public void Detents_JumpSeveralBandsInOneUpdate()
         {
             var d = new ThrottleDetents(0.03f);                // starts at Stop

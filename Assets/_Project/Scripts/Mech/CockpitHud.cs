@@ -15,6 +15,12 @@ namespace IronLiturgy.Mech
 
         float _nextRefresh;
 
+        // What the readout currently shows, so the text (and its garbage) is only rebuilt on change.
+        int _shownSpeedTenths = int.MinValue;
+        int _shownHeatPercent = -1;
+        int _shownPurgeSeconds = -1;
+        ThrottleStep _shownStep = (ThrottleStep)(-1);
+
         void Update()
         {
             if (Time.unscaledTime < _nextRefresh || mover == null || mover.Motion == null)
@@ -24,14 +30,27 @@ namespace IronLiturgy.Mech
 
             _nextRefresh = Time.unscaledTime + 1f / refreshRate;
             var heat = mover.Motion.Heat;
-            string purge = heat.PurgeCooldownRemaining > 0f
-                ? $"{heat.PurgeCooldownRemaining:0}s"
-                : "READY";
+            int speedTenths = Mathf.RoundToInt(mover.Motion.Speed * 10f);
+            int heatPercent = Mathf.RoundToInt(heat.Heat * 100f);
+            int purgeSeconds = heat.PurgeSecondsShown;
+            var step = throttle.Step;
 
+            if (speedTenths == _shownSpeedTenths && heatPercent == _shownHeatPercent &&
+                purgeSeconds == _shownPurgeSeconds && step == _shownStep)
+            {
+                return;
+            }
+
+            _shownSpeedTenths = speedTenths;
+            _shownHeatPercent = heatPercent;
+            _shownPurgeSeconds = purgeSeconds;
+            _shownStep = step;
+
+            string purge = purgeSeconds > 0 ? $"{purgeSeconds}s" : "READY";
             text.text =
-                $"SPD   {mover.Motion.Speed,5:0.0} m/s\n" +
-                $"THR   {StepLabel(throttle.Step)}\n" +
-                $"HEAT  {heat.Heat * 100f,3:0}%\n" +
+                $"SPD   {speedTenths / 10f,5:0.0} m/s\n" +
+                $"THR   {StepLabel(step)}\n" +
+                $"HEAT  {heatPercent,3}%\n" +
                 $"PURGE {purge}";
         }
 

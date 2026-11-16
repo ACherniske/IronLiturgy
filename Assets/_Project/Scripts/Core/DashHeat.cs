@@ -30,6 +30,9 @@ namespace IronLiturgy.Core
         /// <summary>Seconds until a coolant purge is available again; 0 means ready.</summary>
         public float PurgeCooldownRemaining { get; private set; }
 
+        /// <summary>Whole seconds of purge cooldown to display, rounded up, so 0 only shows once a purge will work.</summary>
+        public int PurgeSecondsShown => (int)Math.Ceiling(PurgeCooldownRemaining);
+
         /// <summary>Ask to start a dash. Adds the dash's heat and returns true, or returns false if it won't fit.</summary>
         public bool TryStartDash()
         {

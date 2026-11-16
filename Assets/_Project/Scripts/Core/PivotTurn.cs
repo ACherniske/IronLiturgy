@@ -23,8 +23,22 @@ namespace IronLiturgy.Core
         // Fire past 75% push; re-arm once the stick is back under 25%.
         private readonly ThresholdTrigger _snapTrigger = new ThresholdTrigger(0.75f, 0.25f);
 
-        /// <summary>Snap or smooth turning.</summary>
-        public TurnMode Mode { get; set; } = TurnMode.Smooth;
+        private TurnMode _mode = TurnMode.Smooth;
+
+        /// <summary>Snap or smooth turning. Changing it drops any smooth turn still winding down.</summary>
+        public TurnMode Mode
+        {
+            get => _mode;
+            set
+            {
+                if (value != _mode)
+                {
+                    _smoothRate = 0f;
+                }
+
+                _mode = value;
+            }
+        }
 
         /// <summary>Degrees turned by one snap.</summary>
         public float SnapDegrees { get; set; } = 45f;
