@@ -52,6 +52,8 @@ ExportedObj/
 sysinfo.txt
 
 # Builds
+/[Bb]uilds/
+*_BurstDebugInformation_DoNotShip/
 *.apk
 *.aab
 *.unitypackage
