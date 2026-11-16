@@ -43,15 +43,8 @@ namespace IronLiturgy.Mech
             Turn = new PivotTurn();
             _drive = new DriveControls(Turn, Motion);
 
-            // Cockpit parts (the throttle grip, later the stick and purge handle) need solid
-            // colliders for the hands to grab them; keep the mech's own body from bumping into them.
-            foreach (var c in GetComponentsInChildren<Collider>(true))
-            {
-                if (c != controller)
-                {
-                    Physics.IgnoreCollision(controller, c);
-                }
-            }
+            // The mech body (layer MechBody) never collides with its own cockpit parts (MechParts):
+            // that pair is switched off in the collision matrix, so it holds for parts added later too.
 
             if (sfx == null)
             {
