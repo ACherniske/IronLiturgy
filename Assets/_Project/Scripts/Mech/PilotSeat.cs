@@ -22,6 +22,8 @@ namespace IronLiturgy.Mech
         [SerializeField] InputActionReference recenterAction;
         [Tooltip("B does nothing while this stick is held, so a thumb slip mid-fight can't recenter the view.")]
         [SerializeField] AimStick aimStick;
+        [Tooltip("The left-hand move stick: re-based after a recenter like the aim stick.")]
+        [SerializeField] AimStick moveStick;
         [Tooltip("Seconds the headset must report a steady tracked pose before the automatic recenter. " +
                  "It recenters at spawn and again each time tracking or presence comes back.")]
         [SerializeField] float autoRecenterSettle = 0.2f;
@@ -70,8 +72,9 @@ namespace IronLiturgy.Mech
             origin.MoveCameraToWorldLocation(eyePoint.position);
 
             // The hands moved with the rig; a held stick takes the new hand point as its grab
-            // so an automatic recenter mid-fight doesn't swing the aim.
+            // so an automatic recenter mid-fight doesn't swing the aim or steer the legs.
             if (aimStick != null) aimStick.RebaseGrab();
+            if (moveStick != null) moveStick.RebaseGrab();
         }
     }
 }

@@ -60,5 +60,30 @@ namespace IronLiturgy.Tests
             var heat = new DashHeat();
             Assert.AreSame(heat, new MechMotion(heat).Heat);
         }
+
+        [Test]
+        public void TargetSpeed_RampsLikeAThrottleStep()
+        {
+            var m = new MechMotion(new DashHeat());
+            m.Tick(2.5f, 0.5f); Assert.AreEqual(1.5f, m.Speed, 1e-4);
+            m.Tick(2.5f, 5f);   Assert.AreEqual(2.5f, m.Speed, 1e-4);
+        }
+
+        [Test]
+        public void TargetSpeed_Backward()
+        {
+            var m = new MechMotion(new DashHeat());
+            m.Tick(-1.5f, 5f);
+            Assert.AreEqual(-1.5f, m.Speed, 1e-4);
+        }
+
+        [Test]
+        public void Dash_ByDirection_GoesBackward()
+        {
+            var m = new MechMotion(new DashHeat());
+            Assert.IsTrue(m.RequestDash(-1f));
+            m.Tick(0f, 0.1f);
+            Assert.AreEqual(-10f, m.Speed, 1e-4);
+        }
     }
 }

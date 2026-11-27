@@ -6,10 +6,12 @@ namespace IronLiturgy.Mech
 {
     /// <summary>
     /// Turns the aim stick into motion each frame, after <see cref="MechMover"/> has turned the
-    /// hull: the stick swings the arm cannon inside its window, pushing past a yaw stop twists
-    /// the torso (the cockpit rides on it), and the head can nudge the aim. Both guns converge
-    /// on one point along the aim at the set range. A servo whir follows the motion; the arm
-    /// and torso stops knock.
+    /// legs. Left-right tilt twists the torso (the cockpit rides on it); with the default yaw
+    /// window of 0 the gun is pinned to the torso, and a wider window swings the arm first.
+    /// Forward-back tilt raises and lowers the gun, and the head can nudge the aim. Both guns
+    /// converge on one point along the aim at the set range. In Modern drive the legs step
+    /// round when the torso reaches its twist stop, so the view keeps turning. A servo whir
+    /// follows the motion; the arm stops and (Classic) the torso stops knock.
     /// </summary>
     [DefaultExecutionOrder(10)]
     public class AimController : MonoBehaviour
@@ -45,14 +47,17 @@ namespace IronLiturgy.Mech
         [SerializeField] float servoMaxVolume = 0.5f;
 
         [Header("Arm window")]
-        [SerializeField] float yawLimit = 20f;
+        [Tooltip("Stick yaw window either side. 0 pins the gun to the torso (default); 20 is the fallback window.")]
+        [SerializeField] float yawLimit = 0f;
+        [Tooltip("Arm yaw either side the lock, head nudge and toe-in may use beyond the stick window.")]
+        [SerializeField] float armYawAllowance = 6f;
         [SerializeField] float pitchMin = -10f;
         [SerializeField] float pitchMax = 20f;
         [SerializeField] float armDegreesPerSecond = 45f;
         [SerializeField] float deadzone = 0.15f;
 
         [Header("Torso twist")]
-        [SerializeField] float twistLimit = 45f;
+        [SerializeField] float twistLimit = 90f;
         [SerializeField] float twistDegreesPerSecond = 30f;
         [SerializeField] float twistEaseSeconds = 0.25f;
         [Tooltip("Hull turn rate plus twist rate stays within this (comfort).")]
@@ -72,6 +77,7 @@ namespace IronLiturgy.Mech
         AudioClip _thud;
         AudioClip _click;
         Vector2 _lastArmAim;
+        float _lastTwist;
 
         public AimSwing Swing { get; private set; }
         public GazeLock Lock { get; private set; }
@@ -89,7 +95,10 @@ namespace IronLiturgy.Mech
         /// <summary>The point both guns converge on.</summary>
         public Vector3 AimPointWorld { get; private set; }
 
-        /// <summary>Torso twist applied this frame in degrees; positive twists right.</summary>
+        /// <summary>
+        /// Change in torso twist this frame in degrees, positive right, including the change from
+        /// the legs turning underneath (so leg yaw plus this is the view's turn).
+        /// </summary>
         public float TwistDeltaThisFrame { get; private set; }
 
         void Awake()
@@ -162,24 +171,38 @@ namespace IronLiturgy.Mech
                 Pressed(rangeModeAction),
                 Pressed(returnTorsoAction));
 
-            if (Input.ReturnTorso)
+            bool modern = mover != null && mover.Scheme == DriveScheme.Modern;
+
+            // In Modern, B waits while the left hand drives: the legs are already chasing the stick.
+            if (Input.ReturnTorso && !(modern && mover.MoveStickTilted))
             {
                 Swing.ReturnToCentre();
             }
 
             Vector2 tilt = Input.Tilt;
             var swingStick = new Vector2(tilt.x, invertPitch ? tilt.y : -tilt.y);
-            float hullRate = mover != null ? mover.YawDeltaThisFrame / dt : 0f;
 
-            TwistDeltaThisFrame = Swing.Update(swingStick, hullRate, dt);
+            // Modern: the legs never turn the view, so the comfort cap sees only the twist.
+            float hullRate = modern ? 0f : mover != null ? mover.YawDeltaThisFrame / dt : 0f;
+            Swing.LegsFollowAtStop = modern;
+
+            Swing.Update(swingStick, hullRate, dt);
+            TwistDeltaThisFrame = Swing.Twist - _lastTwist;
+            _lastTwist = Swing.Twist;
             torso.localRotation = Quaternion.Euler(0f, Swing.Twist, 0f);
+
+            // At the twist stop the legs step round so the torso, and the view, keep turning.
+            if (modern)
+            {
+                mover.TurnLegs(Swing.LegDrag);
+            }
 
             Gaze = AimMath.YawPitch(torso.InverseTransformDirection(head.forward));
             Lock.Update(Swing.Aim, Gaze, false, Vector2.zero, false, Mathf.Min(1f, tilt.magnitude), dt);
             Range.Tick(-1f, dt);
 
             // The head can nudge the aim a little past the window; the arm stops at its stops.
-            ArmAim = Swing.Clamp(Lock.Aim);
+            ArmAim = Swing.ClampArm(Lock.Aim);
             PointArm();
             PlayFeedback(dt);
         }
@@ -200,11 +223,12 @@ namespace IronLiturgy.Mech
             float armRate = (ArmAim - _lastArmAim).magnitude / dt;
             _lastArmAim = ArmAim;
 
+            // A pinned gun (window 0) has no arm stop; with the legs following there is no twist stop.
             _servoFeedback.Update(
                 armRate,
                 Swing.TwistRate,
-                Mathf.Abs(Swing.Aim.x) >= Swing.YawLimit,
-                Mathf.Abs(Swing.Twist) >= Swing.TwistLimit);
+                Swing.YawLimit > 0f && Mathf.Abs(Swing.Aim.x) >= Swing.YawLimit,
+                !Swing.LegsFollowAtStop && Mathf.Abs(Swing.Twist) >= Swing.TwistLimit);
 
             float level = _servoFeedback.Level;
             servo.volume = level * servoMaxVolume;
@@ -248,6 +272,7 @@ namespace IronLiturgy.Mech
             if (Swing != null)
             {
                 Swing.YawLimit = yawLimit;
+                Swing.ArmYawAllowance = armYawAllowance;
                 Swing.PitchMin = pitchMin;
                 Swing.PitchMax = pitchMax;
                 Swing.ArmDegreesPerSecond = armDegreesPerSecond;

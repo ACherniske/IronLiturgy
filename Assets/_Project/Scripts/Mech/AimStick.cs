@@ -7,7 +7,8 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 namespace IronLiturgy.Mech
 {
     /// <summary>
-    /// The grabbable aim joystick under the right hand. This object is the pivot;
+    /// A grabbable cockpit joystick: the aim stick under the right hand, and (Modern drive) the
+    /// move stick under the left. This object is the pivot;
     /// <see cref="handle"/> tilts on two axes, up to <see cref="maxAngle"/> each way, following
     /// the hand relative to where it was grabbed. Let go and it springs back to centre.
     /// A short buzz on grab and on release tells the pilot the stick is (or isn't) in hand.
@@ -20,6 +21,8 @@ namespace IronLiturgy.Mech
         [Tooltip("How fast the released stick returns to centre, in full deflections per second.")]
         [SerializeField] float springPerSecond = 5f;
         [SerializeField] MechHaptics haptics;
+        [Tooltip("The hand that works this stick: its controller buzzes on grab and release.")]
+        [SerializeField] Hand hand = Hand.Right;
         [SerializeField] float pulseAmplitude = 0.3f;
         [SerializeField] float pulseDuration = 0.04f;
 
@@ -129,7 +132,7 @@ namespace IronLiturgy.Mech
         {
             if (haptics != null)
             {
-                haptics.Pulse(Hand.Right, pulseAmplitude, pulseDuration);
+                haptics.Pulse(hand, pulseAmplitude, pulseDuration);
             }
         }
     }

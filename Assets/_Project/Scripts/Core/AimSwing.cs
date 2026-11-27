@@ -55,6 +55,8 @@ namespace IronLiturgy.Core
         /// </summary>
         public float Update(Vector2 stick, float hullYawRate, float dt)
         {
+            LegDrag = 0f;
+
             // A paused frame changes nothing (and an instant ease times dt 0 would be NaN).
             if (!(dt > 0f)) return 0f;
 
@@ -82,7 +84,9 @@ namespace IronLiturgy.Core
             if (rate != 0f)
             {
                 bool homing = Returning && !_swingPast && Math.Sign(rate) == -Math.Sign(Twist);
+                // With the legs following at the stop there is no stop to brake for.
                 float left = homing ? Math.Abs(Twist)
+                    : LegsFollowAtStop ? float.PositiveInfinity
                     : rate > 0f ? TwistLimit - Twist : TwistLimit + Twist;
                 float brakeCap = float.IsPositiveInfinity(accel)
                     ? float.PositiveInfinity
@@ -116,6 +120,17 @@ namespace IronLiturgy.Core
                 return -before;
             }
 
+            // Legs follow at the stop: the torso stays on it and the rest of this frame's turn goes
+            // to the legs, so the view turns on at the same rate with no jolt at the hand-over.
+            if (LegsFollowAtStop && rate != 0f && Math.Abs(next) >= TwistLimit && Math.Sign(rate) == Math.Sign(next))
+            {
+                float stop = Math.Sign(next) * TwistLimit;
+                LegDrag = next - stop;
+                Twist = stop;
+                TwistRate = rate;
+                return Twist - before;
+            }
+
             Twist = Mathf.Clamp(next, -TwistLimit, TwistLimit);
             TwistRate = Math.Abs(Twist) >= TwistLimit && Math.Sign(rate) == Math.Sign(Twist) ? 0f : rate;
             return Twist - before;
@@ -144,6 +159,57 @@ namespace IronLiturgy.Core
         }
 
         bool _swingPast;
+
+        /// <summary>
+        /// Arm yaw either side that the lock, the head nudge and the toe-in may use, even when the
+        /// stick's own window (<see cref="YawLimit"/>) is 0 and the gun is pinned to the torso.
+        /// </summary>
+        public float ArmYawAllowance { get; set; } = 6f;
+
+        /// <summary>
+        /// Modern drive: at a twist stop the legs step round so the torso can keep turning.
+        /// Off, the stop is a hard stop as before.
+        /// </summary>
+        public bool LegsFollowAtStop { get; set; }
+
+        /// <summary>
+        /// Degrees the legs must turn this frame, the same way as the twist, because the torso is
+        /// on its stop and the stick (or the twist's ease-out) still turns that way. 0 unless
+        /// <see cref="LegsFollowAtStop"/> is set.
+        /// </summary>
+        public float LegDrag { get; private set; }
+
+        /// <summary>An aim pulled inside the arm's real reach: yaw within the larger of the stick window and the allowance, pitch within the window.</summary>
+        public Vector2 ClampArm(Vector2 aim)
+        {
+            float yaw = Math.Max(YawLimit, ArmYawAllowance);
+            return new Vector2(Mathf.Clamp(aim.x, -yaw, yaw), Mathf.Clamp(aim.y, PitchMin, PitchMax));
+        }
+
+        /// <summary>
+        /// The legs turned under the torso by <paramref name="legYawDelta"/> degrees (right
+        /// positive): the twist changes the opposite way so the torso, and the view, hold their
+        /// heading. Clamped to the twist limit. A return to centre under way is cancelled while
+        /// the pilot steers the legs (<paramref name="steering"/>), not by the legs easing to a
+        /// stop after the stick is let go.
+        /// </summary>
+        /// <returns>
+        /// The part of the leg turn the torso could not take up at its stop (same sign as
+        /// <paramref name="legYawDelta"/>; 0 when it took it all). The legs must not turn this
+        /// part, or it would turn the view.
+        /// </returns>
+        public float FollowLegs(float legYawDelta, bool steering)
+        {
+            if (legYawDelta == 0f) return 0f;
+            float wanted = Twist - legYawDelta;
+            Twist = Mathf.Clamp(wanted, -TwistLimit, TwistLimit);
+            if (steering)
+            {
+                Returning = false;
+                _swingPast = false;
+            }
+            return Twist - wanted;
+        }
 
         /// <summary>An aim pulled inside the arm's yaw and pitch window (the arm itself does not move).</summary>
         public Vector2 Clamp(Vector2 aim)

@@ -46,12 +46,21 @@ namespace IronLiturgy.Core
         /// </summary>
         public bool RequestDash(ThrottleStep step)
         {
+            return RequestDash(step == ThrottleStep.Reverse ? -1f : 1f);
+        }
+
+        /// <summary>
+        /// Start a roller dash backward for a negative <paramref name="direction"/>, forward otherwise.
+        /// Returns false if a dash is already running or the heat meter refuses.
+        /// </summary>
+        public bool RequestDash(float direction)
+        {
             if (IsDashing || !Heat.TryStartDash())
             {
                 return false;
             }
 
-            _dashDirection = step == ThrottleStep.Reverse ? -1f : 1f;
+            _dashDirection = direction < 0f ? -1f : 1f;
             _dashTimeLeft = _dashDuration;
             _exitingDash = false;
             return true;
@@ -62,6 +71,16 @@ namespace IronLiturgy.Core
         /// throttle does; time left over after it ends is spent braking toward the throttle's speed.
         /// </summary>
         public void Tick(ThrottleStep step, float dt)
+        {
+            Tick(ThrottleDetents.TargetSpeed(step), dt);
+        }
+
+        /// <summary>
+        /// Advance by <paramref name="dt"/> seconds toward <paramref name="targetSpeed"/> (m/s,
+        /// negative is backward) at the normal acceleration. A dash runs to completion; time
+        /// left over after it ends is spent braking toward the target.
+        /// </summary>
+        public void Tick(float targetSpeed, float dt)
         {
             Heat.Tick(dt, IsDashing);
 
@@ -80,7 +99,7 @@ namespace IronLiturgy.Core
                 _exitingDash = true;
             }
 
-            float target = ThrottleDetents.TargetSpeed(step);
+            float target = targetSpeed;
             float rate = _exitingDash ? _dashExitDecel : _accel;
             Speed = SpeedRamp.Step(Speed, target, rate * remaining);
 

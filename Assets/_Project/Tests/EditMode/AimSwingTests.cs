@@ -401,5 +401,169 @@ namespace IronLiturgy.Tests
             s.Update(Right, 0f, 0.1f);
             Assert.AreEqual(3f, s.Twist, 1e-4);
         }
+
+        [Test]
+        public void FollowLegs_KeepsTheTorsoHeading()
+        {
+            // The legs turn 10 right under a torso twisted 45 right: it is now 35 right of them.
+            var s = TwistedRight();
+            s.FollowLegs(10f, steering: true);
+            Assert.AreEqual(35f, s.Twist, 1e-4);
+        }
+
+        [Test]
+        public void FollowLegs_ClampsAtTheLimit()
+        {
+            var s = TwistedRight();
+            s.FollowLegs(-10f, steering: true);
+            Assert.AreEqual(45f, s.Twist, 1e-4);
+            s.FollowLegs(100f, steering: true);
+            Assert.AreEqual(-45f, s.Twist, 1e-4);
+        }
+
+        [Test]
+        public void FollowLegs_CancelsAReturn()
+        {
+            var s = TwistedRight();
+            s.ReturnToCentre();
+            s.FollowLegs(5f, steering: true);
+            Assert.IsFalse(s.Returning);
+            Assert.AreEqual(40f, s.Twist, 1e-4);
+        }
+
+        [Test]
+        public void FollowLegs_StandingStill_LeavesAReturnRunning()
+        {
+            // The drive reports a leg turn of 0 every frame the legs stand still.
+            var s = TwistedRight();
+            s.ReturnToCentre();
+            s.FollowLegs(0f, steering: true);
+            Assert.IsTrue(s.Returning);
+            Assert.AreEqual(45f, s.Twist, 1e-4);
+        }
+
+        [Test]
+        public void FollowLegs_WindingDown_LeavesAReturnRunning()
+        {
+            // B pressed just after letting go of the move stick: the legs are still easing to a
+            // stop, but nobody is steering, so the return carries on and lands on centre.
+            var s = TwistedRight();
+            s.ReturnToCentre();
+            s.FollowLegs(5f, steering: false);
+            Assert.IsTrue(s.Returning);
+            Assert.AreEqual(40f, s.Twist, 1e-4);
+            for (int i = 0; i < 400; i++)
+            {
+                s.FollowLegs(i < 10 ? 0.3f : 0f, steering: false);
+                s.Update(Vector2.zero, 0f, 0.02f);
+            }
+            Assert.AreEqual(0f, s.Twist, 1e-4);
+            Assert.IsFalse(s.Returning);
+        }
+
+        [Test]
+        public void Pinned_StickTwistsAtOnce()
+        {
+            var s = new AimSwing { YawLimit = 0f };
+            s.Update(Right, 0f, 0.02f);
+            Assert.Greater(s.Twist, 0f, "the torso starts turning on the first frame");
+            Assert.AreEqual(0f, s.Aim.x, "the gun stays pinned to the torso");
+        }
+
+        [Test]
+        public void ClampArm_AllowsTheLockAllowance_NotMore()
+        {
+            var s = new AimSwing { YawLimit = 0f };
+            Assert.AreEqual(new Vector2(6f, 20f), s.ClampArm(new Vector2(10f, 30f)));
+            Assert.AreEqual(new Vector2(-3f, -10f), s.ClampArm(new Vector2(-3f, -20f)));
+            Assert.AreEqual(0f, s.Clamp(new Vector2(3f, 0f)).x, "the stick's own window stays 0");
+
+            var wide = new AimSwing();   // the +-20 fallback window is wider than the allowance
+            Assert.AreEqual(20f, wide.ClampArm(new Vector2(25f, 0f)).x);
+        }
+
+        [Test]
+        public void LegDrag_AtTheStop_KeepsTheViewTurning()
+        {
+            const float dt = 0.02f;
+            var s = new AimSwing { YawLimit = 0f, TwistLimit = 90f, LegsFollowAtStop = true };
+            float lastView = 0f, maxChange = 0f;
+            for (int i = 0; i < 400; i++)
+            {
+                float twisted = s.Update(Right, 0f, dt);
+                float view = (twisted + s.LegDrag) / dt;   // the view turns by the twist plus the legs
+                maxChange = Mathf.Max(maxChange, Mathf.Abs(view - lastView));
+                lastView = view;
+            }
+
+            Assert.AreEqual(90f, s.Twist, 1e-4, "the torso stays on its stop");
+            Assert.AreEqual(30f, lastView, 1e-3, "the legs carry the turn on at the twist rate");
+            Assert.AreEqual(30f * dt, s.LegDrag, 1e-4);
+            Assert.LessOrEqual(maxChange, 2.4f + 1e-3f, "no jump in the turn at the hand-over");
+
+            // Let go: the turn winds down at the ease, carried by the legs, and stops.
+            s.Update(Vector2.zero, 0f, dt);
+            Assert.AreEqual((30f - 2.4f) * dt, s.LegDrag, 1e-4);
+            for (int i = 0; i < 50; i++) s.Update(Vector2.zero, 0f, dt);
+            Assert.AreEqual(0f, s.LegDrag);
+            Assert.AreEqual(90f, s.Twist, 1e-4);
+        }
+
+        [Test]
+        public void FollowLegs_AtTheStop_ReturnsWhatItCannotTakeUp()
+        {
+            var s = new AimSwing { TwistLimit = 90f };
+            Assert.AreEqual(0f, s.FollowLegs(-88f, steering: true), 1e-4);
+            Assert.AreEqual(88f, s.Twist, 1e-4);
+            // 5 more degrees left: the torso can only take 2 before its stop; 3 are left over.
+            Assert.AreEqual(-3f, s.FollowLegs(-5f, steering: false), 1e-4);
+            Assert.AreEqual(90f, s.Twist, 1e-4);
+        }
+
+        [Test]
+        public void LegsWindingDownIntoTheStop_DoNotTurnTheView()
+        {
+            // Review finding: the legs swing left under the torso while the aim stick pushes the
+            // torso right into its stop. Letting go of the move stick near the stop leaves the legs
+            // winding down; whatever the torso cannot take up must stop the legs, not turn the view.
+            const float dt = 0.02f;
+            var s = new AimSwing { YawLimit = 0f, TwistLimit = 90f, LegsFollowAtStop = true };
+            var legs = new LegSteer();
+            float root = 0f, lastRate = float.NaN, maxChange = 0f;
+            bool clipped = false;
+            for (int i = 0; i < 300; i++)
+            {
+                float view = root + s.Twist;
+                Vector2 move = s.Twist < 84f && i < 200 ? Vector2.left : Vector2.zero;
+                var f = legs.Update(move, s.Twist, 2.5f, dt);
+                float leftOver = s.FollowLegs(f.Yaw, steering: move != Vector2.zero);
+                clipped |= f.Yaw != 0f && Mathf.Abs(s.Twist) >= 90f;
+                root += f.Yaw - leftOver;     // the legs turn only as far as the torso can follow
+                s.Update(Right, 0f, dt);
+                root += s.LegDrag;            // the torso on its stop drags the legs
+                float rate = (root + s.Twist - view) / dt;
+                if (!float.IsNaN(lastRate)) maxChange = Mathf.Max(maxChange, Mathf.Abs(rate - lastRate));
+                lastRate = rate;
+            }
+
+            Assert.IsTrue(clipped, "the case happened: the legs were still winding down at the stop");
+            Assert.AreEqual(90f, s.Twist, 1e-4);
+            Assert.AreEqual(30f, lastRate, 1e-3, "the view turns on at the twist rate");
+            Assert.LessOrEqual(maxChange, 2.4f + 1e-3f, "no dip in the view's turn");
+        }
+
+        [Test]
+        public void LegDrag_Off_StopsAsBefore()
+        {
+            var s = new AimSwing { YawLimit = 0f, TwistLimit = 90f };
+            for (int i = 0; i < 400; i++)
+            {
+                s.Update(Right, 0f, 0.02f);
+                Assert.AreEqual(0f, s.LegDrag);
+            }
+
+            Assert.AreEqual(90f, s.Twist, 1e-4);
+            Assert.AreEqual(0f, s.TwistRate);
+        }
     }
 }
