@@ -63,7 +63,12 @@ namespace IronLiturgy.Core
             float sx = Math.Abs(stick.x) < Deadzone ? 0f : stick.x;
             float sy = Math.Abs(stick.y) < Deadzone ? 0f : stick.y;
 
-            SetAim(Aim + new Vector2(sx, sy) * (ArmDegreesPerSecond * dt));
+            // The stick moves the arm inside its window. A yaw a lock left outside the window
+            // (see HoldAim) stays until the stick brings it back in; it never goes further out.
+            Vector2 moved = Aim + new Vector2(sx, sy) * (ArmDegreesPerSecond * dt);
+            Aim = new Vector2(
+                Mathf.Clamp(moved.x, Math.Min(-YawLimit, Aim.x), Math.Max(YawLimit, Aim.x)),
+                Mathf.Clamp(moved.y, PitchMin, PitchMax));
 
             YawPinned = (sx > 0f && Aim.x >= YawLimit) || (sx < 0f && Aim.x <= -YawLimit);
 
@@ -211,6 +216,13 @@ namespace IronLiturgy.Core
             return Twist - wanted;
         }
 
+        /// <summary>The aim is inside the arm's real reach (see <see cref="ClampArm"/>), so a lock there can be held.</summary>
+        public bool InArmReach(Vector2 aim)
+        {
+            float yaw = Math.Max(YawLimit, ArmYawAllowance);
+            return Math.Abs(aim.x) <= yaw && aim.y >= PitchMin && aim.y <= PitchMax;
+        }
+
         /// <summary>An aim pulled inside the arm's yaw and pitch window (the arm itself does not move).</summary>
         public Vector2 Clamp(Vector2 aim)
         {
@@ -223,6 +235,16 @@ namespace IronLiturgy.Core
         public void SetAim(Vector2 aim)
         {
             Aim = Clamp(aim);
+        }
+
+        /// <summary>
+        /// Keeps an aim a lock left behind, with yaw up to the arm's real reach (see
+        /// <see cref="ClampArm"/>), so a broken lock leaves the gun where it was even when the
+        /// stick's window is 0. A yaw outside the window stays until the stick brings it back in.
+        /// </summary>
+        public void HoldAim(Vector2 aim)
+        {
+            Aim = ClampArm(aim);
         }
     }
 }

@@ -80,5 +80,21 @@ namespace IronLiturgy.Tests
             f.Update(0f, -30f, false, true);
             Assert.IsTrue(f.TwistStopHit);
         }
+
+        [Test]
+        public void ToeIn_WhirsWhileTheRangeSlews()
+        {
+            // The toe-in turns the arm only about 2.7 deg/s, far below a full whir; while the
+            // range is still moving the whir holds at least the slew level so it can be heard.
+            var f = new ServoFeedback();
+            f.Update(2.7f, 0f, false, false, true);
+            Assert.AreEqual(f.SlewLevel, f.Level, 1e-5);
+            f.Update(2.7f, 0f, false, false, false);
+            Assert.AreEqual(2.7f / 45f, f.Level, 1e-5);
+            f.Update(45f, 0f, false, false, true);
+            Assert.AreEqual(1f, f.Level, 1e-5);
+            f.Update(0f, 0f, false, false);
+            Assert.AreEqual(0f, f.Level);
+        }
     }
 }

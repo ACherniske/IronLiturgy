@@ -1,3 +1,4 @@
+using System;
 using IronLiturgy.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -12,6 +13,8 @@ namespace IronLiturgy.Mech
     /// converge on one point along the aim at the set range. In Modern drive the legs step
     /// round when the torso reaches its twist stop, so the view keeps turning. A servo whir
     /// follows the motion; the arm stops and (Classic) the torso stops knock.
+    /// Looking at a <see cref="Lockable"/> inside the arm's reach locks the aim onto it; the
+    /// rangefinder then measures to it (otherwise along the aim) and sets the gun range in Auto.
     /// </summary>
     [DefaultExecutionOrder(10)]
     public class AimController : MonoBehaviour
@@ -25,8 +28,10 @@ namespace IronLiturgy.Mech
         [SerializeField] Transform armPivot;
         [Tooltip("The Main Camera: the pilot's head.")]
         [SerializeField] Transform head;
-        [Tooltip("What the rangefinder sees (Default | Target). Used from Task 8.")]
+        [Tooltip("What the gaze ray and the rangefinder see (Default | Target).")]
         [SerializeField] LayerMask rangeMask;
+        [Tooltip("Farthest the gaze ray and the rangefinder reach (m).")]
+        [SerializeField] float sightRange = 200f;
         [Tooltip("Off: pull the stick back to aim up. On: push forward to aim up.")]
         [SerializeField] bool invertPitch;
 
@@ -41,7 +46,7 @@ namespace IronLiturgy.Mech
         [Header("Feedback")]
         [Tooltip("Looping servo whir, 3D at the right shoulder. Created at runtime if empty.")]
         [SerializeField] AudioSource servo;
-        [Tooltip("Plays the torso-stop thud in the cockpit. Created at runtime if empty.")]
+        [Tooltip("Plays the cockpit cues (torso-stop thud, detent, lock tones, range clicks). Created at runtime if empty.")]
         [SerializeField] AudioSource knock;
         [SerializeField] MechHaptics haptics;
         [SerializeField] float servoMaxVolume = 0.5f;
@@ -73,15 +78,34 @@ namespace IronLiturgy.Mech
         readonly AimControls _controls = new AimControls();
         readonly ServoFeedback _servoFeedback = new ServoFeedback();
         readonly CentreDetent _detent = new CentreDetent();
+        readonly LockTracker<Lockable> _tracker = new LockTracker<Lockable>();
         AudioClip _whir;
         AudioClip _thud;
         AudioClip _click;
+        AudioClip _lockTone;
+        AudioClip _lockLost;
+        AudioClip _rangeClick;
+        AudioClip _laseChirp;
+        AudioClip _buzz;
         Vector2 _lastArmAim;
         float _lastTwist;
+        float _lastInverseRange;
 
         public AimSwing Swing { get; private set; }
         public GazeLock Lock { get; private set; }
         public RangeSetting Range { get; private set; }
+
+        /// <summary>The target the aim is locked onto, or null.</summary>
+        public Lockable LockedTarget => _tracker.Locked;
+
+        /// <summary>A lock was taken (after the lock tone's frame).</summary>
+        public event Action<Lockable> LockGained;
+
+        /// <summary>The lock dropped.</summary>
+        public event Action LockLost;
+
+        /// <summary>This frame's rangefinder reading in metres, or -1 with no return.</summary>
+        public float MeasuredRange { get; private set; } = -1f;
 
         /// <summary>This frame's right-hand aim inputs (default while the stick is not held).</summary>
         public AimInput Input { get; private set; }
@@ -124,6 +148,12 @@ namespace IronLiturgy.Mech
             _whir = MechSounds.ServoWhir();
             _thud = MechSounds.TorsoStopThud();
             _click = MechSounds.DetentClick();
+            _lockTone = MechSounds.LockTone();
+            _lockLost = MechSounds.LockLost();
+            _rangeClick = MechSounds.RangeClick();
+            _laseChirp = MechSounds.LaseChirp();
+            _buzz = MechSounds.OverheatBuzz();
+            _lastInverseRange = 1f / Range.Current;
             servo.playOnAwake = false;
             servo.clip = _whir;
             servo.loop = true;
@@ -198,13 +228,122 @@ namespace IronLiturgy.Mech
             }
 
             Gaze = AimMath.YawPitch(torso.InverseTransformDirection(head.forward));
-            Lock.Update(Swing.Aim, Gaze, false, Vector2.zero, false, Mathf.Min(1f, tilt.magnitude), dt);
-            Range.Tick(-1f, dt);
+
+            // The lock is handed the target under the gaze (while locked, the locked target);
+            // a hop to another target drops the lock for a frame so it is never silent.
+            // While locked, the stick's aim is parked on the lock's aim before the lock updates, so
+            // if the lock drops this frame its free aim (the stick's) is where the gun already is.
+            if (Lock.State == AimState.Locked)
+            {
+                Swing.HoldAim(Lock.Aim);
+            }
+
+            Lockable offered = _tracker.Offer(Candidate());
+            bool hasTarget = offered != null;
+            Vector2 targetAim = hasTarget
+                ? AimMath.YawPitch(torso.InverseTransformDirection(offered.AimPoint - eyePoint.position))
+                : Vector2.zero;
+            Lock.Update(Swing.Aim, Gaze, hasTarget, targetAim, hasTarget && Swing.InArmReach(targetAim),
+                Mathf.Min(1f, tilt.magnitude), dt);
+            bool locked = Lock.State == AimState.Locked;
+            LockChange change = _tracker.Settle(locked);
+
+            // While locked the stick's aim follows the lock inside the stick's window, so the stick
+            // pins and twists the torso as it does unlocked; the hold above covers a dropped lock.
+            if (locked)
+            {
+                Swing.SetAim(Lock.Aim);
+            }
 
             // The head can nudge the aim a little past the window; the arm stops at its stops.
             ArmAim = Swing.ClampArm(Lock.Aim);
+
+            MeasuredRange = Measure(locked);
+            bool clicked = false;
+            if (Input.ToggleMode)
+            {
+                Range.ToggleMode();
+                clicked = true;
+            }
+
+            if (Input.RangeStep != 0 && Range.Step(Input.RangeStep))
+            {
+                clicked = true;
+            }
+
+            int lase = Input.Lase ? (Range.Lase(MeasuredRange) ? 1 : -1) : 0;
+            Range.Tick(MeasuredRange, dt);
+
             PointArm();
             PlayFeedback(dt);
+            PlayCues(change, clicked, lase);
+        }
+
+        /// <summary>The locked target while it can still be locked; otherwise a lockable target under the gaze.</summary>
+        Lockable Candidate()
+        {
+            // Unity objects: != null also catches a destroyed target.
+            Lockable current = _tracker.Locked;
+            if (current != null && current.CanLock)
+            {
+                return current;
+            }
+
+            if (Physics.Raycast(head.position, head.forward, out RaycastHit hit, sightRange, rangeMask, QueryTriggerInteraction.Ignore))
+            {
+                Lockable found = hit.collider.GetComponentInParent<Lockable>();
+                if (found != null && found.CanLock)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Locked: the distance to the target. Otherwise a ray from the eye along the aim; -1 with no return.</summary>
+        float Measure(bool locked)
+        {
+            Lockable target = _tracker.Locked;
+            if (locked && target != null)
+            {
+                return Vector3.Distance(eyePoint.position, target.AimPoint);
+            }
+
+            Vector3 dir = torso.TransformDirection(AimMath.Direction(ArmAim));
+            return Physics.Raycast(eyePoint.position, dir, out RaycastHit hit, sightRange, rangeMask, QueryTriggerInteraction.Ignore)
+                ? hit.distance
+                : -1f;
+        }
+
+        void PlayCues(LockChange change, bool clicked, int lase)
+        {
+            if (change == LockChange.Gained)
+            {
+                knock.PlayOneShot(_lockTone);
+                Pulse(Hand.Right, 0.4f, 0.06f);
+                LockGained?.Invoke(_tracker.Locked);
+            }
+            else if (change == LockChange.Lost)
+            {
+                knock.PlayOneShot(_lockLost);
+                LockLost?.Invoke();
+            }
+
+            if (clicked)
+            {
+                knock.PlayOneShot(_rangeClick);
+                Pulse(Hand.Right, 0.2f, 0.03f);
+            }
+
+            if (lase > 0)
+            {
+                knock.PlayOneShot(_laseChirp);
+            }
+            else if (lase < 0)
+            {
+                knock.PlayOneShot(_buzz);
+            }
         }
 
         void PointArm()
@@ -223,12 +362,19 @@ namespace IronLiturgy.Mech
             float armRate = (ArmAim - _lastArmAim).magnitude / dt;
             _lastArmAim = ArmAim;
 
+            // The toe-in is slewing when the range moves faster than a quarter of the slew rate
+            // (walking toward a plate changes it far slower than that, so it stays quiet).
+            float inverseRange = 1f / Range.Current;
+            bool slewing = Mathf.Abs(inverseRange - _lastInverseRange) > 0.25f * Range.InverseSlewPerSecond * dt;
+            _lastInverseRange = inverseRange;
+
             // A pinned gun (window 0) has no arm stop; with the legs following there is no twist stop.
             _servoFeedback.Update(
                 armRate,
                 Swing.TwistRate,
                 Swing.YawLimit > 0f && Mathf.Abs(Swing.Aim.x) >= Swing.YawLimit,
-                !Swing.LegsFollowAtStop && Mathf.Abs(Swing.Twist) >= Swing.TwistLimit);
+                !Swing.LegsFollowAtStop && Mathf.Abs(Swing.Twist) >= Swing.TwistLimit,
+                slewing);
 
             float level = _servoFeedback.Level;
             servo.volume = level * servoMaxVolume;

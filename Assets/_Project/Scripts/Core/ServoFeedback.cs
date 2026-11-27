@@ -27,9 +27,17 @@ namespace IronLiturgy.Core
         /// <summary>The torso arrived at its twist limit this frame.</summary>
         public bool TwistStopHit { get; private set; }
 
-        public void Update(float armRate, float twistRate, bool armAtStop, bool twistAtStop)
+        /// <summary>
+        /// Least whir level while the gun range is slewing (the toe-in turns the arm only a few
+        /// degrees per second, which on its own would be barely audible).
+        /// </summary>
+        public float SlewLevel { get; set; } = 0.3f;
+
+        /// <param name="slewing">The gun range is still moving, so the arm is toeing in or out.</param>
+        public void Update(float armRate, float twistRate, bool armAtStop, bool twistAtStop, bool slewing = false)
         {
             float level = Math.Max(Math.Abs(armRate) / ArmFullRate, Math.Abs(twistRate) / TwistFullRate);
+            if (slewing) level = Math.Max(level, SlewLevel);
             Level = level < Quiet ? 0f : Math.Min(level, 1f);
 
             // A knock on arrival only: held against the stop it stays quiet until it leaves.

@@ -135,6 +135,66 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>Lock taken: a clean rising two-note tone.</summary>
+        public static AudioClip LockTone()
+        {
+            return Build("LockTone", 0.24f, t =>
+            {
+                float f = t < 0.1f ? 880f : 1320f;
+                float local = t < 0.1f ? t : t - 0.1f;
+                float env = Mathf.Min(1f, local * 400f) * (t < 0.1f ? Mathf.Clamp01((0.1f - t) * 300f) : Mathf.Exp(-local * 14f));
+                return 0.45f * env * Mathf.Sin(2f * Mathf.PI * f * t);
+            });
+        }
+
+        /// <summary>Lock dropped: a short falling blip.</summary>
+        public static AudioClip LockLost()
+        {
+            return Build("LockLost", 0.12f, t =>
+            {
+                // Phase of a sweep from 990 Hz down to 520 Hz over the clip.
+                float phase = 2f * Mathf.PI * (990f * t - (990f - 520f) * t * t / (2f * 0.12f));
+                float env = Mathf.Min(1f, t * 500f) * Mathf.Exp(-t * 22f);
+                return 0.4f * env * Mathf.Sin(phase);
+            });
+        }
+
+        /// <summary>A range step or mode change: a small, dry selector click.</summary>
+        public static AudioClip RangeClick()
+        {
+            var rng = new System.Random(311);
+            return Build("RangeClick", 0.04f, t =>
+            {
+                float tick = Mathf.Sin(2f * Mathf.PI * 2600f * t) * Mathf.Exp(-t * 240f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 400f);
+                return 0.35f * tick + 0.25f * snap;
+            });
+        }
+
+        /// <summary>A good lase: a quick bright chirp up.</summary>
+        public static AudioClip LaseChirp()
+        {
+            return Build("LaseChirp", 0.15f, t =>
+            {
+                float phase = 2f * Mathf.PI * (1400f * t + (2600f - 1400f) * t * t / (2f * 0.15f));
+                float env = Mathf.Min(1f, t * 600f) * Mathf.Clamp01((0.15f - t) * 60f);
+                return 0.3f * env * Mathf.Sin(phase);
+            });
+        }
+
+        /// <summary>A cockpit toggle switch flipping: a firm two-stage snap.</summary>
+        public static AudioClip SwitchClick()
+        {
+            var rng = new System.Random(707);
+            return Build("SwitchClick", 0.07f, t =>
+            {
+                float first = Mathf.Sin(2f * Mathf.PI * 1500f * t) * Mathf.Exp(-t * 200f);
+                float late = t > 0.018f ? Mathf.Sin(2f * Mathf.PI * 900f * t) * Mathf.Exp(-(t - 0.018f) * 160f) : 0f;
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 350f);
+                return 0.35f * first + 0.3f * late + 0.25f * snap;
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);

@@ -565,5 +565,67 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(90f, s.Twist, 1e-4);
             Assert.AreEqual(0f, s.TwistRate);
         }
+
+        [Test]
+        public void InArmReach_PinnedGun_UsesTheAllowance()
+        {
+            var s = new AimSwing { YawLimit = 0f, ArmYawAllowance = 6f, PitchMin = -10f, PitchMax = 20f };
+            Assert.IsTrue(s.InArmReach(new Vector2(5.9f, 0f)));
+            Assert.IsTrue(s.InArmReach(new Vector2(-6f, 19f)));
+            Assert.IsFalse(s.InArmReach(new Vector2(6.1f, 0f)));
+            Assert.IsFalse(s.InArmReach(new Vector2(-7f, 0f)));
+            Assert.IsFalse(s.InArmReach(new Vector2(0f, 20.5f)));
+            Assert.IsFalse(s.InArmReach(new Vector2(0f, -10.5f)));
+        }
+
+        [Test]
+        public void InArmReach_WideWindow_UsesTheWindow()
+        {
+            var s = new AimSwing { YawLimit = 20f, ArmYawAllowance = 6f };
+            Assert.IsTrue(s.InArmReach(new Vector2(15f, 0f)));
+            Assert.IsTrue(s.InArmReach(new Vector2(-20f, 0f)));
+            Assert.IsFalse(s.InArmReach(new Vector2(21f, 0f)));
+        }
+
+        // Review R1: a broken lock leaves the gun where it was, even with the gun pinned.
+
+        [Test]
+        public void HoldAim_PinnedGun_KeepsTheYawUntilTheStickMovesIt()
+        {
+            var s = new AimSwing { YawLimit = 0f, ArmYawAllowance = 6f };
+            s.HoldAim(new Vector2(5f, 3f));
+            Assert.AreEqual(new Vector2(5f, 3f), s.Aim);
+            for (int i = 0; i < 50; i++) s.Update(Vector2.zero, 0f, 0.02f);
+            Assert.AreEqual(5f, s.Aim.x, 1e-4);
+            Assert.AreEqual(3f, s.Aim.y, 1e-4);
+            s.Update(new Vector2(0f, 1f), 0f, 0.02f);   // pitch only: the yaw stays
+            Assert.AreEqual(5f, s.Aim.x, 1e-4);
+            Assert.AreEqual(3.9f, s.Aim.y, 1e-4);
+        }
+
+        [Test]
+        public void HeldYaw_ComesBackIn_ButNeverGoesFurtherOut()
+        {
+            var s = new AimSwing { YawLimit = 0f, ArmYawAllowance = 6f };
+            s.HoldAim(new Vector2(5f, 0f));
+            s.Update(Right, 0f, 0.02f);                  // further out: the arm is on its stop, the torso turns
+            Assert.AreEqual(5f, s.Aim.x, 1e-4);
+            Assert.IsTrue(s.YawPinned);
+            var left = new Vector2(-1f, 0f);
+            s.Update(left, 0f, 0.02f);                   // back in at the arm rate
+            Assert.AreEqual(4.1f, s.Aim.x, 1e-4);
+            Assert.IsFalse(s.YawPinned);
+            for (int i = 0; i < 10; i++) s.Update(left, 0f, 0.02f);
+            Assert.AreEqual(0f, s.Aim.x, 1e-4);          // inside the window it stops at 0 as before
+            Assert.IsTrue(s.YawPinned);
+        }
+
+        [Test]
+        public void HoldAim_ClampsToTheArmReach()
+        {
+            var s = new AimSwing { YawLimit = 0f, ArmYawAllowance = 6f, PitchMin = -10f, PitchMax = 20f };
+            s.HoldAim(new Vector2(-50f, 50f));
+            Assert.AreEqual(new Vector2(-6f, 20f), s.Aim);
+        }
     }
 }
