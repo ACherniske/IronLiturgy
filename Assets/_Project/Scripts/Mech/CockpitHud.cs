@@ -13,15 +13,16 @@ namespace IronLiturgy.Mech
         [SerializeField] TMP_Text text;
         [Tooltip("Optional: shows its tilt on a debug line.")]
         [SerializeField] AimStick aimStick;
-        [Tooltip("Show the aim stick's tilt as a debug line. Off by default: while the stick moves it rebuilds the text every refresh.")]
+        [Tooltip("Show the aim stick's tilt as a debug line. Off by default: while the stick moves it rewrites the text every refresh.")]
         [SerializeField] bool showAimDebug;
         [Tooltip("Readout refreshes per second; no need to rebuild the text every frame.")]
         [SerializeField] float refreshRate = 15f;
 
         float _nextRefresh;
         bool _taught;   // the pilot has moved the mech once: the start-up prompt is gone
+        readonly CockpitReadout _readout = new CockpitReadout();
 
-        // What the readout currently shows, so the text (and its garbage) is only rebuilt on change.
+        // What the readout currently shows, so the text is only rewritten on change.
         int _shownSpeedTenths = int.MinValue;
         int _shownHeatPercent = -1;
         int _shownPurgeSeconds = -1;
@@ -61,14 +62,9 @@ namespace IronLiturgy.Mech
             _taught = taughtNow;
             bool modern = mover.Scheme == DriveScheme.Modern;
 
-            string purge = purgeSeconds > 0 ? $"{purgeSeconds}s" : "READY";
-            text.text =
-                $"SPD   {speedTenths / 10f,5:0.0} m/s\n" +
-                (modern ? "" : $"THR   {HudText.Notch(step)}\n") +
-                $"HEAT  {heatPercent,3}%\n" +
-                $"PURGE {purge}" +
-                (_taught || !modern ? "" : "\nSET GEAR - HOLD LEFT STICK") +
-                (showAim ? $"\nAIM  {tiltHundredths.x / 100f,5:+0.00;-0.00} {tiltHundredths.y / 100f,5:+0.00;-0.00}" : "");
+            int length = _readout.Write(speedTenths, modern, step, heatPercent, purgeSeconds,
+                !_taught && modern, showAim, tiltHundredths.x, tiltHundredths.y);
+            text.SetText(_readout.Buffer, 0, length);   // copies the characters: no garbage
         }
     }
 }

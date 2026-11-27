@@ -178,6 +178,7 @@ namespace IronLiturgy.Mech
 
         void OnDisable()
         {
+            Input = default;   // a trigger held as it was disabled must not keep firing (P2E-1)
             TwistDeltaThisFrame = 0f;
             if (servo != null) servo.Stop();
         }

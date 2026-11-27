@@ -6,8 +6,8 @@ namespace IronLiturgy.Mech
     /// <summary>
     /// A stand-in for Plan 4's trial manager: pops the range targets one at a time in turn, one
     /// every <c>interval</c> seconds (<see cref="LoopSequence"/>), skipping none (a target still up
-    /// when its turn comes stays up). Every scored hit ticks the right hand and, in the Editor and
-    /// development builds, logs the hit.
+    /// when its turn comes stays up). Every scored hit ticks the right hand. Nothing is logged: a
+    /// hit makes no garbage (Plan 4's trial manager reports the scores).
     /// </summary>
     public class RangeTestLoop : MonoBehaviour
     {
@@ -50,10 +50,6 @@ namespace IronLiturgy.Mech
             {
                 haptics.Pulse(Hand.Right, 0.2f, 0.05f);
             }
-
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.Log($"[Range] {target.name}: lane {target.Range:0} m, {hit.OffsetFromCentre:0.00} m from centre, {hit.SecondsUp:0.0} s after it rose");
-#endif
         }
     }
 }

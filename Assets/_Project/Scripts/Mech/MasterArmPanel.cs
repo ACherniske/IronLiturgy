@@ -56,9 +56,12 @@ namespace IronLiturgy.Mech
             }
         }
 
-        void Update()
+        void Update() => Tick(Time.time);
+
+        /// <summary>Unlocks the arm switch once <c>unlockDelay</c> has passed since the cover opened (Update calls it with <see cref="Time.time"/>).</summary>
+        public void Tick(float now)
         {
-            if (armSwitch != null && armSwitch.Locked && _arm.CoverOpen && Time.time >= _unlockAt)
+            if (armSwitch != null && armSwitch.Locked && _arm.CoverOpen && now >= _unlockAt)
             {
                 armSwitch.Locked = false;
                 _unlockAt = float.PositiveInfinity;

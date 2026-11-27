@@ -75,16 +75,32 @@ namespace IronLiturgy.Mech
         AudioClip _boomClip;
         AudioClip _dryClip;
         Action<Shell> _onShellDone;
+        FireControl _fire;
 
         /// <summary>The trigger rules and the ammo count.</summary>
-        public FireControl Fire { get; private set; }
+        public FireControl Fire
+        {
+            get
+            {
+                Init();
+                return _fire;
+            }
+        }
 
         /// <summary>Raised on every trigger pull with what it did.</summary>
         public event Action<FireOutcome> TriggerPulled;
 
-        void Awake()
+        void Awake() => Init();
+
+        // Builds the gun once: from Awake in play, or on first use in an EditMode test (no Awake there).
+        void Init()
         {
-            Fire = new FireControl(ammo, cycleSeconds);
+            if (_fire != null)
+            {
+                return;
+            }
+
+            _fire = new FireControl(ammo, cycleSeconds);
             _recoil = new RecoilKick(recoilDistance, recoilSeconds);
             if (barrel != null)
             {
@@ -147,22 +163,26 @@ namespace IronLiturgy.Mech
             }
         }
 
-        void Update()
+        void Update() => Tick(Time.deltaTime);
+
+        /// <summary>Advances the cycle and recoil by <paramref name="dt"/> seconds and reads the trigger (Update calls it each frame).</summary>
+        public void Tick(float dt)
         {
-            float dt = Time.deltaTime;
             if (!(dt > 0f))
             {
                 return;
             }
 
-            Fire.Tick(dt);
+            Init();
+            _fire.Tick(dt);
             _recoil.Tick(dt);
             if (barrel != null)
             {
                 barrel.localPosition = _barrelRest - new Vector3(0f, 0f, _recoil.Offset);
             }
 
-            if (aim != null && aim.Input.Fire)
+            // A disabled controller's last input is not read (P2E-1).
+            if (aim != null && aim.enabled && aim.gameObject.activeInHierarchy && aim.Input.Fire)
             {
                 PullTrigger();
             }
@@ -171,7 +191,8 @@ namespace IronLiturgy.Mech
         /// <summary>One trigger pull (Update calls it on the right trigger); returns what it did.</summary>
         public FireOutcome PullTrigger()
         {
-            FireOutcome outcome = Fire.TryFire(masterArm != null && masterArm.Armed);
+            Init();
+            FireOutcome outcome = _fire.TryFire(masterArm != null && masterArm.Armed);
             switch (outcome)
             {
                 case FireOutcome.Fired:
