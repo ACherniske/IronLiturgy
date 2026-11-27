@@ -1,0 +1,36 @@
+using System;
+
+namespace IronLiturgy.Core
+{
+    /// <summary>
+    /// The canopy HUD's text boxes. Each call builds a new string, so the HUD calls these only
+    /// when the value shown changes.
+    /// </summary>
+    public static class HudText
+    {
+        /// <summary>"RNG 074 AUTO", "RNG 050 MAN", or "RNG 074 LASE" for a lased Manual range. Rounds to the metre.</summary>
+        public static string Range(float metres, RangeMode mode, bool lased)
+        {
+            int m = (int)Math.Round(metres, MidpointRounding.AwayFromZero);
+            string tag = mode == RangeMode.Auto ? "AUTO" : lased ? "LASE" : "MAN";
+            return $"RNG {m:000} {tag}";
+        }
+
+        /// <summary>"SAFE" or "ARMED".</summary>
+        public static string Arm(bool armed) => armed ? "ARMED" : "SAFE";
+
+        /// <summary>"AMMO 07": rounds left, two digits.</summary>
+        public static string Ammo(int rounds) => $"AMMO {rounds:00}";
+
+        /// <summary>"GEAR N" (Stop and Reverse are neutral in Modern), "GEAR WALK" or "GEAR FAST".</summary>
+        public static string Gear(ThrottleStep step)
+        {
+            switch (step)
+            {
+                case ThrottleStep.Walk: return "GEAR WALK";
+                case ThrottleStep.FastWalk: return "GEAR FAST";
+                default: return "GEAR N";
+            }
+        }
+    }
+}

@@ -4,13 +4,12 @@ using UnityEngine;
 
 namespace IronLiturgy.Mech
 {
-    /// <summary>Readout on the canopy glass: speed, gear (Modern) or throttle notch (Classic), dash
-    /// heat and purge status, a first-minute prompt until the mech first moves, plus a debug line
-    /// with the aim stick's tilt.</summary>
+    /// <summary>Readout on the canopy glass: speed, throttle notch (Classic; Modern's gear is in the
+    /// aim HUD's gear box), dash heat and purge status, a first-minute prompt until the mech first
+    /// moves, plus a debug line with the aim stick's tilt.</summary>
     public class CockpitHud : MonoBehaviour
     {
         [SerializeField] MechMover mover;
-        [SerializeField] ThrottleLever throttle;
         [SerializeField] TMP_Text text;
         [Tooltip("Optional: shows its tilt on a debug line.")]
         [SerializeField] AimStick aimStick;
@@ -42,7 +41,7 @@ namespace IronLiturgy.Mech
             bool taughtNow = _taught || speedTenths != 0;
             int heatPercent = Mathf.RoundToInt(heat.Heat * 100f);
             int purgeSeconds = heat.PurgeSecondsShown;
-            var step = throttle.Step;
+            var step = mover.Gear;   // null-safe: Stop with no lever
             bool showAim = showAimDebug && aimStick != null;
             var tilt = showAim ? aimStick.Tilt : Vector2.zero;
             var tiltHundredths = new Vector2Int(Mathf.RoundToInt(tilt.x * 100f), Mathf.RoundToInt(tilt.y * 100f));
@@ -65,22 +64,11 @@ namespace IronLiturgy.Mech
             string purge = purgeSeconds > 0 ? $"{purgeSeconds}s" : "READY";
             text.text =
                 $"SPD   {speedTenths / 10f,5:0.0} m/s\n" +
-                (modern ? $"GEAR  {GearLabel(step)}\n" : $"THR   {StepLabel(step)}\n") +
+                (modern ? "" : $"THR   {StepLabel(step)}\n") +
                 $"HEAT  {heatPercent,3}%\n" +
                 $"PURGE {purge}" +
                 (_taught || !modern ? "" : "\nSET GEAR - HOLD LEFT STICK") +
                 (showAim ? $"\nAIM  {tiltHundredths.x / 100f,5:+0.00;-0.00} {tiltHundredths.y / 100f,5:+0.00;-0.00}" : "");
-        }
-
-        // Modern: Stop and Reverse are neutral.
-        static string GearLabel(ThrottleStep step)
-        {
-            switch (step)
-            {
-                case ThrottleStep.Walk: return "WALK";
-                case ThrottleStep.FastWalk: return "FAST";
-                default: return "N";
-            }
         }
 
         static string StepLabel(ThrottleStep step)
