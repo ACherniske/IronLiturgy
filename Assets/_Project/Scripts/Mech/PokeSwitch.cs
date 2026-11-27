@@ -10,7 +10,7 @@ namespace IronLiturgy.Mech
     /// A cockpit toggle the pilot pokes with a fingertip (an XRSimpleInteractable with an
     /// XRPokeFilter, the Starter Assets poke button pattern). Each poke flips it, tilts its lever
     /// between two angles, clicks and ticks the poking hand. While <see cref="Locked"/> a poke
-    /// buzzes and changes nothing.
+    /// buzzes and changes nothing. A select by anything but a poke interactor (a grab, a ray) is ignored.
     /// </summary>
     [RequireComponent(typeof(XRSimpleInteractable))]
     public class PokeSwitch : MonoBehaviour
@@ -75,7 +75,14 @@ namespace IronLiturgy.Mech
 
         void OnPoked(SelectEnterEventArgs args)
         {
-            Hand hand = args.interactorObject != null && args.interactorObject.handedness == InteractorHandedness.Left
+            // Only a fingertip poke flips it. The poke filter lets any other select through, so a
+            // grip or a ray landing on the switch would otherwise flip it (review R3).
+            if (!(args.interactorObject is XRPokeInteractor))
+            {
+                return;
+            }
+
+            Hand hand = args.interactorObject.handedness == InteractorHandedness.Left
                 ? Hand.Left
                 : Hand.Right;
 
