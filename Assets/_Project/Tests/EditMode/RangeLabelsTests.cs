@@ -1,5 +1,7 @@
+using System;
 using IronLiturgy.Core;
 using NUnit.Framework;
+using Unity.Profiling;
 
 namespace IronLiturgy.Tests
 {
@@ -36,17 +38,34 @@ namespace IronLiturgy.Tests
         [Test]
         public void Get_InsideTheLimits_AllocatesNothing()
         {
-            // GC.GetAllocatedBytesForCurrentThread reads 0 under Unity's Mono; the managed heap size
-            // does move (in 4 KB-ish steps), so 20000 calls show any per-call garbage.
+            // The profiler's running "GC Allocated In Frame" count, read before and after inside one
+            // frame. (GC.GetAllocatedBytesForCurrentThread reads 0 under Unity's Mono, and
+            // GC.GetTotalMemory misses small allocations and moved with other work on full runs.)
+            // The smallest of three windows: per-call garbage over 20000 calls shows in every window,
+            // a stray allocation elsewhere in the Editor in one at most.
             var labels = new RangeLabels();
             labels.Get(80f, RangeMode.Auto, false);
-            long before = System.GC.GetTotalMemory(false);
-            for (int i = 0; i < 20000; i++)
+            using (var gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame"))
             {
-                labels.Get(RangeSetting.Min + (i % 136) + 0.3f, (RangeMode)(i % 2), i % 3 == 0);
-            }
+                long start = gc.CurrentValue;
+                var control = new byte[1024];
+                Assert.GreaterOrEqual(gc.CurrentValue - start, 1024, "the counter must see a known 1 KB allocation");
+                GC.KeepAlive(control);
 
-            Assert.AreEqual(0, System.GC.GetTotalMemory(false) - before);
+                long least = long.MaxValue;
+                for (int window = 0; window < 3; window++)
+                {
+                    long before = gc.CurrentValue;
+                    for (int i = 0; i < 20000; i++)
+                    {
+                        labels.Get(RangeSetting.Min + (i % 136) + 0.3f, (RangeMode)(i % 2), i % 3 == 0);
+                    }
+
+                    least = Math.Min(least, gc.CurrentValue - before);
+                }
+
+                Assert.AreEqual(0, least, "bytes allocated by 20000 calls (least of 3 windows)");
+            }
         }
 
         [Test]
