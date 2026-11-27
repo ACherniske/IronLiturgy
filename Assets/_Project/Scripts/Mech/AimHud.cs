@@ -51,8 +51,14 @@ namespace IronLiturgy.Mech
         [SerializeField] float twistBarX = -0.27f;
         [SerializeField] float twistBarHalf = 0.06f;
 
-        /// <summary>The Master Arm state shown in the arm box (set by fire control from Task 10).</summary>
-        public bool Armed { get; set; }
+        [Tooltip("The arm box shows its state: SAFE in the box's own (amber) colour, ARMED in the armed colour.")]
+        [SerializeField] MasterArmPanel masterArm;
+        [SerializeField] Color armedColour = new Color(1f, 0.22f, 0.16f);
+
+        /// <summary>The Master Arm state shown in the arm box.</summary>
+        public bool Armed => masterArm != null && masterArm.Armed;
+
+        Color _safeColour;
 
         float _glassDistance;
         float _pitchScaleYaw;
@@ -69,6 +75,7 @@ namespace IronLiturgy.Mech
                 ? Vector3.Dot(glass.position - eyePoint.position, eyePoint.forward)
                 : 0.87f;
             _pitchScaleYaw = Mathf.Atan2(pitchScaleX, _glassDistance) * Mathf.Rad2Deg;
+            _safeColour = armText != null ? armText.color : Color.white;
         }
 
         void LateUpdate()
@@ -179,6 +186,7 @@ namespace IronLiturgy.Mech
             {
                 _shownArmed = armed;
                 armText.text = HudText.Arm(Armed);
+                armText.color = Armed ? armedColour : _safeColour;
             }
 
             int gear = mover != null ? (int)mover.Gear : 0;

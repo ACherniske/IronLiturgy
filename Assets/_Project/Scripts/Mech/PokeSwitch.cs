@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
@@ -20,6 +21,8 @@ namespace IronLiturgy.Mech
         [SerializeField] float offAngle = -25f;
         [SerializeField] float onAngle = 25f;
         [SerializeField] bool startOn;
+        [Tooltip("For a cover that flips over: while on it is poked from the opposite side (the XRPokeFilter's poke axis is reversed), since the raised cover turns its other face to the pilot.")]
+        [SerializeField] bool pokeFromTheOtherSideWhenOn;
         [Tooltip("Plays the click (and the buzz while locked). Created at runtime if empty.")]
         [SerializeField] AudioSource sound;
         [SerializeField] MechHaptics haptics;
@@ -28,6 +31,8 @@ namespace IronLiturgy.Mech
         public UnityEvent<bool> onChanged = new UnityEvent<bool>();
 
         XRSimpleInteractable _interactable;
+        XRPokeFilter _pokeFilter;
+        PokeAxis _offPokeAxis;
         AudioClip _click;
         AudioClip _buzz;
 
@@ -40,6 +45,12 @@ namespace IronLiturgy.Mech
         void Awake()
         {
             _interactable = GetComponent<XRSimpleInteractable>();
+            _pokeFilter = GetComponent<XRPokeFilter>();
+            if (_pokeFilter != null && _pokeFilter.pokeConfiguration.Value != null)
+            {
+                _offPokeAxis = _pokeFilter.pokeConfiguration.Value.pokeDirection;
+            }
+
             if (sound == null)
             {
                 sound = gameObject.AddComponent<AudioSource>();
@@ -67,9 +78,28 @@ namespace IronLiturgy.Mech
                 lever.localRotation = Quaternion.Euler(on ? onAngle : offAngle, 0f, 0f);
             }
 
+            if (pokeFromTheOtherSideWhenOn && _pokeFilter != null && _pokeFilter.pokeConfiguration.Value != null)
+            {
+                _pokeFilter.pokeConfiguration.Value.pokeDirection = on ? Opposite(_offPokeAxis) : _offPokeAxis;
+            }
+
             if (changed && notify)
             {
                 onChanged.Invoke(on);
+            }
+        }
+
+        static PokeAxis Opposite(PokeAxis axis)
+        {
+            switch (axis)
+            {
+                case PokeAxis.X: return PokeAxis.NegativeX;
+                case PokeAxis.Y: return PokeAxis.NegativeY;
+                case PokeAxis.Z: return PokeAxis.NegativeZ;
+                case PokeAxis.NegativeX: return PokeAxis.X;
+                case PokeAxis.NegativeY: return PokeAxis.Y;
+                case PokeAxis.NegativeZ: return PokeAxis.Z;
+                default: return axis;
             }
         }
 
