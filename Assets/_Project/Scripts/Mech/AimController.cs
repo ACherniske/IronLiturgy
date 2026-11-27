@@ -284,7 +284,7 @@ namespace IronLiturgy.Mech
         {
             // Unity objects: != null also catches a destroyed target.
             Lockable current = _tracker.Locked;
-            if (current != null && current.CanLock)
+            if (current != null && current.IsLockable)
             {
                 return current;
             }
@@ -292,7 +292,7 @@ namespace IronLiturgy.Mech
             if (Physics.Raycast(head.position, head.forward, out RaycastHit hit, sightRange, rangeMask, QueryTriggerInteraction.Ignore))
             {
                 Lockable found = hit.collider.GetComponentInParent<Lockable>();
-                if (found != null && found.CanLock)
+                if (found != null && found.IsLockable)
                 {
                     return found;
                 }

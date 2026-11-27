@@ -16,5 +16,11 @@ namespace IronLiturgy.Mech
 
         /// <summary>Off (a target that is down or broken), the lock lets go and the gaze ignores it.</summary>
         public bool CanLock { get; set; } = true;
+
+        /// <summary>
+        /// The lock may hold it: <see cref="CanLock"/>, this component enabled, and the object shown.
+        /// A target hidden or switched off while locked drops the lock on the next frame (review R2).
+        /// </summary>
+        public bool IsLockable => CanLock && enabled && gameObject.activeInHierarchy;
     }
 }
