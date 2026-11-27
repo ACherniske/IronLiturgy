@@ -41,8 +41,15 @@ namespace IronLiturgy.Mech
         [SerializeField] float chunkRadius = 1.5f;
         [SerializeField] float chunkUpwards = 0.2f;
 
+        // How far off the plate's box a strike may land and still count (m): the shell stops on the
+        // collider's surface, so a true hit lies on it give or take float error.
+        const float OnPlateTolerance = 0.02f;
+
+        static AudioClip s_crack;
+
         PopUpCycle _cycle;
         Lockable _lockable;
+        BoxCollider _plateBox;
         Vector3[] _chunkPositions;
         Quaternion[] _chunkRotations;
         AudioClip _crack;
@@ -56,6 +63,20 @@ namespace IronLiturgy.Mech
 
         /// <summary>Where the target is in its cycle.</summary>
         public TargetState State => Cycle.State;
+
+        /// <summary>The hit crack: one clip made on first use and shared by every target.</summary>
+        public static AudioClip CrackClip
+        {
+            get
+            {
+                if (s_crack == null)
+                {
+                    s_crack = MechSounds.TargetHit();
+                }
+
+                return s_crack;
+            }
+        }
 
         /// <summary>It started to rise.</summary>
         public event Action<RangeTarget> Popped;
@@ -87,6 +108,7 @@ namespace IronLiturgy.Mech
 
             _cycle = new PopUpCycle(riseSeconds, upSeconds, dropSeconds);
             _lockable = plate != null ? plate.GetComponent<Lockable>() : null;
+            _plateBox = plate != null ? plate.GetComponent<BoxCollider>() : null;
             int n = chunks != null ? chunks.Length : 0;
             _chunkPositions = new Vector3[n];
             _chunkRotations = new Quaternion[n];
@@ -107,7 +129,7 @@ namespace IronLiturgy.Mech
                 }
 
                 sound.playOnAwake = false;
-                _crack = MechSounds.TargetHit();
+                _crack = CrackClip;
             }
 
             Apply();
@@ -148,11 +170,14 @@ namespace IronLiturgy.Mech
             Apply();
         }
 
-        /// <summary>A shell struck it: scores and shatters only while it can be hit.</summary>
+        /// <summary>
+        /// A shell struck it: scores and shatters only while it can be hit, and only if the strike is
+        /// on the plate (a shell that stops on the base, which is part of this target, is a miss).
+        /// </summary>
         public void OnShellHit(Vector3 point, Vector3 direction)
         {
             float secondsUp = Cycle.SecondsUp;
-            if (!Cycle.Hit())
+            if (!Cycle.CanBeHit || !OnPlate(point) || !Cycle.Hit())
             {
                 return;
             }
@@ -178,6 +203,23 @@ namespace IronLiturgy.Mech
             HitScored?.Invoke(this, hit);
         }
 
+        // The point lies on the plate's box, within the tolerance. Transform maths only, so it does not
+        // depend on the physics scene having caught up with the hinge.
+        bool OnPlate(Vector3 point)
+        {
+            if (_plateBox == null)
+            {
+                return true;
+            }
+
+            Transform t = plate.transform;
+            Vector3 half = _plateBox.size * 0.5f;
+            Vector3 local = t.InverseTransformPoint(point) - _plateBox.center;
+            Vector3 clamped = Vector3.Max(-half, Vector3.Min(half, local));
+            Vector3 nearest = t.TransformPoint(clamped + _plateBox.center);
+            return (nearest - point).sqrMagnitude <= OnPlateTolerance * OnPlateTolerance;
+        }
+
         // The plate whole again, the chunks home, hidden and kinematic.
         void Mend()
         {
@@ -198,8 +240,9 @@ namespace IronLiturgy.Mech
             plate.SetActive(true);
         }
 
-        // Hinge angle and lockability from the cycle. The hinge is turned only when the angle changes:
-        // touching it while broken would re-sync the flying chunks under it every frame.
+        // Hinge angle and lockability from the cycle. The hinge is turned only when the angle changes,
+        // which skips the Euler maths on the still frames (Unity itself ignores a write of the same
+        // rotation, so the flying chunks under it are not re-synced either way).
         void Apply()
         {
             if (hinge != null && _cycle.Raise01 != _shownRaise)

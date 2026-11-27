@@ -22,6 +22,7 @@ namespace IronLiturgy.Tests
 
         Scene _scene;
         bool _opened;
+        bool _listed;
         Transform _pad;
         readonly List<RangeTarget> _targets = new List<RangeTarget>();
         RangeTestLoop _loop;
@@ -30,6 +31,7 @@ namespace IronLiturgy.Tests
         public void SetUp()
         {
             _scene = SceneManager.GetSceneByPath(ScenePath);
+            _listed = _scene.IsValid();   // in the Hierarchy, loaded or not
             _opened = !_scene.isLoaded;
             if (_opened) _scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             _targets.Clear();
@@ -46,7 +48,9 @@ namespace IronLiturgy.Tests
         [TearDown]
         public void TearDown()
         {
-            if (_opened) EditorSceneManager.CloseScene(_scene, true);
+            // Leave the Hierarchy as it was found: a scene that was listed but unloaded goes back to
+            // unloaded, not removed.
+            if (_opened) EditorSceneManager.CloseScene(_scene, !_listed);
         }
 
         [Test]

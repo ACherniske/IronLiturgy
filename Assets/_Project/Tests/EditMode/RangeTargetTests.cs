@@ -52,6 +52,24 @@ namespace IronLiturgy.Tests
         public void TearDown()
         {
             if (_go != null) Object.DestroyImmediate(_go);
+            foreach (var g in _extra) if (g != null) Object.DestroyImmediate(g);
+            _extra.Clear();
+        }
+
+        const string ShellPath = "Assets/_Project/Prefabs/Shell.prefab";
+        readonly List<GameObject> _extra = new List<GameObject>();
+
+        // A real shell from 20 m out on the pad side, aimed at <paramref name="at"/>, flown 40 m in one
+        // step: the collider -> GetComponentInParent<IShellTarget> path the cannon uses.
+        Shell Fire(Vector3 at)
+        {
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(ShellPath));
+            _extra.Add(go);
+            var shell = go.GetComponent<Shell>();
+            Vector3 from = at + _go.transform.forward * 20f;
+            shell.Launch(from, at - from, 200f, 300f, LayerMask.GetMask("Default", "Target"), null);
+            shell.Step(0.2f);
+            return shell;
         }
 
         bool Upright => Vector3.Angle(_plate.transform.up, _go.transform.up) < 0.5f;
@@ -213,6 +231,52 @@ namespace IronLiturgy.Tests
                 Assert.Less(Vector3.Distance(poses[i].Item1, c.transform.localPosition), 1e-4f, c.name + " home");
                 Assert.Less(Quaternion.Angle(poses[i].Item2, c.transform.localRotation), 0.01f, c.name + " home");
             }
+        }
+
+        [Test]
+        public void RealShell_IntoThePlate_Scores()
+        {
+            _target.PopUp();
+            _target.Tick(0.4f);
+            var shell = Fire(_plate.transform.position);
+            Assert.IsTrue(shell.Hit);
+            Assert.AreSame(_plate.GetComponent<Collider>(), shell.HitCollider);
+            Assert.AreEqual(1, _scored);
+            Assert.AreEqual(0f, _lastHit.OffsetFromCentre, 0.01f);
+        }
+
+        [Test]
+        public void RealShell_IntoTheBase_ScoresNothing()
+        {
+            _target.PopUp();
+            _target.Tick(0.4f);
+            Transform stand = _go.transform.Find("Base");
+            Assert.IsNotNull(stand, "Base");
+            var shell = Fire(stand.position);
+            Assert.IsTrue(shell.Hit, "the shell stops on the base");
+            Assert.AreEqual("Base", shell.HitCollider.name);
+            Assert.AreEqual(0, _scored, "a low shot into the base is a miss");
+            Assert.AreEqual(TargetState.Up, _target.State);
+            Assert.IsTrue(_plate.activeSelf, "plate still whole");
+        }
+
+        [Test]
+        public void WhileBroken_TheHingeIsLeftAlone()
+        {
+            _target.PopUp();
+            _target.Tick(0.4f);
+            ShootCentre();
+            _hinge.hasChanged = false;
+            for (int i = 0; i < 5; i++) _target.Tick(0.02f);
+            Assert.IsFalse(_hinge.hasChanged, "the hinge stays still while broken: the flying chunks hang under it");
+        }
+
+        [Test]
+        public void EveryTarget_SharesOneCrackClip()
+        {
+            AudioClip a = RangeTarget.CrackClip;
+            Assert.IsNotNull(a);
+            Assert.AreSame(a, RangeTarget.CrackClip);
         }
 
         [Test]
