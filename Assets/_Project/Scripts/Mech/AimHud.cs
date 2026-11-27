@@ -56,9 +56,8 @@ namespace IronLiturgy.Mech
 
         float _glassDistance;
         float _pitchScaleYaw;
-        int _shownRange = -1;
-        RangeMode _shownMode;
-        bool _shownLased;
+        readonly RangeLabels _rangeLabels = new RangeLabels();
+        string _shownRangeLabel;
         int _shownArmed = -1;
         int _shownGear = -1;
         int _shownClassic = -1;
@@ -166,14 +165,13 @@ namespace IronLiturgy.Mech
 
         void UpdateText()
         {
-            // Text is rebuilt only when what it shows changes.
-            int range = Mathf.RoundToInt(aim.Range.Target);
-            if (rangeText != null && (range != _shownRange || aim.Range.Mode != _shownMode || aim.Range.Lased != _shownLased))
+            // Text is set only when what it shows changes. The range labels are built once (review R6),
+            // so a moving range in AUTO costs no garbage.
+            string rangeLabel = _rangeLabels.Get(aim.Range.Target, aim.Range.Mode, aim.Range.Lased);
+            if (rangeText != null && !ReferenceEquals(rangeLabel, _shownRangeLabel))
             {
-                _shownRange = range;
-                _shownMode = aim.Range.Mode;
-                _shownLased = aim.Range.Lased;
-                rangeText.text = HudText.Range(aim.Range.Target, aim.Range.Mode, aim.Range.Lased);
+                _shownRangeLabel = rangeLabel;
+                rangeText.text = rangeLabel;
             }
 
             int armed = Armed ? 1 : 0;
