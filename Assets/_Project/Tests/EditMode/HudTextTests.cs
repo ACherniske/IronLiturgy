@@ -68,13 +68,29 @@ namespace IronLiturgy.Tests
         public void GearBox_Classic_ShowsTheNotch()
         {
             // Review R7: Classic has a real Reverse notch, so the box must not read GEAR N there.
-            Assert.AreEqual("THR REVERSE  CLASSIC", HudText.GearBox(ThrottleStep.Reverse, true));
-            Assert.AreEqual("THR STOP  CLASSIC", HudText.GearBox(ThrottleStep.Stop, true));
-            Assert.AreEqual("THR WALK  CLASSIC", HudText.GearBox(ThrottleStep.Walk, true));
-            Assert.AreEqual("THR FAST  CLASSIC", HudText.GearBox(ThrottleStep.FastWalk, true));
+            // Owner ruling 2026-11-27: no "CLASSIC" suffix (it overflowed the box).
+            Assert.AreEqual("THR REVERSE", HudText.GearBox(ThrottleStep.Reverse, true));
+            Assert.AreEqual("THR STOP", HudText.GearBox(ThrottleStep.Stop, true));
+            Assert.AreEqual("THR WALK", HudText.GearBox(ThrottleStep.Walk, true));
+            Assert.AreEqual("THR FAST", HudText.GearBox(ThrottleStep.FastWalk, true));
             foreach (ThrottleStep step in System.Enum.GetValues(typeof(ThrottleStep)))
             {
-                Assert.AreEqual("THR " + HudText.Notch(step) + "  CLASSIC", HudText.GearBox(step, true), "reads as the readout's THR line");
+                Assert.AreEqual("THR " + HudText.Notch(step), HudText.GearBox(step, true), "reads as the readout's THR line");
+            }
+        }
+
+        [Test]
+        public void GearBox_FitsTheBox()
+        {
+            // The box is 0.180 m wide at size 0.25 (NoWrap): "THR REVERSE" measured 0.177 m, the longest
+            // label that fits ("THR REVERSE  CLASSIC" was 0.298 m). A length check stands in for the width.
+            foreach (ThrottleStep step in System.Enum.GetValues(typeof(ThrottleStep)))
+            {
+                foreach (bool classic in new[] { false, true })
+                {
+                    string label = HudText.GearBox(step, classic);
+                    Assert.LessOrEqual(label.Length, "THR REVERSE".Length, label);
+                }
             }
         }
 

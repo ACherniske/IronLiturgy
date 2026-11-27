@@ -60,8 +60,9 @@ namespace IronLiturgy.Core
         }
 
         /// <summary>
-        /// The aim HUD's gear box. Modern: <see cref="Gear"/>. Classic: the lever notch, "THR REVERSE  CLASSIC"
-        /// and so on, since Classic's Reverse is a real notch, not neutral (review R7). Fixed strings, no garbage.
+        /// The aim HUD's gear box. Modern: <see cref="Gear"/>. Classic: the lever notch, "THR REVERSE" and so
+        /// on, since Classic's Reverse is a real notch, not neutral (review R7). No "CLASSIC" suffix: it
+        /// overflowed the box (owner ruling); the THR wording already marks Classic. Fixed strings, no garbage.
         /// </summary>
         public static string GearBox(ThrottleStep step, bool classic)
         {
@@ -72,10 +73,10 @@ namespace IronLiturgy.Core
 
             switch (step)
             {
-                case ThrottleStep.Reverse: return "THR REVERSE  CLASSIC";
-                case ThrottleStep.Walk: return "THR WALK  CLASSIC";
-                case ThrottleStep.FastWalk: return "THR FAST  CLASSIC";
-                default: return "THR STOP  CLASSIC";
+                case ThrottleStep.Reverse: return "THR REVERSE";
+                case ThrottleStep.Walk: return "THR WALK";
+                case ThrottleStep.FastWalk: return "THR FAST";
+                default: return "THR STOP";
             }
         }
     }
