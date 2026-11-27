@@ -243,8 +243,12 @@ namespace IronLiturgy.Mech
             Vector2 targetAim = hasTarget
                 ? AimMath.YawPitch(torso.InverseTransformDirection(offered.AimPoint - eyePoint.position))
                 : Vector2.zero;
-            Lock.Update(Swing.Aim, Gaze, hasTarget, targetAim, hasTarget && Swing.InArmReach(targetAim),
-                Mathf.Min(1f, tilt.magnitude), dt);
+            // A held lock keeps the arm's full reach; a new one must start a degree inside it, so a
+            // target near the edge does not flicker locked and lost (review R4).
+            bool inReach = hasTarget && (Lock.State == AimState.Locked
+                ? Swing.InArmReach(targetAim)
+                : Swing.InGainReach(targetAim));
+            Lock.Update(Swing.Aim, Gaze, hasTarget, targetAim, inReach, Mathf.Min(1f, tilt.magnitude), dt);
             bool locked = Lock.State == AimState.Locked;
             LockChange change = _tracker.Settle(locked);
 

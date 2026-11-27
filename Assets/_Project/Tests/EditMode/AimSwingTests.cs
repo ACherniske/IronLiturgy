@@ -587,6 +587,41 @@ namespace IronLiturgy.Tests
             Assert.IsFalse(s.InArmReach(new Vector2(21f, 0f)));
         }
 
+        // Review R4: a new lock starts 1 deg inside the reach; a held lock keeps the full reach.
+
+        [Test]
+        public void GainReach_PinnedGun_StartsALockOneDegreeInside()
+        {
+            var s = new AimSwing { YawLimit = 0f, ArmYawAllowance = 6f, PitchMin = -10f, PitchMax = 20f };
+            Assert.AreEqual(1f, s.LockGainMargin);
+            Assert.IsTrue(s.InGainReach(new Vector2(4.9f, 0f)));
+            Assert.IsTrue(s.InGainReach(new Vector2(-5f, 0f)));
+            Assert.IsFalse(s.InGainReach(new Vector2(5.5f, 0f)));
+            Assert.IsFalse(s.InGainReach(new Vector2(-5.5f, 0f)));
+            Assert.IsTrue(s.InArmReach(new Vector2(5.5f, 0f)), "a held lock keeps the full reach");
+        }
+
+        [Test]
+        public void GainReach_PitchEdges_AlsoOneDegreeInside()
+        {
+            var s = new AimSwing { YawLimit = 0f, ArmYawAllowance = 6f, PitchMin = -10f, PitchMax = 20f };
+            Assert.IsTrue(s.InGainReach(new Vector2(0f, 18.9f)));
+            Assert.IsFalse(s.InGainReach(new Vector2(0f, 19.5f)));
+            Assert.IsTrue(s.InGainReach(new Vector2(0f, -8.9f)));
+            Assert.IsFalse(s.InGainReach(new Vector2(0f, -9.5f)));
+            Assert.IsTrue(s.InArmReach(new Vector2(0f, 19.5f)));
+            Assert.IsTrue(s.InArmReach(new Vector2(0f, -9.5f)));
+        }
+
+        [Test]
+        public void GainReach_WideWindow_OneDegreeInsideTheWindow()
+        {
+            var s = new AimSwing { YawLimit = 20f, ArmYawAllowance = 6f };
+            Assert.IsTrue(s.InGainReach(new Vector2(18.9f, 0f)));
+            Assert.IsFalse(s.InGainReach(new Vector2(19.5f, 0f)));
+            Assert.IsTrue(s.InArmReach(new Vector2(19.5f, 0f)));
+        }
+
         // Review R1: a broken lock leaves the gun where it was, even with the gun pinned.
 
         [Test]

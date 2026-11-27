@@ -223,6 +223,21 @@ namespace IronLiturgy.Core
             return Math.Abs(aim.x) <= yaw && aim.y >= PitchMin && aim.y <= PitchMax;
         }
 
+        /// <summary>
+        /// Degrees inside the arm's reach (yaw and pitch) that a new lock must start. A held lock
+        /// keeps the full reach, so a target near the edge does not flicker locked and lost (review R4).
+        /// </summary>
+        public float LockGainMargin { get; set; } = 1f;
+
+        /// <summary>A new lock may start here: <see cref="LockGainMargin"/> inside <see cref="InArmReach"/> on every edge.</summary>
+        public bool InGainReach(Vector2 aim)
+        {
+            float yaw = Math.Max(YawLimit, ArmYawAllowance) - LockGainMargin;
+            return Math.Abs(aim.x) <= yaw
+                && aim.y >= PitchMin + LockGainMargin
+                && aim.y <= PitchMax - LockGainMargin;
+        }
+
         /// <summary>An aim pulled inside the arm's yaw and pitch window (the arm itself does not move).</summary>
         public Vector2 Clamp(Vector2 aim)
         {
