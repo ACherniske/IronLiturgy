@@ -22,6 +22,8 @@ namespace IronLiturgy.Mech
         [SerializeField] Transform head;
         [Tooltip("What the gaze dot lands on (Default | Target).")]
         [SerializeField] LayerMask gazeMask;
+        [Tooltip("The cockpit's own colliders (MechParts). The gaze stops on them and the dot hides, so it is never drawn far away over a surface half a metre from the eye.")]
+        [SerializeField] LayerMask cockpitMask;
         [SerializeField] float sightRange = 200f;
 
         [Header("World marks (unit-size, scaled per frame)")]
@@ -82,13 +84,27 @@ namespace IronLiturgy.Mech
             // Reticle where the guns converge.
             Place(reticle, aim.AimPointWorld, eye, reticleDegrees);
 
-            // Gaze dot on what the pilot looks at, else at the set range.
+            // Gaze dot on what the pilot looks at, else at the set range; hidden while the pilot
+            // looks at the cockpit itself (review R5).
             if (head != null && gazeDot != null)
             {
-                float distance = Physics.Raycast(head.position, head.forward, out RaycastHit hit, sightRange, gazeMask, QueryTriggerInteraction.Ignore)
-                    ? hit.distance
-                    : aim.Range.Target;
-                Place(gazeDot, head.position + head.forward * distance, eye, gazeDotDegrees);
+                float distance = aim.Range.Target;
+                bool onCockpit = false;
+                if (Physics.Raycast(head.position, head.forward, out RaycastHit hit, sightRange, gazeMask | cockpitMask, QueryTriggerInteraction.Ignore))
+                {
+                    distance = hit.distance;
+                    onCockpit = ((1 << hit.collider.gameObject.layer) & cockpitMask) != 0;
+                }
+
+                if (gazeDot.gameObject.activeSelf == onCockpit)
+                {
+                    gazeDot.gameObject.SetActive(!onCockpit);
+                }
+
+                if (!onCockpit)
+                {
+                    Place(gazeDot, head.position + head.forward * distance, eye, gazeDotDegrees);
+                }
             }
 
             // Brackets around a locked target.
