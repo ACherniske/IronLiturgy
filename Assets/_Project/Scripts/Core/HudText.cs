@@ -32,5 +32,37 @@ namespace IronLiturgy.Core
                 default: return "GEAR N";
             }
         }
+
+        /// <summary>The throttle notch: "REVERSE", "STOP", "WALK" or "FAST" (the readout's THR line).</summary>
+        public static string Notch(ThrottleStep step)
+        {
+            switch (step)
+            {
+                case ThrottleStep.Reverse: return "REVERSE";
+                case ThrottleStep.Walk: return "WALK";
+                case ThrottleStep.FastWalk: return "FAST";
+                default: return "STOP";
+            }
+        }
+
+        /// <summary>
+        /// The aim HUD's gear box. Modern: <see cref="Gear"/>. Classic: the lever notch, "THR REVERSE  CLASSIC"
+        /// and so on, since Classic's Reverse is a real notch, not neutral (review R7). Fixed strings, no garbage.
+        /// </summary>
+        public static string GearBox(ThrottleStep step, bool classic)
+        {
+            if (!classic)
+            {
+                return Gear(step);
+            }
+
+            switch (step)
+            {
+                case ThrottleStep.Reverse: return "THR REVERSE  CLASSIC";
+                case ThrottleStep.Walk: return "THR WALK  CLASSIC";
+                case ThrottleStep.FastWalk: return "THR FAST  CLASSIC";
+                default: return "THR STOP  CLASSIC";
+            }
+        }
     }
 }

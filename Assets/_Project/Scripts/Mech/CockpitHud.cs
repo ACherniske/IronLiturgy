@@ -64,22 +64,11 @@ namespace IronLiturgy.Mech
             string purge = purgeSeconds > 0 ? $"{purgeSeconds}s" : "READY";
             text.text =
                 $"SPD   {speedTenths / 10f,5:0.0} m/s\n" +
-                (modern ? "" : $"THR   {StepLabel(step)}\n") +
+                (modern ? "" : $"THR   {HudText.Notch(step)}\n") +
                 $"HEAT  {heatPercent,3}%\n" +
                 $"PURGE {purge}" +
                 (_taught || !modern ? "" : "\nSET GEAR - HOLD LEFT STICK") +
                 (showAim ? $"\nAIM  {tiltHundredths.x / 100f,5:+0.00;-0.00} {tiltHundredths.y / 100f,5:+0.00;-0.00}" : "");
-        }
-
-        static string StepLabel(ThrottleStep step)
-        {
-            switch (step)
-            {
-                case ThrottleStep.Reverse: return "REVERSE";
-                case ThrottleStep.Walk: return "WALK";
-                case ThrottleStep.FastWalk: return "FAST";
-                default: return "STOP";
-            }
         }
     }
 }

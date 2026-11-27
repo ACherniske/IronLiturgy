@@ -37,6 +37,48 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Notch_Formats()
+        {
+            Assert.AreEqual("REVERSE", HudText.Notch(ThrottleStep.Reverse));
+            Assert.AreEqual("STOP", HudText.Notch(ThrottleStep.Stop));
+            Assert.AreEqual("WALK", HudText.Notch(ThrottleStep.Walk));
+            Assert.AreEqual("FAST", HudText.Notch(ThrottleStep.FastWalk));
+        }
+
+        [Test]
+        public void GearBox_Modern_ShowsTheGear()
+        {
+            foreach (ThrottleStep step in System.Enum.GetValues(typeof(ThrottleStep)))
+            {
+                Assert.AreEqual(HudText.Gear(step), HudText.GearBox(step, false), step.ToString());
+            }
+        }
+
+        [Test]
+        public void GearBox_Classic_ShowsTheNotch()
+        {
+            // Review R7: Classic has a real Reverse notch, so the box must not read GEAR N there.
+            Assert.AreEqual("THR REVERSE  CLASSIC", HudText.GearBox(ThrottleStep.Reverse, true));
+            Assert.AreEqual("THR STOP  CLASSIC", HudText.GearBox(ThrottleStep.Stop, true));
+            Assert.AreEqual("THR WALK  CLASSIC", HudText.GearBox(ThrottleStep.Walk, true));
+            Assert.AreEqual("THR FAST  CLASSIC", HudText.GearBox(ThrottleStep.FastWalk, true));
+            foreach (ThrottleStep step in System.Enum.GetValues(typeof(ThrottleStep)))
+            {
+                Assert.AreEqual("THR " + HudText.Notch(step) + "  CLASSIC", HudText.GearBox(step, true), "reads as the readout's THR line");
+            }
+        }
+
+        [Test]
+        public void GearBox_IsAFixedString_NotBuiltPerCall()
+        {
+            foreach (ThrottleStep step in System.Enum.GetValues(typeof(ThrottleStep)))
+            {
+                Assert.AreSame(HudText.GearBox(step, true), HudText.GearBox(step, true), step + " classic");
+                Assert.AreSame(HudText.GearBox(step, false), HudText.GearBox(step, false), step + " modern");
+            }
+        }
+
+        [Test]
         public void Envelope_MapsAnglesOntoGlass()
         {
             Assert.AreEqual(Vector2.zero, EnvelopeMap.ToGlass(Vector2.zero, 0.87f));

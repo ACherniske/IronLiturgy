@@ -187,8 +187,7 @@ namespace IronLiturgy.Mech
             {
                 _shownGear = gear;
                 _shownClassic = classic;
-                string g = HudText.Gear((ThrottleStep)gear);
-                gearText.text = classic == 1 ? g + "  CLASSIC" : g;
+                gearText.text = HudText.GearBox((ThrottleStep)gear, classic == 1);
             }
         }
     }
