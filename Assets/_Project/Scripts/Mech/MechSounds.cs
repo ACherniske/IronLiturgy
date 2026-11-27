@@ -237,6 +237,19 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>A shell shattering a range plate: a sharp crack and a ringing steel clang.</summary>
+        public static AudioClip TargetHit()
+        {
+            var rng = new System.Random(1213);
+            return Build("TargetHit", 0.9f, t =>
+            {
+                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 45f);
+                float clang = (Mathf.Sin(2f * Mathf.PI * 523f * t) + 0.6f * Mathf.Sin(2f * Mathf.PI * 1391f * t)) * Mathf.Exp(-t * 6f);
+                float body = Mathf.Sin(2f * Mathf.PI * 140f * t) * Mathf.Exp(-t * 18f);
+                return 0.6f * crack + 0.3f * clang + 0.35f * body;
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);
