@@ -28,6 +28,16 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Ammo_LabelsAreBuiltOnce_AndClampToTwoDigits()
+        {
+            // The ammo box changes on every shot; a cached label costs no garbage (Task 11, 0 B while firing).
+            Assert.AreSame(HudText.Ammo(23), HudText.Ammo(23));
+            Assert.AreEqual("AMMO 00", HudText.Ammo(0));
+            Assert.AreEqual("AMMO 00", HudText.Ammo(-3));
+            Assert.AreEqual("AMMO 99", HudText.Ammo(150));
+        }
+
+        [Test]
         public void Gear_Formats()
         {
             Assert.AreEqual("GEAR N", HudText.Gear(ThrottleStep.Stop));

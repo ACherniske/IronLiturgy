@@ -195,6 +195,48 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>The arm cannon firing: a hard crack, a deep body thump and a long rumbling tail.</summary>
+        public static AudioClip CannonBoom()
+        {
+            var rng = new System.Random(1911);
+            float lowNoise = 0f;
+            return Build("CannonBoom", 1.4f, t =>
+            {
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lowNoise += 0.04f * (white - lowNoise);   // a one-pole low-pass: the rumble
+                float crack = white * Mathf.Exp(-t * 70f);
+                float thump = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(65f, 32f, Mathf.Min(1f, t / 0.4f)) * t) * Mathf.Exp(-t * 6f);
+                float rumble = lowNoise * 6f * Mathf.Min(1f, t * 40f) * Mathf.Exp(-t * 2.6f);
+                return 0.55f * crack + 0.75f * thump + 0.5f * rumble;
+            });
+        }
+
+        /// <summary>A trigger pull that does not fire (SAFE or empty): a dull, dry firing-pin click.</summary>
+        public static AudioClip DryClick()
+        {
+            var rng = new System.Random(66);
+            return Build("DryClick", 0.08f, t =>
+            {
+                float pin = Mathf.Sin(2f * Mathf.PI * 1100f * t) * Mathf.Exp(-t * 180f);
+                float body = Mathf.Sin(2f * Mathf.PI * 260f * t) * Mathf.Exp(-t * 70f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 500f);
+                return 0.3f * pin + 0.45f * body + 0.3f * snap;
+            });
+        }
+
+        /// <summary>A spent casing landing: a bright, ringing brass clink.</summary>
+        public static AudioClip CasingClink()
+        {
+            var rng = new System.Random(808);
+            return Build("CasingClink", 0.35f, t =>
+            {
+                float ring = Mathf.Sin(2f * Mathf.PI * 2350f * t) * Mathf.Exp(-t * 14f);
+                float overtone = Mathf.Sin(2f * Mathf.PI * 3720f * t) * Mathf.Exp(-t * 22f);
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 300f);
+                return 0.3f * ring + 0.15f * overtone + 0.3f * hit;
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);

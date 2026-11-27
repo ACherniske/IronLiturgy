@@ -3,8 +3,8 @@ using System;
 namespace IronLiturgy.Core
 {
     /// <summary>
-    /// The canopy HUD's text boxes. Each call builds a new string, so the HUD calls these only
-    /// when the value shown changes.
+    /// The canopy HUD's text boxes. Each call builds a new string (except <see cref="Ammo"/>), so
+    /// the HUD calls these only when the value shown changes.
     /// </summary>
     public static class HudText
     {
@@ -19,8 +19,22 @@ namespace IronLiturgy.Core
         /// <summary>"SAFE" or "ARMED".</summary>
         public static string Arm(bool armed) => armed ? "ARMED" : "SAFE";
 
-        /// <summary>"AMMO 07": rounds left, two digits.</summary>
-        public static string Ammo(int rounds) => $"AMMO {rounds:00}";
+        static readonly string[] AmmoLabels = BuildAmmoLabels();
+
+        /// <summary>"AMMO 07": rounds left, two digits (clamped to 00..99). Each label is built once,
+        /// so a shot costs no garbage.</summary>
+        public static string Ammo(int rounds) => AmmoLabels[Math.Max(0, Math.Min(99, rounds))];
+
+        static string[] BuildAmmoLabels()
+        {
+            var labels = new string[100];
+            for (int i = 0; i < labels.Length; i++)
+            {
+                labels[i] = $"AMMO {i:00}";
+            }
+
+            return labels;
+        }
 
         /// <summary>"GEAR N" (Stop and Reverse are neutral in Modern), "GEAR WALK" or "GEAR FAST".</summary>
         public static string Gear(ThrottleStep step)

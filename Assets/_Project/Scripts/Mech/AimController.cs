@@ -91,6 +91,9 @@ namespace IronLiturgy.Mech
         float _lastTwist;
         float _lastInverseRange;
 
+        /// <summary>What the gaze ray and the rangefinder see (Default | Target); the cannon's shells hit the same.</summary>
+        public LayerMask RangeMask => rangeMask;
+
         public AimSwing Swing { get; private set; }
         public GazeLock Lock { get; private set; }
         public RangeSetting Range { get; private set; }

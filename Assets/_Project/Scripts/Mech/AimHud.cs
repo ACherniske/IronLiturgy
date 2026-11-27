@@ -8,7 +8,8 @@ namespace IronLiturgy.Mech
     /// The aim HUD. In the world: the reticle where the guns converge, a dot where the pilot is
     /// looking, and four brackets around a locked target; each faces the eye and is scaled by its
     /// distance so it keeps the same apparent size. On the canopy glass: the range, arm and gear
-    /// boxes (text set only when it changes), a pitch marker at true scale with a pip at the gun's
+    /// boxes and the ammo box (text set only when it changes; a dry trigger pull blinks the arm box
+    /// when SAFE, the ammo box when empty), a pitch marker at true scale with a pip at the gun's
     /// pitch, and a twist bar (legs against torso) with a pip at the torso twist.
     /// Runs in LateUpdate, after <see cref="AimController"/>. No per-frame allocation.
     /// </summary>
@@ -55,10 +56,18 @@ namespace IronLiturgy.Mech
         [SerializeField] MasterArmPanel masterArm;
         [SerializeField] Color armedColour = new Color(1f, 0.22f, 0.16f);
 
+        [Tooltip("The arm cannon: the ammo box shows its rounds left.")]
+        [SerializeField] Cannon cannon;
+        [SerializeField] TMP_Text ammoText;
+
         /// <summary>The Master Arm state shown in the arm box.</summary>
         public bool Armed => masterArm != null && masterArm.Armed;
 
         Color _safeColour;
+        readonly HudFlash _armFlash = new HudFlash(0.5f, 0.1f);
+        readonly HudFlash _ammoFlash = new HudFlash(0.5f, 0.1f);
+        Renderer _armRenderer;
+        Renderer _ammoRenderer;
 
         float _glassDistance;
         float _pitchScaleYaw;
@@ -67,6 +76,23 @@ namespace IronLiturgy.Mech
         int _shownArmed = -1;
         int _shownGear = -1;
         int _shownClassic = -1;
+        int _shownAmmo = -1;
+
+        void OnEnable()
+        {
+            if (cannon != null) cannon.TriggerPulled += OnTriggerPulled;
+        }
+
+        void OnDisable()
+        {
+            if (cannon != null) cannon.TriggerPulled -= OnTriggerPulled;
+        }
+
+        void OnTriggerPulled(FireOutcome outcome)
+        {
+            if (outcome == FireOutcome.Safe) _armFlash.Trigger();
+            else if (outcome == FireOutcome.Empty) _ammoFlash.Trigger();
+        }
 
         void Start()
         {
@@ -76,6 +102,8 @@ namespace IronLiturgy.Mech
                 : 0.87f;
             _pitchScaleYaw = Mathf.Atan2(pitchScaleX, _glassDistance) * Mathf.Rad2Deg;
             _safeColour = armText != null ? armText.color : Color.white;
+            _armRenderer = armText != null ? armText.GetComponent<Renderer>() : null;
+            _ammoRenderer = ammoText != null ? ammoText.GetComponent<Renderer>() : null;
         }
 
         void LateUpdate()
@@ -196,6 +224,25 @@ namespace IronLiturgy.Mech
                 _shownGear = gear;
                 _shownClassic = classic;
                 gearText.text = HudText.GearBox((ThrottleStep)gear, classic == 1);
+            }
+
+            int ammo = cannon != null && cannon.Fire != null ? cannon.Fire.Ammo : -1;
+            if (ammoText != null && ammo >= 0 && ammo != _shownAmmo)
+            {
+                _shownAmmo = ammo;
+                ammoText.text = HudText.Ammo(ammo);
+            }
+
+            Blink(_armFlash, _armRenderer);
+            Blink(_ammoFlash, _ammoRenderer);
+        }
+
+        static void Blink(HudFlash flash, Renderer box)
+        {
+            flash.Tick(Time.deltaTime);
+            if (box != null && box.enabled != flash.Visible)
+            {
+                box.enabled = flash.Visible;
             }
         }
     }
