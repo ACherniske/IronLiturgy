@@ -1,5 +1,6 @@
 using IronLiturgy.Core;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
@@ -11,13 +12,14 @@ namespace IronLiturgy.Mech
     /// Select filter for cockpit controls: the hand's own near-grab sphere has to touch the
     /// control to grab it, with no extra slack, so the pointer ray can't take a control even
     /// when the hand rests just beside it (the throttle sits where the left hand rests). Controls marked
-    /// left-hand-only refuse the right hand. A grab already made is kept, so a hand that
+    /// for one hand refuse the other. A grab already made is kept, so a hand that
     /// keeps moving past the end of a control's travel doesn't drop it.
     /// </summary>
     public class CockpitGrabFilter : MonoBehaviour, IXRSelectFilter
     {
-        [Tooltip("Only the left hand may grab this control (the throttle).")]
-        [SerializeField] bool leftHandOnly;
+        [Tooltip("Which hands may grab this control: the throttle is LeftOnly, the aim stick RightOnly.")]
+        [FormerlySerializedAs("leftHandOnly")]
+        [SerializeField] GrabHand hands;
         [Tooltip("Near-grab radius to assume when the hand has no sphere caster, in metres.")]
         [SerializeField] float fallbackRadius = 0.1f;
 
@@ -31,7 +33,7 @@ namespace IronLiturgy.Mech
             }
 
             bool isLeft = interactor.handedness == InteractorHandedness.Left;
-            return CockpitGrab.Allows(isLeft, leftHandOnly, HandDistance(interactor, interactable, out float radius), radius);
+            return CockpitGrab.Allows(isLeft, hands, HandDistance(interactor, interactable, out float radius), radius);
         }
 
         // Distance from the hand's near-grab point to the closest point on the control's colliders.

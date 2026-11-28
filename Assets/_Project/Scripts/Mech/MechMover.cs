@@ -4,54 +4,90 @@ using UnityEngine.InputSystem;
 
 namespace IronLiturgy.Mech
 {
+    /// <summary>How the left hand drives the mech.</summary>
+    public enum DriveScheme
+    {
+        /// <summary>
+        /// Default. The gear lever picks a gear; tilting the move stick walks that way as the
+        /// pilot sees it, and the legs step round by themselves without turning the view.
+        /// </summary>
+        Modern,
+
+        /// <summary>
+        /// The original scheme: the lever is a set-and-hold throttle and the move stick's
+        /// left-right tilt pivots the legs. Legs and torso are independent.
+        /// </summary>
+        Classic,
+    }
+
     /// <summary>
-    /// Drives the mech each frame: the throttle's notch sets the speed model's target, and the
-    /// CharacterController moves the mech along its forward axis (so walls stop it). While the
-    /// pilot holds the throttle, the turn stick pivots the mech and the dash button fires a roller dash.
+    /// Drives the mech's legs each frame and moves it with the CharacterController (so walls stop it).
+    /// Modern: the move stick and the gear feed <see cref="LegSteer"/>, the legs turn under a torso
+    /// that holds its heading, and the mech walks along the legs' line, forward or backward.
+    /// Classic: the throttle notch sets the speed and the move stick pivots the legs.
+    /// X with the left hand on the move stick fires a roller dash in either scheme.
     /// </summary>
     public class MechMover : MonoBehaviour
     {
         const float Gravity = 9.81f;
 
+        [SerializeField] DriveScheme scheme = DriveScheme.Modern;
         [SerializeField] CharacterController controller;
+        [Tooltip("The gear lever (Modern) or throttle (Classic).")]
         [SerializeField] ThrottleLever throttle;
+        [Tooltip("The left-hand grab-and-tilt stick.")]
+        [SerializeField] AimStick moveStick;
+        [Tooltip("Runs after this each frame; the legs turning under the torso are handed to it.")]
+        [SerializeField] AimController aim;
         [SerializeField] MechHaptics haptics;
-        [SerializeField] InputActionReference turnAction;
         [SerializeField] InputActionReference dashAction;
 
-        [Tooltip("Plays the turn footfalls, snap thud, dash whine and overheat buzz. Created at runtime if empty.")]
+        [Tooltip("Plays the snap thud, dash whine and overheat buzz in the cockpit. Created at runtime if empty.")]
         [SerializeField] AudioSource sfx;
+        [Tooltip("3D sources at the feet: footfalls and the leg servos play from where the legs really are.")]
+        [SerializeField] AudioSource footLeft;
+        [SerializeField] AudioSource footRight;
+        [SerializeField] float legServoMaxVolume = 0.35f;
 
         AudioClip _footfall;
         AudioClip _slam;
         AudioClip _whine;
         AudioClip _buzz;
+        AudioClip _legServo;
         DriveControls _drive;
+        readonly MoveControls _moveControls = new MoveControls();
+        readonly TurnSteps _dragSteps = new TurnSteps();
+        float _legTurnThisFrame;
 
         public MechMotion Motion { get; private set; }
         public PivotTurn Turn { get; private set; }
+        public LegSteer Legs { get; private set; }
 
-        /// <summary>Yaw applied this frame in degrees; positive turns right.</summary>
+        public DriveScheme Scheme => scheme;
+
+        /// <summary>The gear lever's notch (Classic: the throttle notch).</summary>
+        public ThrottleStep Gear => throttle != null ? throttle.Step : ThrottleStep.Stop;
+
+        /// <summary>Modern: the left hand holds the move stick tilted past its deadzone (the legs are being driven).</summary>
+        public bool MoveStickTilted =>
+            scheme == DriveScheme.Modern && moveStick != null && moveStick.IsHeld &&
+            moveStick.Tilt.magnitude >= Legs.Deadzone;
+
+        /// <summary>Leg yaw applied this frame in degrees; positive turns right.</summary>
         public float YawDeltaThisFrame { get; private set; }
 
-        /// <summary>True on the frame a snap turn happened.</summary>
+        /// <summary>True on the frame a snap turn happened (Classic).</summary>
         public bool SnappedThisFrame { get; private set; }
 
         void Awake()
         {
             Motion = new MechMotion(new DashHeat());
             Turn = new PivotTurn();
+            Legs = new LegSteer();
             _drive = new DriveControls(Turn, Motion);
 
-            // Cockpit parts (the throttle grip, later the stick and purge handle) need solid
-            // colliders for the hands to grab them; keep the mech's own body from bumping into them.
-            foreach (var c in GetComponentsInChildren<Collider>(true))
-            {
-                if (c != controller)
-                {
-                    Physics.IgnoreCollision(controller, c);
-                }
-            }
+            // The mech body (layer MechBody) never collides with its own cockpit parts (MechParts):
+            // that pair is switched off in the collision matrix, so it holds for parts added later too.
 
             if (sfx == null)
             {
@@ -64,60 +100,155 @@ namespace IronLiturgy.Mech
             _slam = MechSounds.SpikeSlam();
             _whine = MechSounds.RollerWhine();
             _buzz = MechSounds.OverheatBuzz();
+            _legServo = MechSounds.ServoWhir();
+
+            SetUpFoot(footLeft);
+            SetUpFoot(footRight);
+        }
+
+        void SetUpFoot(AudioSource foot)
+        {
+            if (foot == null) return;
+            foot.playOnAwake = false;
+            foot.clip = _legServo;
+            foot.loop = true;
+            foot.volume = 0f;
+            foot.pitch = 0.6f;   // heavier than the arm's servo
         }
 
         void OnEnable()
         {
             // Unity objects: compare with != null, not ?., so unassigned references are caught.
-            if (turnAction != null) turnAction.action.Enable();
             if (dashAction != null) dashAction.action.Enable();
+            if (footLeft != null && _legServo != null) footLeft.Play();   // loops silently while still
+            if (footRight != null && _legServo != null) footRight.Play();
+        }
+
+        void OnDisable()
+        {
+            if (footLeft != null) footLeft.Stop();
+            if (footRight != null) footRight.Stop();
         }
 
         void Update()
         {
             float dt = Time.deltaTime;
-            float stickX = turnAction != null ? turnAction.action.ReadValue<Vector2>().x : 0f;
+            YawDeltaThisFrame = 0f;
+            SnappedThisFrame = false;
+            _legTurnThisFrame = 0f;
             bool dashPressed = dashAction != null && dashAction.action.WasPressedThisFrame();
+            bool moveHeld = moveStick != null && moveStick.IsHeld;
+            Vector2 moveTilt = moveStick != null ? moveStick.Tilt : Vector2.zero;
 
-            var frame = _drive.Update(throttle.IsHeld, stickX, dashPressed, throttle.Step, dt);
-
-            YawDeltaThisFrame = frame.Yaw;
-            SnappedThisFrame = frame.Snapped;
-            if (frame.Yaw != 0f)
+            float targetSpeed;
+            if (scheme == DriveScheme.Modern)
             {
-                transform.Rotate(Vector3.up, frame.Yaw, Space.World);
+                targetSpeed = UpdateModern(moveHeld, moveTilt, dashPressed, dt);
+            }
+            else
+            {
+                // Classic: either hand-hold enables the pivot and the dash, as the throttle alone did.
+                bool leverHeld = throttle != null && throttle.IsHeld;
+                var frame = _drive.Update(leverHeld || moveHeld, moveHeld ? moveTilt.x : 0f, dashPressed, Gear, dt);
+                SnappedThisFrame = frame.Snapped;
+                RotateLegs(frame.Yaw);
+                PlayFeedback(frame.Step, frame.Snapped, frame.Dash);
+                targetSpeed = ThrottleDetents.TargetSpeed(Gear);
             }
 
-            PlayFeedback(frame);
-
-            Motion.Tick(throttle.Step, dt);
+            Motion.Tick(targetSpeed, dt);
             controller.Move(transform.forward * (Motion.Speed * dt) + Vector3.down * (Gravity * dt));
         }
 
-        void PlayFeedback(DriveFrame frame)
+        void LateUpdate()
         {
-            if (frame.Step != Foot.None)
+            // Leg servos: louder the faster the legs turn (from the steering and from the torso dragging them).
+            float dt = Time.deltaTime;
+            float level = dt > 0f ? Mathf.Clamp01(Mathf.Abs(_legTurnThisFrame) / dt / Legs.TurnDegreesPerSecond) : 0f;
+            if (footLeft != null) footLeft.volume = level * legServoMaxVolume;
+            if (footRight != null) footRight.volume = level * legServoMaxVolume;
+        }
+
+        float UpdateModern(bool moveHeld, Vector2 moveTilt, bool dashPressed, float dt)
+        {
+            var input = _moveControls.Update(moveHeld, moveTilt, dashPressed);
+            float twist = aim != null && aim.Swing != null ? aim.Swing.Twist : 0f;
+            var leg = Legs.Update(input.Tilt, twist, GearSpeed(Gear), dt);
+
+            // The legs turn under the torso; the torso keeps its heading, so the view does not turn.
+            // What the torso cannot take up at its stop the legs do not turn either.
+            float leftOver = aim != null && aim.Swing != null
+                ? aim.Swing.FollowLegs(leg.Yaw, input.Tilt.magnitude >= Legs.Deadzone)
+                : 0f;
+            RotateLegs(leg.Yaw - leftOver);
+
+            var dash = DashOutcome.None;
+            if (input.Dash && !Motion.IsDashing)
             {
-                sfx.PlayOneShot(_footfall, 0.8f);
-                Pulse(frame.Step == Foot.Left ? Hand.Left : Hand.Right, 0.35f, 0.08f);
+                bool backward = Legs.WalkingBackward && input.Tilt.magnitude >= Legs.Deadzone;
+                dash = Motion.RequestDash(backward ? -1f : 1f) ? DashOutcome.Started : DashOutcome.Refused;
             }
 
-            if (frame.Snapped)
+            PlayFeedback(leg.Step, false, dash);
+            return leg.TargetSpeed;
+        }
+
+        /// <summary>
+        /// Modern: turns the legs because the torso is on its twist stop and still turning
+        /// (<see cref="AimSwing.LegDrag"/>). The torso turns with them, so the view keeps turning.
+        /// Call every frame (0 included) so the turn footfalls keep count.
+        /// </summary>
+        public void TurnLegs(float degrees)
+        {
+            RotateLegs(degrees);
+            var foot = _dragSteps.Update(degrees);
+            if (foot != Foot.None) PlayFootfall(foot);
+        }
+
+        void RotateLegs(float degrees)
+        {
+            if (degrees == 0f) return;
+            transform.Rotate(Vector3.up, degrees, Space.World);
+            YawDeltaThisFrame += degrees;
+            _legTurnThisFrame += degrees;
+        }
+
+        static float GearSpeed(ThrottleStep step)
+        {
+            // Stop and Reverse are neutral in Modern; reversing is done with the stick.
+            return step == ThrottleStep.Walk || step == ThrottleStep.FastWalk ? ThrottleDetents.TargetSpeed(step) : 0f;
+        }
+
+        void PlayFeedback(Foot step, bool snapped, DashOutcome dash)
+        {
+            if (step != Foot.None)
+            {
+                PlayFootfall(step);
+            }
+
+            if (snapped)
             {
                 sfx.PlayOneShot(_slam);
                 Pulse(Hand.Left, 0.6f, 0.1f);
             }
 
-            if (frame.Dash == DashOutcome.Started)
+            if (dash == DashOutcome.Started)
             {
                 sfx.PlayOneShot(_whine);
                 Pulse(Hand.Left, 0.5f, 0.3f);
                 Pulse(Hand.Right, 0.5f, 0.3f);
             }
-            else if (frame.Dash == DashOutcome.Refused)
+            else if (dash == DashOutcome.Refused)
             {
                 sfx.PlayOneShot(_buzz);
             }
+        }
+
+        void PlayFootfall(Foot foot)
+        {
+            var source = foot == Foot.Left ? footLeft : footRight;
+            (source != null ? source : sfx).PlayOneShot(_footfall, 0.8f);
+            Pulse(foot == Foot.Left ? Hand.Left : Hand.Right, 0.35f, 0.08f);
         }
 
         void Pulse(Hand hand, float amplitude, float duration)

@@ -94,6 +94,162 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>
+        /// Arm and torso servos: a geared electric whir. Loops seamlessly (every partial is a
+        /// whole number of cycles in the 0.5 s clip); the controller sets its volume and pitch.
+        /// </summary>
+        public static AudioClip ServoWhir()
+        {
+            return Build("ServoWhir", 0.5f, t =>
+            {
+                float motor = Mathf.Sin(2f * Mathf.PI * 180f * t);
+                float gear = Mathf.Sin(2f * Mathf.PI * 540f * t + 0.6f * Mathf.Sin(2f * Mathf.PI * 24f * t));
+                float hum = Mathf.Sin(2f * Mathf.PI * 60f * t);
+                return 0.35f * motor + 0.2f * gear + 0.25f * hum;
+            });
+        }
+
+        /// <summary>Torso reaching its twist stop: a low, padded thud of the ring hitting its buffer.</summary>
+        public static AudioClip TorsoStopThud()
+        {
+            var rng = new System.Random(4545);
+            return Build("TorsoStopThud", 0.3f, t =>
+            {
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(65f, 38f, t / 0.3f) * t) * Mathf.Exp(-t * 16f);
+                float ring = Mathf.Sin(2f * Mathf.PI * 230f * t) * Mathf.Exp(-t * 30f);
+                float knock = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 80f);
+                return 0.8f * body + 0.12f * ring + 0.15f * knock;
+            });
+        }
+
+        /// <summary>Torso passing centre: a short, light mechanical detent click.</summary>
+        public static AudioClip DetentClick()
+        {
+            var rng = new System.Random(90);
+            return Build("DetentClick", 0.06f, t =>
+            {
+                float tick = Mathf.Sin(2f * Mathf.PI * 1800f * t) * Mathf.Exp(-t * 160f);
+                float body = Mathf.Sin(2f * Mathf.PI * 420f * t) * Mathf.Exp(-t * 90f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 300f);
+                return 0.4f * tick + 0.4f * body + 0.3f * snap;
+            });
+        }
+
+        /// <summary>Lock taken: a clean rising two-note tone.</summary>
+        public static AudioClip LockTone()
+        {
+            return Build("LockTone", 0.24f, t =>
+            {
+                float f = t < 0.1f ? 880f : 1320f;
+                float local = t < 0.1f ? t : t - 0.1f;
+                float env = Mathf.Min(1f, local * 400f) * (t < 0.1f ? Mathf.Clamp01((0.1f - t) * 300f) : Mathf.Exp(-local * 14f));
+                return 0.45f * env * Mathf.Sin(2f * Mathf.PI * f * t);
+            });
+        }
+
+        /// <summary>Lock dropped: a short falling blip.</summary>
+        public static AudioClip LockLost()
+        {
+            return Build("LockLost", 0.12f, t =>
+            {
+                // Phase of a sweep from 990 Hz down to 520 Hz over the clip.
+                float phase = 2f * Mathf.PI * (990f * t - (990f - 520f) * t * t / (2f * 0.12f));
+                float env = Mathf.Min(1f, t * 500f) * Mathf.Exp(-t * 22f);
+                return 0.4f * env * Mathf.Sin(phase);
+            });
+        }
+
+        /// <summary>A range step or mode change: a small, dry selector click.</summary>
+        public static AudioClip RangeClick()
+        {
+            var rng = new System.Random(311);
+            return Build("RangeClick", 0.04f, t =>
+            {
+                float tick = Mathf.Sin(2f * Mathf.PI * 2600f * t) * Mathf.Exp(-t * 240f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 400f);
+                return 0.35f * tick + 0.25f * snap;
+            });
+        }
+
+        /// <summary>A good lase: a quick bright chirp up.</summary>
+        public static AudioClip LaseChirp()
+        {
+            return Build("LaseChirp", 0.15f, t =>
+            {
+                float phase = 2f * Mathf.PI * (1400f * t + (2600f - 1400f) * t * t / (2f * 0.15f));
+                float env = Mathf.Min(1f, t * 600f) * Mathf.Clamp01((0.15f - t) * 60f);
+                return 0.3f * env * Mathf.Sin(phase);
+            });
+        }
+
+        /// <summary>A cockpit toggle switch flipping: a firm two-stage snap.</summary>
+        public static AudioClip SwitchClick()
+        {
+            var rng = new System.Random(707);
+            return Build("SwitchClick", 0.07f, t =>
+            {
+                float first = Mathf.Sin(2f * Mathf.PI * 1500f * t) * Mathf.Exp(-t * 200f);
+                float late = t > 0.018f ? Mathf.Sin(2f * Mathf.PI * 900f * t) * Mathf.Exp(-(t - 0.018f) * 160f) : 0f;
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 350f);
+                return 0.35f * first + 0.3f * late + 0.25f * snap;
+            });
+        }
+
+        /// <summary>The arm cannon firing: a hard crack, a deep body thump and a long rumbling tail.</summary>
+        public static AudioClip CannonBoom()
+        {
+            var rng = new System.Random(1911);
+            float lowNoise = 0f;
+            return Build("CannonBoom", 1.4f, t =>
+            {
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lowNoise += 0.04f * (white - lowNoise);   // a one-pole low-pass: the rumble
+                float crack = white * Mathf.Exp(-t * 70f);
+                float thump = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(65f, 32f, Mathf.Min(1f, t / 0.4f)) * t) * Mathf.Exp(-t * 6f);
+                float rumble = lowNoise * 6f * Mathf.Min(1f, t * 40f) * Mathf.Exp(-t * 2.6f);
+                return 0.55f * crack + 0.75f * thump + 0.5f * rumble;
+            });
+        }
+
+        /// <summary>A trigger pull that does not fire (SAFE or empty): a dull, dry firing-pin click.</summary>
+        public static AudioClip DryClick()
+        {
+            var rng = new System.Random(66);
+            return Build("DryClick", 0.08f, t =>
+            {
+                float pin = Mathf.Sin(2f * Mathf.PI * 1100f * t) * Mathf.Exp(-t * 180f);
+                float body = Mathf.Sin(2f * Mathf.PI * 260f * t) * Mathf.Exp(-t * 70f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 500f);
+                return 0.3f * pin + 0.45f * body + 0.3f * snap;
+            });
+        }
+
+        /// <summary>A spent casing landing: a bright, ringing brass clink.</summary>
+        public static AudioClip CasingClink()
+        {
+            var rng = new System.Random(808);
+            return Build("CasingClink", 0.35f, t =>
+            {
+                float ring = Mathf.Sin(2f * Mathf.PI * 2350f * t) * Mathf.Exp(-t * 14f);
+                float overtone = Mathf.Sin(2f * Mathf.PI * 3720f * t) * Mathf.Exp(-t * 22f);
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 300f);
+                return 0.3f * ring + 0.15f * overtone + 0.3f * hit;
+            });
+        }
+
+        /// <summary>A shell shattering a range plate: a sharp crack and a ringing steel clang.</summary>
+        public static AudioClip TargetHit()
+        {
+            var rng = new System.Random(1213);
+            return Build("TargetHit", 0.9f, t =>
+            {
+                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 45f);
+                float clang = (Mathf.Sin(2f * Mathf.PI * 523f * t) + 0.6f * Mathf.Sin(2f * Mathf.PI * 1391f * t)) * Mathf.Exp(-t * 6f);
+                float body = Mathf.Sin(2f * Mathf.PI * 140f * t) * Mathf.Exp(-t * 18f);
+                return 0.6f * crack + 0.3f * clang + 0.35f * body;
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);

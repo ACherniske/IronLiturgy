@@ -1,0 +1,93 @@
+using System.Reflection;
+using IronLiturgy.Mech;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace IronLiturgy.Tests
+{
+    /// <summary>
+    /// Task 13 review (P2E-2): the Master Arm panel's rules on a copy of the Mech prefab, started as
+    /// Unity would (Awake, OnEnable, Start) and driven through its two switches. It starts SAFE with
+    /// the switch locked; the switch unlocks only <c>unlockDelay</c> (0.5 s) after the cover opens;
+    /// closing the cover snaps an armed switch back to SAFE and locks it; a switch thrown under the
+    /// closed cover stays SAFE.
+    /// </summary>
+    public class MasterArmPanelRulesTests
+    {
+        const string MechPath = "Assets/_Project/Prefabs/Mech.prefab";
+        const BindingFlags F = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        GameObject _mech;
+        MasterArmPanel _panel;
+        PokeSwitch _cover, _armSwitch;
+
+        static void Call(object o, string method) => o.GetType().GetMethod(method, F)?.Invoke(o, null);
+
+        [SetUp]
+        public void SetUp()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MechPath);
+            _mech = Object.Instantiate(prefab, new Vector3(0f, 5000f, 0f), Quaternion.identity);
+            _panel = _mech.GetComponentInChildren<MasterArmPanel>(true);
+            Assert.IsNotNull(_panel, "MasterArmPanel");
+            var so = new SerializedObject(_panel);
+            _cover = (PokeSwitch)so.FindProperty("cover").objectReferenceValue;
+            _armSwitch = (PokeSwitch)so.FindProperty("armSwitch").objectReferenceValue;
+            Assert.IsFalse(so.FindProperty("startArmed").boolValue, "the prefab starts SAFE");
+            Call(_panel, "Awake");
+            Call(_panel, "OnEnable");
+            Call(_panel, "Start");
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_panel != null) Call(_panel, "OnDisable");
+            if (_mech != null) Object.DestroyImmediate(_mech);
+        }
+
+        [Test]
+        public void Starts_Safe_CoverDown_SwitchLocked()
+        {
+            Assert.IsFalse(_panel.Armed);
+            Assert.IsFalse(_panel.CoverOpen);
+            Assert.IsFalse(_armSwitch.IsOn);
+            Assert.IsTrue(_armSwitch.Locked);
+        }
+
+        [Test]
+        public void SwitchUnlocks_OnlyHalfASecondAfterTheCoverOpens()
+        {
+            float opened = Time.time;
+            _cover.Set(true);
+            Assert.IsTrue(_panel.CoverOpen);
+            Assert.IsTrue(_armSwitch.Locked, "still locked as the cover opens");
+            _panel.Tick(opened + 0.45f);
+            Assert.IsTrue(_armSwitch.Locked, "still locked at 0.45 s");
+            _panel.Tick(opened + 0.55f);
+            Assert.IsFalse(_armSwitch.Locked, "unlocked at 0.55 s");
+        }
+
+        [Test]
+        public void ClosingTheCover_WhileArmed_SnapsBackToSafe_AndLocks()
+        {
+            _cover.Set(true);
+            _panel.Tick(Time.time + 1f);
+            _armSwitch.Set(true);
+            Assert.IsTrue(_panel.Armed);
+            _cover.Set(false);
+            Assert.IsFalse(_panel.Armed);
+            Assert.IsFalse(_armSwitch.IsOn, "the lever is thrown back");
+            Assert.IsTrue(_armSwitch.Locked);
+        }
+
+        [Test]
+        public void SwitchThrownUnderTheClosedCover_StaysSafe()
+        {
+            _armSwitch.Set(true);
+            Assert.IsFalse(_panel.Armed);
+            Assert.IsFalse(_armSwitch.IsOn, "the lever snaps back");
+        }
+    }
+}
