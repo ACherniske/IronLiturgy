@@ -49,6 +49,11 @@ namespace IronLiturgy.Tests
             _pulled.Clear();
             _cannon.TriggerPulled += o => _pulled.Add(o);
             _cannon.Fire.Refill(24);   // Plan 3: the gun feeds from the chain; start with a 24-round chain loaded ready
+            // Plan 3 Task 7: the prefab starts dead; these tests are about the trigger on a powered mech.
+            var power = _mech.GetComponent<MechPower>();
+            power.Sequence.SeatCell();
+            for (int i = 0; i < 3; i++) power.Sequence.Flip(i);
+            power.Refresh();
         }
 
         [TearDown]

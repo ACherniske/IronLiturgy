@@ -48,6 +48,32 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Cover_LockedUntilPoweredOn_AndClosesOnPoweredOff()
+        {
+            // Plan 3 Task 7: the prefab starts dead; the cover takes no pokes until power-on, and
+            // a Cold Start closes it, which snaps the switch back to SAFE and locks it.
+            var power = _mech.GetComponent<MechPower>();
+            Assert.IsNotNull(power, "MechPower on the Mech");
+            Assert.IsFalse(power.Powered);
+            Assert.IsTrue(_cover.Locked, "dead: a poke on the cover buzzes");
+            power.Sequence.SeatCell();
+            power.Sequence.Flip(0);
+            power.Sequence.Flip(1);
+            power.Sequence.Flip(2);
+            power.Refresh();
+            Assert.IsFalse(_cover.Locked, "powered: the cover opens to a poke");
+            _cover.Set(true);
+            _panel.Tick(Time.time + 1f);
+            _armSwitch.Set(true);
+            Assert.IsTrue(_panel.Armed);
+            power.ColdStart();
+            Assert.IsFalse(_panel.CoverOpen, "the cover closes on power-off");
+            Assert.IsFalse(_panel.Armed, "SAFE");
+            Assert.IsTrue(_armSwitch.Locked);
+            Assert.IsTrue(_cover.Locked, "and is locked again");
+        }
+
+        [Test]
         public void Starts_Safe_CoverDown_SwitchLocked()
         {
             Assert.IsFalse(_panel.Armed);

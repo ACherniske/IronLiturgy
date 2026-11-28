@@ -31,6 +31,8 @@ namespace IronLiturgy.Mech
 
         [SerializeField] AimController aim;
         [SerializeField] MasterArmPanel masterArm;
+        [Tooltip("Main power: unpowered, the trigger does nothing. Empty = always powered.")]
+        [SerializeField] MechPower power;
 
         [Header("Bore")]
         [Tooltip("Where a shell starts: the arm pivot, inside the mech, on the bore line.")]
@@ -197,8 +199,9 @@ namespace IronLiturgy.Mech
                 barrel.localPosition = _barrelRest - new Vector3(0f, 0f, _recoil.Offset);
             }
 
-            // A disabled controller's last input is not read (P2E-1).
-            if (aim != null && aim.enabled && aim.gameObject.activeInHierarchy && aim.Input.Fire)
+            // A disabled controller's last input is not read (P2E-1); unpowered, the trigger does nothing.
+            bool powered = power == null || power.Powered;
+            if (powered && aim != null && aim.enabled && aim.gameObject.activeInHierarchy && aim.Input.Fire)
             {
                 PullTrigger();
             }

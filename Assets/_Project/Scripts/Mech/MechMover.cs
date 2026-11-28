@@ -41,6 +41,8 @@ namespace IronLiturgy.Mech
         [SerializeField] AimController aim;
         [SerializeField] MechHaptics haptics;
         [SerializeField] InputActionReference dashAction;
+        [Tooltip("Main power: the mech drives only while powered and once the gear lever has passed through Stop. Empty = always powered.")]
+        [SerializeField] MechPower power;
 
         [Tooltip("Plays the snap thud, dash whine and overheat buzz in the cockpit. Created at runtime if empty.")]
         [SerializeField] AudioSource sfx;
@@ -58,6 +60,8 @@ namespace IronLiturgy.Mech
         readonly MoveControls _moveControls = new MoveControls();
         readonly TurnSteps _dragSteps = new TurnSteps();
         float _legTurnThisFrame;
+        bool _ready;
+        readonly NeutralInterlock _interlock = new NeutralInterlock();
 
         public MechMotion Motion { get; private set; }
         public PivotTurn Turn { get; private set; }
@@ -69,6 +73,9 @@ namespace IronLiturgy.Mech
         public ThrottleStep Gear => throttle != null ? throttle.Step : ThrottleStep.Stop;
 
         /// <summary>Modern: the left hand holds the move stick tilted past its deadzone (the legs are being driven).</summary>
+        /// <summary>Powered, and the gear lever has passed through Stop since power-on: the mech may drive.</summary>
+        public bool CanDrive { get; private set; }
+
         public bool MoveStickTilted =>
             scheme == DriveScheme.Modern && moveStick != null && moveStick.IsHeld &&
             moveStick.Tilt.magnitude >= Legs.Deadzone;
@@ -79,8 +86,17 @@ namespace IronLiturgy.Mech
         /// <summary>True on the frame a snap turn happened (Classic).</summary>
         public bool SnappedThisFrame { get; private set; }
 
-        void Awake()
+        void Awake() => Init();
+
+        /// <summary>Builds the drive once: from Awake in play, or on first use in an EditMode test.</summary>
+        public void Init()
         {
+            if (_ready)
+            {
+                return;
+            }
+
+            _ready = true;
             Motion = new MechMotion(new DashHeat());
             Turn = new PivotTurn();
             Legs = new LegSteer();
@@ -132,32 +148,48 @@ namespace IronLiturgy.Mech
 
         void Update()
         {
-            float dt = Time.deltaTime;
+            Tick(Time.deltaTime, dashAction != null && dashAction.action.WasPressedThisFrame());
+        }
+
+        /// <summary>One frame of driving (Update calls it; EditMode tests call it with their own dt).</summary>
+        public void Tick(float dt, bool dashPressed = false)
+        {
+            Init();
             YawDeltaThisFrame = 0f;
             SnappedThisFrame = false;
             _legTurnThisFrame = 0f;
-            bool dashPressed = dashAction != null && dashAction.action.WasPressedThisFrame();
-            bool moveHeld = moveStick != null && moveStick.IsHeld;
-            Vector2 moveTilt = moveStick != null ? moveStick.Tilt : Vector2.zero;
+
+            // Dead until start-up, then held still until the gear lever has passed through Stop (the
+            // neutral interlock). Meanwhile the drive runs as if in Stop with no hands on the controls,
+            // so a moving mech ramps down to a stop; the lever and the stick still move and click.
+            bool powered = power == null || power.Powered;
+            CanDrive = _interlock.Update(powered, Gear);
+            ThrottleStep gear = CanDrive ? Gear : ThrottleStep.Stop;
+            bool moveHeld = CanDrive && moveStick != null && moveStick.IsHeld;
+            Vector2 moveTilt = moveHeld ? moveStick.Tilt : Vector2.zero;
+            dashPressed &= CanDrive;
 
             float targetSpeed;
             if (scheme == DriveScheme.Modern)
             {
-                targetSpeed = UpdateModern(moveHeld, moveTilt, dashPressed, dt);
+                targetSpeed = UpdateModern(moveHeld, moveTilt, dashPressed, gear, dt);
             }
             else
             {
                 // Classic: either hand-hold enables the pivot and the dash, as the throttle alone did.
-                bool leverHeld = throttle != null && throttle.IsHeld;
-                var frame = _drive.Update(leverHeld || moveHeld, moveHeld ? moveTilt.x : 0f, dashPressed, Gear, dt);
+                bool leverHeld = CanDrive && throttle != null && throttle.IsHeld;
+                var frame = _drive.Update(leverHeld || moveHeld, moveHeld ? moveTilt.x : 0f, dashPressed, gear, dt);
                 SnappedThisFrame = frame.Snapped;
                 RotateLegs(frame.Yaw);
                 PlayFeedback(frame.Step, frame.Snapped, frame.Dash);
-                targetSpeed = ThrottleDetents.TargetSpeed(Gear);
+                targetSpeed = ThrottleDetents.TargetSpeed(gear);
             }
 
             Motion.Tick(targetSpeed, dt);
-            controller.Move(transform.forward * (Motion.Speed * dt) + Vector3.down * (Gravity * dt));
+            if (controller != null)
+            {
+                controller.Move(transform.forward * (Motion.Speed * dt) + Vector3.down * (Gravity * dt));
+            }
         }
 
         void LateUpdate()
@@ -169,11 +201,11 @@ namespace IronLiturgy.Mech
             if (footRight != null) footRight.volume = level * legServoMaxVolume;
         }
 
-        float UpdateModern(bool moveHeld, Vector2 moveTilt, bool dashPressed, float dt)
+        float UpdateModern(bool moveHeld, Vector2 moveTilt, bool dashPressed, ThrottleStep gear, float dt)
         {
             var input = _moveControls.Update(moveHeld, moveTilt, dashPressed);
             float twist = aim != null && aim.Swing != null ? aim.Swing.Twist : 0f;
-            var leg = Legs.Update(input.Tilt, twist, GearSpeed(Gear), dt);
+            var leg = Legs.Update(input.Tilt, twist, GearSpeed(gear), dt);
 
             // The legs turn under the torso; the torso keeps its heading, so the view does not turn.
             // What the torso cannot take up at its stop the legs do not turn either.

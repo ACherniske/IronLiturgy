@@ -14,9 +14,12 @@ namespace IronLiturgy.Mech
     {
         [Tooltip("Skip the start-up: cell seated, switches on, powered from the first frame (restarts, testing).")]
         [SerializeField] bool startPowered;
+        [Tooltip("The reactor idle hum, in-head, while powered.")]
+        [SerializeField] float humVolume = 0.08f;
 
         StartupSequence _sequence;
         bool _announced;
+        AudioSource _hum;
         bool _ready;
 
         public StartupSequence Sequence { get { Init(); return _sequence; } }
@@ -37,6 +40,12 @@ namespace IronLiturgy.Mech
 
             _ready = true;
             _sequence = new StartupSequence(startPowered);
+            _hum = gameObject.AddComponent<AudioSource>();
+            _hum.playOnAwake = false;
+            _hum.loop = true;
+            _hum.spatialBlend = 0f;   // the pilot sits inside the reactor: in-head
+            _hum.volume = humVolume;
+            _hum.clip = MechSounds.ReactorIdle();
         }
 
         void Update() => Refresh();
@@ -48,6 +57,7 @@ namespace IronLiturgy.Mech
             if (_sequence.Powered && !_announced)
             {
                 _announced = true;
+                if (Application.isPlaying && _hum != null) _hum.Play();
                 PoweredOn?.Invoke();
             }
         }
@@ -58,6 +68,7 @@ namespace IronLiturgy.Mech
             Init();
             _sequence.ColdStart();
             _announced = false;
+            if (_hum != null) _hum.Stop();
             PoweredOff?.Invoke();
         }
     }

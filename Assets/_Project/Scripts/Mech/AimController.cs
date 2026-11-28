@@ -24,6 +24,8 @@ namespace IronLiturgy.Mech
     {
         [SerializeField] MechMover mover;
         [SerializeField] AimStick stick;
+        [Tooltip("Main power: unpowered, the stick and buttons do nothing and the servo is silent. Empty = always powered.")]
+        [SerializeField] MechPower power;
         [Tooltip("Twists about its own up axis against the hull. Carries the cockpit and the arm.")]
         [SerializeField] Transform torso;
         [Tooltip("The pilot's design eye: aim lines and the rangefinder start here.")]
@@ -236,15 +238,19 @@ namespace IronLiturgy.Mech
                 return;
             }
 
-            bool held = stick != null && stick.IsHeld;
+            // Dead until start-up: the stick and the buttons do nothing (no swing, twist, lock, lase,
+            // range change or B torso return) and the servo stays quiet; the arm and torso stay put.
+            // It stays enabled so the lock and HUD bookkeeping carry on.
+            bool powered = power == null || power.Powered;
+            bool held = powered && stick != null && stick.IsHeld;
             Input = _controls.Update(
                 held,
-                stick != null ? stick.Tilt : Vector2.zero,
-                Pressed(fireAction),
-                Pressed(laseAction),
-                rangeStickAction != null ? rangeStickAction.action.ReadValue<Vector2>().y : 0f,
-                Pressed(rangeModeAction),
-                Pressed(returnTorsoAction));
+                held ? stick.Tilt : Vector2.zero,
+                powered && Pressed(fireAction),
+                powered && Pressed(laseAction),
+                powered && rangeStickAction != null ? rangeStickAction.action.ReadValue<Vector2>().y : 0f,
+                powered && Pressed(rangeModeAction),
+                powered && Pressed(returnTorsoAction));
 
             bool modern = mover != null && mover.Scheme == DriveScheme.Modern;
 
@@ -473,7 +479,7 @@ namespace IronLiturgy.Mech
                 slewing);
 
             float level = _servoFeedback.Level;
-            servo.volume = level * servoMaxVolume;
+            servo.volume = power == null || power.Powered ? level * servoMaxVolume : 0f;
             servo.pitch = Mathf.Lerp(0.8f, 1.25f, level);
 
             if (_servoFeedback.ArmStopHit)

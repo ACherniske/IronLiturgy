@@ -33,6 +33,9 @@ namespace IronLiturgy.Mech
         [Tooltip("Its speed is added to a kicked-out box.")]
         [SerializeField] MechMover mover;
         [SerializeField] MechHaptics haptics;
+        [Tooltip("With startPowered (restarts, testing) a full chain is loaded from the rack at start.")]
+        [SerializeField] MechPower power;
+        [SerializeField] AmmoRack rack;
         [Tooltip("3D source at the cradle. Created at runtime if empty.")]
         [SerializeField] AudioSource sfx;
 
@@ -179,6 +182,16 @@ namespace IronLiturgy.Mech
             }
 
             return _feed.Status == FeedStatus.LayChain;
+        }
+
+        void Start()
+        {
+            // Session start: dead, the mount is empty and the first chain is loaded by hand. With
+            // startPowered the gun starts ready, as in Plan 2.
+            if (power != null && power.StartPowered && rack != null && Mounted == null)
+            {
+                LoadReady(rack);
+            }
         }
 
         void Update()

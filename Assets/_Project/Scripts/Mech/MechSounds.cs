@@ -374,6 +374,39 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>The armour shutters sliding: a long, rough metal grind with a clunk at each end.</summary>
+        public static AudioClip ShutterGrind()
+        {
+            const float length = 1.6f;
+            var rng = new System.Random(2323);
+            float low = 0f;
+            return Build("ShutterGrind", length, t =>
+            {
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                low += 0.08f * (white - low);
+                float judder = 0.6f + 0.4f * Mathf.Sin(2f * Mathf.PI * 17f * t);
+                float grind = low * 4f * judder * Mathf.Clamp01(t / 0.1f) * Mathf.Clamp01((length - 0.1f - t) / 0.2f);
+                float start = Mathf.Sin(2f * Mathf.PI * 90f * t) * Mathf.Exp(-t * 25f);
+                float te = t - (length - 0.12f);
+                float stop = te > 0f ? Mathf.Sin(2f * Mathf.PI * 70f * te) * Mathf.Exp(-te * 30f) : 0f;
+                return 0.45f * grind + 0.5f * start + 0.6f * stop;
+            });
+        }
+
+        /// <summary>
+        /// The reactor idling: a low, quiet hum. Loops seamlessly (every partial is a whole number of
+        /// cycles in the 1 s clip); played in-head while the mech is powered.
+        /// </summary>
+        public static AudioClip ReactorIdle()
+        {
+            return Build("ReactorIdle", 1f, t =>
+            {
+                float hum = Mathf.Sin(2f * Mathf.PI * 48f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 96f * t);
+                float beat = 0.8f + 0.2f * Mathf.Sin(2f * Mathf.PI * 3f * t);
+                return 0.3f * hum * beat + 0.05f * Mathf.Sin(2f * Mathf.PI * 240f * t);
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);
