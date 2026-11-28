@@ -112,6 +112,87 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Classic_Unpowered_Throttle_DoesNotWalk_ThenWaitsForStop()
+        {
+            typeof(MechMover).GetField("scheme", F).SetValue(_mover, DriveScheme.Classic);
+            SetGear(ThrottleStep.FastWalk);
+            Run(2f);
+            Assert.AreEqual(0f, _mover.Motion.Speed, 1e-4, "dead: the throttle in Fast does nothing");
+            PowerOn();
+            Run(1f);
+            Assert.AreEqual(0f, _mover.Motion.Speed, 1e-4, "powered, but the throttle has not passed Stop");
+            SetGear(ThrottleStep.Stop);
+            _mover.Tick(Dt);
+            SetGear(ThrottleStep.FastWalk);
+            Run(1f);
+            Assert.Greater(_mover.Motion.Speed, 0.5f, "through Stop and back: it ramps");
+        }
+
+        // ---- The aim controller on a copy of the Mech prefab (end-of-plan review, finding 1)
+
+        GameObject Mech()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Mech.prefab");
+            var mech = Object.Instantiate(prefab, new Vector3(0f, 5000f, 0f), Quaternion.identity);
+            _made.Add(mech);
+            mech.GetComponent<MechMover>().Init();
+            mech.GetComponentInChildren<AimController>(true).Init();
+            return mech;
+        }
+
+        static void PowerOn(GameObject mech)
+        {
+            var p = mech.GetComponent<MechPower>();
+            p.Sequence.SeatCell();
+            for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
+            p.Refresh();
+        }
+
+        static Transform Head(AimController aim) => (Transform)typeof(AimController).GetField("head", F).GetValue(aim);
+        static Transform Torso(AimController aim) => (Transform)typeof(AimController).GetField("torso", F).GetValue(aim);
+
+        static void Aim(AimController aim, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Dt) aim.Tick(Dt);
+        }
+
+        [Test]
+        public void Unpowered_GazeOnAPlate_DoesNotLock()
+        {
+            var mech = Mech();
+            var aim = mech.GetComponentInChildren<AimController>(true);
+            Transform head = Head(aim);
+            var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _made.Add(plate);
+            plate.transform.localScale = new Vector3(2f, 2f, 0.2f);
+            plate.transform.position = head.position + head.forward * 30f;
+            plate.AddComponent<Lockable>();
+            Physics.SyncTransforms();
+            Aim(aim, 2f);
+            Assert.AreNotEqual(AimState.Locked, aim.Lock.State, "dead: looking at a plate locks nothing");
+            Assert.IsNull(aim.LockedTarget);
+            PowerOn(mech);
+            Aim(aim, 2f);
+            Assert.AreEqual(AimState.Locked, aim.Lock.State, "control: powered, the same gaze locks");
+        }
+
+        [Test]
+        public void Unpowered_HeadPitch_DoesNotMoveTheGun_OrTwistTheTorso()
+        {
+            var mech = Mech();
+            var aim = mech.GetComponentInChildren<AimController>(true);
+            Transform head = Head(aim);
+            head.rotation = Quaternion.AngleAxis(-12f, Torso(aim).right) * head.rotation;   // look 12 degrees up
+            Vector2 before = aim.ArmAim;
+            Aim(aim, 2f);
+            Assert.AreEqual(before.y, aim.ArmAim.y, 0.01f, "dead: the gun's pitch does not follow the head");
+            Assert.AreEqual(0f, aim.Swing.Twist, 0.01f, "dead: the torso stays put");
+            PowerOn(mech);
+            Aim(aim, 2f);
+            Assert.Greater(Mathf.Abs(aim.ArmAim.y - before.y), 1f, "control: powered, the pitch follows the head");
+        }
+
+        [Test]
         public void Unpowered_ArmedTrigger_IsSilent()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Mech.prefab");

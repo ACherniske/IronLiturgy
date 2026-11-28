@@ -77,6 +77,15 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Powered_IgnoresASwitchPastTheThird()
+        {
+            var s = new StartupSequence(true);
+            Assert.AreEqual(SwitchResult.Wrong, s.Flip(3));
+            Assert.AreEqual(3, s.SwitchesOn);
+            Assert.IsTrue(s.Powered, "power does not drop silently");
+        }
+
+        [Test]
         public void StartPowered_SkipsTheSequence()
         {
             var s = new StartupSequence(true);

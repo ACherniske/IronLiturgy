@@ -57,7 +57,7 @@ namespace IronLiturgy.Core
                 return SwitchResult.Dead;
             }
 
-            if (index == SwitchesOn)
+            if (index == SwitchesOn && index < SwitchCount)
             {
                 SwitchesOn++;
                 return SwitchResult.Accepted;

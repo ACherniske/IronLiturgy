@@ -74,6 +74,35 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void StartArmed_OnADeadMech_StartsSafe()
+        {
+            // The startArmed testing box on a dead mech (end-of-plan review, finding 5): a fresh
+            // copy with startArmed on, started as Unity would; dead, so it starts SAFE and locked.
+            Call(_panel, "OnDisable");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MechPath);
+            var mech = Object.Instantiate(prefab, new Vector3(0f, 6000f, 0f), Quaternion.identity);
+            try
+            {
+                var panel = mech.GetComponentInChildren<MasterArmPanel>(true);
+                var so = new SerializedObject(panel);
+                so.FindProperty("startArmed").boolValue = true;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                var cover = (PokeSwitch)so.FindProperty("cover").objectReferenceValue;
+                Call(panel, "Awake");
+                Call(panel, "OnEnable");
+                Call(panel, "Start");
+                Assert.IsFalse(panel.Armed, "dead: SAFE");
+                Assert.IsFalse(panel.CoverOpen, "cover down");
+                Assert.IsTrue(cover.Locked, "and locked until power-on");
+                Call(panel, "OnDisable");
+            }
+            finally
+            {
+                Object.DestroyImmediate(mech);
+            }
+        }
+
+        [Test]
         public void Starts_Safe_CoverDown_SwitchLocked()
         {
             Assert.IsFalse(_panel.Armed);

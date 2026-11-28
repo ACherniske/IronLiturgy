@@ -180,6 +180,9 @@ namespace IronLiturgy.Mech
             switch (power.Sequence.Flip(i))
             {
                 case SwitchResult.Accepted:
+                    // An earlier wrong or dead poke of this switch may still be due to spring back.
+                    _springAt[i] = float.PositiveInfinity;
+                    _blinkFrom[i] = float.NegativeInfinity;
                     _green[i] = true;
                     switches[i].Locked = true;
                     sfx.PlayOneShot(_stages[i]);

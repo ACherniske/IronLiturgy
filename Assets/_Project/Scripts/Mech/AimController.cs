@@ -171,8 +171,19 @@ namespace IronLiturgy.Mech
         /// </summary>
         public float TwistDeltaThisFrame { get; private set; }
 
-        void Awake()
+        bool _ready;
+
+        void Awake() => Init();
+
+        /// <summary>Builds the aim once: from Awake in play, or on first use in an EditMode test.</summary>
+        public void Init()
         {
+            if (_ready)
+            {
+                return;
+            }
+
+            _ready = true;
             Swing = new AimSwing();
             Lock = new GazeLock();
             Range = new RangeSetting();
@@ -226,9 +237,12 @@ namespace IronLiturgy.Mech
             if (servo != null) servo.Stop();
         }
 
-        void Update()
+        void Update() => Tick(Time.deltaTime);
+
+        /// <summary>One frame of aiming (Update calls it; EditMode tests call it with their own dt).</summary>
+        public void Tick(float dt)
         {
-            float dt = Time.deltaTime;
+            Init();
             TwistDeltaThisFrame = 0f;
 
             // A paused frame moves nothing (and the hull's rate below would divide by 0).
@@ -267,7 +281,12 @@ namespace IronLiturgy.Mech
             float hullRate = modern ? 0f : mover != null ? mover.YawDeltaThisFrame / dt : 0f;
             Swing.LegsFollowAtStop = modern;
 
-            Swing.Update(swingStick, hullRate, dt);
+            // Dead: the arm and torso stay where they are (a B return under way stops too).
+            if (powered)
+            {
+                Swing.Update(swingStick, hullRate, dt);
+            }
+
             TwistDeltaThisFrame = Swing.Twist - _lastTwist;
             _lastTwist = Swing.Twist;
             torso.localRotation = Quaternion.Euler(0f, Swing.Twist, 0f);
@@ -275,13 +294,17 @@ namespace IronLiturgy.Mech
             // At the twist stop the legs step round so the torso, and the view, keep turning.
             if (modern)
             {
-                mover.TurnLegs(Swing.LegDrag);
+                mover.TurnLegs(powered ? Swing.LegDrag : 0f);
             }
 
             Gaze = AimMath.YawPitch(torso.InverseTransformDirection(head.forward));
 
             // Head-led pitch: the gun's pitch follows the head (a lock below overrides it).
-            Swing.FollowHeadPitch(Gaze, dt);
+            if (powered)
+            {
+                Swing.FollowHeadPitch(Gaze, dt);
+            }
+
 
             // The lock is handed the target under the gaze (while locked, the locked target);
             // a hop to another target drops the lock for a frame so it is never silent.
@@ -292,7 +315,8 @@ namespace IronLiturgy.Mech
                 Swing.HoldAim(Lock.Aim);
             }
 
-            Lockable offered = _tracker.Offer(Candidate());
+            // Dead: nothing is offered, so nothing locks and a held lock drops (silently, below).
+            Lockable offered = _tracker.Offer(powered ? Candidate() : null);
             bool hasTarget = offered != null;
             Vector2 targetAim = hasTarget
                 ? AimMath.YawPitch(torso.InverseTransformDirection(offered.AimPoint - eyePoint.position))
@@ -323,7 +347,7 @@ namespace IronLiturgy.Mech
             bool inBox = Lock.ZoneHalfYaw > 0f && Lock.ZoneHalfPitch > 0f
                 ? Lock.InZone(Gaze, Swing.Aim, nudging)
                 : nudging;
-            Swing.SetTwistAssist(torsoAssist && hasTarget && (locked || inBox) ? targetAim.x : float.NaN);
+            Swing.SetTwistAssist(powered && torsoAssist && hasTarget && (locked || inBox) ? targetAim.x : float.NaN);
 
             MeasuredRange = Measure(locked);
             bool clicked = false;
@@ -339,11 +363,15 @@ namespace IronLiturgy.Mech
             }
 
             int lase = Input.Lase ? (Range.Lase(MeasuredRange) ? 1 : -1) : 0;
-            Range.Tick(MeasuredRange, dt);
+            if (powered)
+            {
+                Range.Tick(MeasuredRange, dt);
+            }
+
 
             PointArm();
             PlayFeedback(dt);
-            PlayCues(change, clicked, lase);
+            PlayCues(change, clicked, lase, quiet: !powered);
         }
 
         /// <summary>The locked target while it can still be locked; otherwise a lockable target under the gaze.</summary>
@@ -418,17 +446,22 @@ namespace IronLiturgy.Mech
                 : -1f;
         }
 
-        void PlayCues(LockChange change, bool clicked, int lase)
+        // quiet: a dead mech raises the lock events (bookkeeping) without a tone or a pulse.
+        void PlayCues(LockChange change, bool clicked, int lase, bool quiet = false)
         {
             if (change == LockChange.Gained)
             {
-                knock.PlayOneShot(_lockTone);
-                Pulse(Hand.Right, 0.4f, 0.06f);
+                if (!quiet)
+                {
+                    knock.PlayOneShot(_lockTone);
+                    Pulse(Hand.Right, 0.4f, 0.06f);
+                }
+
                 LockGained?.Invoke(_tracker.Locked);
             }
             else if (change == LockChange.Lost)
             {
-                knock.PlayOneShot(_lockLost);
+                if (!quiet) knock.PlayOneShot(_lockLost);
                 LockLost?.Invoke();
             }
 

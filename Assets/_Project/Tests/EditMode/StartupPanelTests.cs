@@ -82,6 +82,47 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void AcceptedSwitch_CancelsAnEarlierSpringBack()
+        {
+            // Mashing (end-of-plan review, finding 2): switch 3 poked too early, then 2, then 3 again
+            // inside 0.3 s. Once accepted, switch 3 must stay on and green.
+            _power.Sequence.SeatCell();
+            _sw[0].Set(true);
+            _sw[2].Set(true);                 // wrong: springs back at 0.3 s
+            _panel.Tick(0.1f);
+            _sw[1].Set(true);                 // accepted
+            _sw[2].Set(false);                // the pilot flicks it back
+            _panel.Tick(0.15f);
+            _sw[2].Set(true);                 // now accepted
+            Assert.IsTrue(_power.Powered);
+            _panel.Tick(0.31f);
+            Assert.IsTrue(_sw[2].IsOn, "an accepted switch does not spring back");
+            Assert.IsTrue(_sw[2].Locked);
+            Assert.AreEqual(StartupPanel.Lamp.Green, _panel.LampOf(2), "green, not blinking red");
+        }
+
+        [Test]
+        public void StartPowered_SwitchesStartOnLockedAndGreen()
+        {
+            var power = Make("PoweredPower").AddComponent<MechPower>();
+            typeof(MechPower).GetField("startPowered", F).SetValue(power, true);
+            var sw = new PokeSwitch[3];
+            for (int i = 0; i < 3; i++) sw[i] = Make($"P_Switch_{i + 1}").AddComponent<PokeSwitch>();
+            var panel = Make("PoweredPanel").AddComponent<StartupPanel>();
+            typeof(StartupPanel).GetField("power", F).SetValue(panel, power);
+            typeof(StartupPanel).GetField("switches", F).SetValue(panel, sw);
+            power.Init();
+            panel.Init();
+            typeof(StartupPanel).GetMethod("Start", F).Invoke(panel, null);
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.IsTrue(sw[i].IsOn, $"switch {i + 1} on");
+                Assert.IsTrue(sw[i].Locked, $"switch {i + 1} locked");
+                Assert.AreEqual(StartupPanel.Lamp.Green, panel.LampOf(i));
+            }
+        }
+
+        [Test]
         public void ColdStart_RaisesPoweredOffOnce_AndUnlocksTheSwitches()
         {
             _power.Sequence.SeatCell();

@@ -154,6 +154,7 @@ namespace IronLiturgy.Mech
         void OnPoweredOff()
         {
             _state = HudPower.Off;
+            _shownBootLines = -1;   // the next boot ticks its first line again
             ShowParts(false);
             if (bootText != null) bootText.gameObject.SetActive(false);
         }
@@ -166,7 +167,11 @@ namespace IronLiturgy.Mech
             if (lines == _shownBootLines) return;
             _shownBootLines = lines;
             bootText.text = BootTexts[lines];
-            if (_bootSound != null && lines > 0) _bootSound.PlayOneShot(_bootTick, 0.35f);
+            if (lines > 0)
+            {
+                BootTicks++;
+                if (_bootSound != null) _bootSound.PlayOneShot(_bootTick, 0.35f);
+            }
         }
 
         void ShowParts(bool show)
@@ -177,8 +182,14 @@ namespace IronLiturgy.Mech
             }
         }
 
-        // Dead, booting or up: returns true while the normal HUD is not up (LateUpdate then draws nothing).
-        bool StepPower(float dt)
+        /// <summary>Boot line ticks played so far (EditMode tests).</summary>
+        public int BootTicks { get; private set; }
+
+        /// <summary>
+        /// One frame of the HUD's power states (LateUpdate calls it): dead, booting, holding or up.
+        /// Returns true while the normal HUD is not up. Public for EditMode tests.
+        /// </summary>
+        public bool StepPower(float dt)
         {
             switch (_state)
             {

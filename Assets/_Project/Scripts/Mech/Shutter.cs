@@ -102,10 +102,13 @@ namespace IronLiturgy.Mech
 
         void CloseSlowly() => Close(false);
 
-        void Update()
+        void Update() => Tick(Time.deltaTime);
+
+        /// <summary>Moves the slabs toward open or shut (Update calls it; EditMode tests call it with their own dt).</summary>
+        public void Tick(float dt)
         {
-            if (Mathf.Approximately(_open01, _target) || !(seconds > 0f)) return;
-            Place(Mathf.MoveTowards(_open01, _target, Time.deltaTime / seconds));
+            if (Mathf.Approximately(_open01, _target) || !(seconds > 0f) || !(dt > 0f)) return;
+            Place(Mathf.MoveTowards(_open01, _target, dt / seconds));
         }
 
         void Place(float open01)

@@ -113,6 +113,13 @@ namespace IronLiturgy.Mech
                 Unlock(gone);
                 _seated = null;
                 ShowLamp(false);
+                // The cell left the slot without a Cold Start (the slot switched off, a cancelled hold):
+                // the mech has no cell, so it powers down. Not while the cockpit itself is switching off
+                // (leaving Play), when nothing should run.
+                if (power != null && isActiveAndEnabled && gameObject.activeInHierarchy && gone.gameObject.activeInHierarchy)
+                {
+                    power.ColdStart();
+                }
             }
         }
 

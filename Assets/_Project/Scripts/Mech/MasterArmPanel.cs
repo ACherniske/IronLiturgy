@@ -81,6 +81,14 @@ namespace IronLiturgy.Mech
                 cover.Set(_arm.CoverOpen, false);
                 cover.Locked = power != null && !power.Powered;
             }
+
+            // The startArmed testing box on a dead mech: close the cover (SAFE) and keep it locked.
+            if (power != null && !power.Powered && _arm.CoverOpen && cover != null)
+            {
+                cover.Locked = false;
+                cover.Set(false);
+                cover.Locked = true;
+            }
             if (armSwitch != null)
             {
                 armSwitch.Set(_arm.Armed, false);
