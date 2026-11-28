@@ -15,6 +15,8 @@ namespace IronLiturgy.Mech
     {
         [SerializeField] PokeSwitch cover;
         [SerializeField] PokeSwitch armSwitch;
+        [Tooltip("Main power: the cover is locked until power-on and closes on power-off. Empty = always powered.")]
+        [SerializeField] MechPower power;
         [Tooltip("Start with the cover up and armed (testing).")]
         [SerializeField] bool startArmed;
         [Tooltip("Seconds the arm switch stays locked after the cover opens.")]
@@ -38,18 +40,55 @@ namespace IronLiturgy.Mech
         {
             if (cover != null) cover.onChanged.AddListener(OnCover);
             if (armSwitch != null) armSwitch.onChanged.AddListener(OnSwitch);
+            if (power != null)
+            {
+                power.PoweredOn += OnPoweredOn;
+                power.PoweredOff += OnPoweredOff;
+            }
         }
 
         void OnDisable()
         {
             if (cover != null) cover.onChanged.RemoveListener(OnCover);
             if (armSwitch != null) armSwitch.onChanged.RemoveListener(OnSwitch);
+            if (power != null)
+            {
+                power.PoweredOn -= OnPoweredOn;
+                power.PoweredOff -= OnPoweredOff;
+            }
+        }
+
+        // Dead until start-up: the cover takes no pokes (a poke buzzes) until power-on.
+        void OnPoweredOn()
+        {
+            if (cover != null) cover.Locked = false;
+        }
+
+        // Power-off closes the cover (which snaps the switch back to SAFE and locks it) and locks it.
+        void OnPoweredOff()
+        {
+            if (cover == null) return;
+            cover.Locked = false;
+            cover.Set(false);
+            cover.Locked = true;
         }
 
         void Start()
         {
             // After the switches' own Awake, which sets them to their start state.
-            if (cover != null) cover.Set(_arm.CoverOpen, false);
+            if (cover != null)
+            {
+                cover.Set(_arm.CoverOpen, false);
+                cover.Locked = power != null && !power.Powered;
+            }
+
+            // The startArmed testing box on a dead mech: close the cover (SAFE) and keep it locked.
+            if (power != null && !power.Powered && _arm.CoverOpen && cover != null)
+            {
+                cover.Locked = false;
+                cover.Set(false);
+                cover.Locked = true;
+            }
             if (armSwitch != null)
             {
                 armSwitch.Set(_arm.Armed, false);

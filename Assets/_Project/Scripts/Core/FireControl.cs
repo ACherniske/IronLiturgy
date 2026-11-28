@@ -13,26 +13,37 @@ namespace IronLiturgy.Core
         Empty,
         /// <summary>Still inside the cycle after the last shot: nothing happens.</summary>
         Cycling,
+        /// <summary>Chain-fed only: the chain is not ready (no box, not laid, lid open or not primed). A dry click.</summary>
+        NoChain,
     }
 
     /// <summary>
-    /// One shot per trigger pull with a fixed cycle between shots and a plain ammo counter
-    /// (the belt-fed reload is Plan 3). A pull is checked in order: not armed, then no ammo,
-    /// then inside the cycle; otherwise it fires.
+    /// One shot per trigger pull with a fixed cycle between shots. Either a plain ammo counter (Plan 2)
+    /// or the chain feed (Plan 3). A pull is checked in order: not armed, then no ammo, then (chain only)
+    /// the chain not ready, then inside the cycle; otherwise it fires.
     /// </summary>
     public sealed class FireControl
     {
         private readonly float _cycleSeconds;
+        private readonly ChainFeed _feed;
         private float _cycleLeft;
+        private int _ammo;
 
         public FireControl(int ammo = 24, float cycleSeconds = 0.8f)
         {
-            Ammo = Math.Max(0, ammo);
+            _ammo = Math.Max(0, ammo);
+            _cycleSeconds = cycleSeconds;
+        }
+
+        /// <summary>Fires off <paramref name="feed"/>: ammo is the feed's rounds and a shot needs the feed Ready.</summary>
+        public FireControl(ChainFeed feed, float cycleSeconds = 0.8f)
+        {
+            _feed = feed ?? throw new ArgumentNullException(nameof(feed));
             _cycleSeconds = cycleSeconds;
         }
 
         /// <summary>Rounds left (never negative).</summary>
-        public int Ammo { get; private set; }
+        public int Ammo => _feed != null ? _feed.Rounds : _ammo;
 
         /// <summary>A trigger pull with Master Arm <paramref name="armed"/>.</summary>
         public FireOutcome TryFire(bool armed)
@@ -42,7 +53,20 @@ namespace IronLiturgy.Core
                 return FireOutcome.Safe;
             }
 
-            if (Ammo <= 0)
+            if (_feed != null)
+            {
+                FeedStatus status = _feed.Status;
+                if (status == FeedStatus.Empty)
+                {
+                    return FireOutcome.Empty;
+                }
+
+                if (status != FeedStatus.Ready)
+                {
+                    return FireOutcome.NoChain;
+                }
+            }
+            else if (_ammo <= 0)
             {
                 return FireOutcome.Empty;
             }
@@ -52,7 +76,15 @@ namespace IronLiturgy.Core
                 return FireOutcome.Cycling;
             }
 
-            Ammo--;
+            if (_feed != null)
+            {
+                _feed.TakeRound();
+            }
+            else
+            {
+                _ammo--;
+            }
+
             _cycleLeft = _cycleSeconds;
             return FireOutcome.Fired;
         }
@@ -66,10 +98,17 @@ namespace IronLiturgy.Core
             }
         }
 
-        /// <summary>Sets the rounds left (never negative).</summary>
+        /// <summary>Sets the rounds left (never negative). With a feed: a box loaded ready (<see cref="ChainFeed.LoadReady"/>).</summary>
         public void Refill(int rounds)
         {
-            Ammo = Math.Max(0, rounds);
+            if (_feed != null)
+            {
+                _feed.LoadReady(rounds);
+            }
+            else
+            {
+                _ammo = Math.Max(0, rounds);
+            }
         }
     }
 }

@@ -3,7 +3,7 @@ using System;
 namespace IronLiturgy.Core
 {
     /// <summary>
-    /// The canopy HUD's text boxes. Each call builds a new string (except <see cref="Ammo"/>), so
+    /// The canopy HUD's text boxes. Each call builds a new string (except <see cref="Ammo"/> and <see cref="Feed"/>), so
     /// the HUD calls these only when the value shown changes.
     /// </summary>
     public static class HudText
@@ -24,6 +24,58 @@ namespace IronLiturgy.Core
         /// <summary>"AMMO 07": rounds left, two digits (clamped to 00..99). Each label is built once,
         /// so a shot costs no garbage.</summary>
         public static string Ammo(int rounds) => AmmoLabels[Math.Max(0, Math.Min(99, rounds))];
+
+        /// <summary>
+        /// The ammo box with a chain feed: the next step ("NO CHAIN", "LAY CHAIN", "CLOSE LID", "PRIME",
+        /// "EMPTY - OPEN LID") or, when Ready, the cached <see cref="Ammo"/> label. Never allocates.
+        /// </summary>
+        public static string Feed(FeedStatus status, int rounds)
+        {
+            switch (status)
+            {
+                case FeedStatus.NoBox: return "NO CHAIN";
+                case FeedStatus.OpenLid: return "OPEN LID";
+                case FeedStatus.LayChain: return "LAY CHAIN";
+                case FeedStatus.CloseLid: return "CLOSE LID";
+                case FeedStatus.Prime: return "PRIME";
+                case FeedStatus.Empty: return "EMPTY - OPEN LID";
+                default: return Ammo(rounds);
+            }
+        }
+
+        /// <summary>
+        /// The start-up checklist: five lines ("[x] POWER CELL" ... "[ ] MASTER ARM") joined with
+        /// newlines. All 16 texts are built once; the call never allocates.
+        /// </summary>
+        public static string Checklist(bool cell, int switchesOn, bool armed)
+        {
+            int s = Math.Max(0, Math.Min(3, switchesOn));
+            return ChecklistTexts[(cell ? 8 : 0) + s * 2 + (armed ? 1 : 0)];
+        }
+
+        static readonly string[] ChecklistTexts = BuildChecklist();
+
+        static string[] BuildChecklist()
+        {
+            var texts = new string[16];
+            for (int c = 0; c < 2; c++)
+            {
+                for (int s = 0; s < 4; s++)
+                {
+                    for (int a = 0; a < 2; a++)
+                    {
+                        texts[c * 8 + s * 2 + a] =
+                            (c == 1 ? "[x]" : "[ ]") + " POWER CELL\n" +
+                            (s >= 1 ? "[x]" : "[ ]") + " SWITCH 1\n" +
+                            (s >= 2 ? "[x]" : "[ ]") + " SWITCH 2\n" +
+                            (s >= 3 ? "[x]" : "[ ]") + " SWITCH 3\n" +
+                            (a == 1 ? "[x]" : "[ ]") + " MASTER ARM";
+                    }
+                }
+            }
+
+            return texts;
+        }
 
         static string[] BuildAmmoLabels()
         {

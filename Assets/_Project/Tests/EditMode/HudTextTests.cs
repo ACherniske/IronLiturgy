@@ -123,5 +123,87 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(0.3167f, p.x, 1e-3);
             Assert.AreEqual(0.1633f, p.y, 1e-3);
         }
+
+        [Test]
+        public void Feed_ShowsTheNextStep()
+        {
+            Assert.AreEqual("NO CHAIN", HudText.Feed(FeedStatus.NoBox, 0));
+            Assert.AreEqual("OPEN LID", HudText.Feed(FeedStatus.OpenLid, 12));
+            Assert.AreEqual("LAY CHAIN", HudText.Feed(FeedStatus.LayChain, 12));
+            Assert.AreEqual("CLOSE LID", HudText.Feed(FeedStatus.CloseLid, 12));
+            Assert.AreEqual("PRIME", HudText.Feed(FeedStatus.Prime, 12));
+            Assert.AreEqual("AMMO 07", HudText.Feed(FeedStatus.Ready, 7));
+            Assert.AreEqual("EMPTY - OPEN LID", HudText.Feed(FeedStatus.Empty, 0));
+        }
+
+        [Test]
+        public void Feed_AllocatesNothing()
+        {
+            // As RangeLabelsTests: the profiler's "GC Allocated In Frame", a 1 KB positive control,
+            // and the least of 3 windows of 20000 calls over every status and rounds 0..12.
+            HudText.Feed(FeedStatus.Ready, 1);
+            using (var gc = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame"))
+            {
+                long start = gc.CurrentValue;
+                var control = new byte[1024];
+                Assert.GreaterOrEqual(gc.CurrentValue - start, 1024, "the counter must see a known 1 KB allocation");
+                System.GC.KeepAlive(control);
+
+                long least = long.MaxValue;
+                int seen = 0;
+                for (int window = 0; window < 3; window++)
+                {
+                    long before = gc.CurrentValue;
+                    for (int i = 0; i < 20000; i++)
+                    {
+                        seen += HudText.Feed((FeedStatus)(i % 7), i % 13).Length;
+                    }
+
+                    least = System.Math.Min(least, gc.CurrentValue - before);
+                }
+
+                Assert.Greater(seen, 0);
+                Assert.AreEqual(0, least, "bytes allocated by 20000 calls (least of 3 windows)");
+            }
+        }
+
+        [Test]
+        public void Checklist_TicksOffSteps()
+        {
+            Assert.AreEqual("[x] POWER CELL\n[x] SWITCH 1\n[ ] SWITCH 2\n[ ] SWITCH 3\n[ ] MASTER ARM", HudText.Checklist(true, 1, false));
+            Assert.AreEqual("[ ] POWER CELL\n[ ] SWITCH 1\n[ ] SWITCH 2\n[ ] SWITCH 3\n[ ] MASTER ARM", HudText.Checklist(false, 0, false));
+            Assert.AreEqual("[x] POWER CELL\n[x] SWITCH 1\n[x] SWITCH 2\n[x] SWITCH 3\n[x] MASTER ARM", HudText.Checklist(true, 3, true));
+        }
+
+        [Test]
+        public void Checklist_AllocatesNothing()
+        {
+            // As Feed_AllocatesNothing: the profiler's "GC Allocated In Frame", a 1 KB positive control,
+            // and the least of 3 windows of 20000 calls over every (cell, switches, armed) combination.
+            HudText.Checklist(true, 1, false);
+            using (var gc = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame"))
+            {
+                long start = gc.CurrentValue;
+                var control = new byte[1024];
+                Assert.GreaterOrEqual(gc.CurrentValue - start, 1024, "the counter must see a known 1 KB allocation");
+                System.GC.KeepAlive(control);
+
+                long least = long.MaxValue;
+                int seen = 0;
+                for (int window = 0; window < 3; window++)
+                {
+                    long before = gc.CurrentValue;
+                    for (int i = 0; i < 20000; i++)
+                    {
+                        seen += HudText.Checklist((i & 1) == 1, (i >> 1) % 4, (i & 8) != 0).Length;
+                    }
+
+                    least = System.Math.Min(least, gc.CurrentValue - before);
+                }
+
+                Assert.Greater(seen, 0);
+                Assert.AreEqual(0, least, "bytes allocated by 20000 calls (least of 3 windows)");
+            }
+        }
     }
 }

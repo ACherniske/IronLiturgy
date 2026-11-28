@@ -48,7 +48,9 @@ namespace IronLiturgy.Tests
             Assert.IsNotNull(Ref<MechHaptics>("haptics"), "haptics");
             Assert.IsNotNull(Ref<ParticleSystem>("flash"), "muzzle flash");
             Assert.IsNotNull(Ref<ParticleSystem>("impact"), "impact puff");
-            Assert.AreEqual(24, _so.FindProperty("ammo").intValue);
+            var feed = _mech.GetComponentInChildren<FeedMechanism>(true);
+            Assert.IsNotNull(feed, "a feed mechanism in the mech (Plan 3: the gun feeds from the chain)");
+            Assert.AreSame(feed, Ref<FeedMechanism>("feed"));
             Assert.AreEqual(0.8f, _so.FindProperty("cycleSeconds").floatValue, 1e-6f);
             Assert.AreEqual(200f, _so.FindProperty("shellSpeed").floatValue, 1e-6f);
         }

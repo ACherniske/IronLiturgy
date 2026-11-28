@@ -48,6 +48,61 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Cover_LockedUntilPoweredOn_AndClosesOnPoweredOff()
+        {
+            // Plan 3 Task 7: the prefab starts dead; the cover takes no pokes until power-on, and
+            // a Cold Start closes it, which snaps the switch back to SAFE and locks it.
+            var power = _mech.GetComponent<MechPower>();
+            Assert.IsNotNull(power, "MechPower on the Mech");
+            Assert.IsFalse(power.Powered);
+            Assert.IsTrue(_cover.Locked, "dead: a poke on the cover buzzes");
+            power.Sequence.SeatCell();
+            power.Sequence.Flip(0);
+            power.Sequence.Flip(1);
+            power.Sequence.Flip(2);
+            power.Refresh();
+            Assert.IsFalse(_cover.Locked, "powered: the cover opens to a poke");
+            _cover.Set(true);
+            _panel.Tick(Time.time + 1f);
+            _armSwitch.Set(true);
+            Assert.IsTrue(_panel.Armed);
+            power.ColdStart();
+            Assert.IsFalse(_panel.CoverOpen, "the cover closes on power-off");
+            Assert.IsFalse(_panel.Armed, "SAFE");
+            Assert.IsTrue(_armSwitch.Locked);
+            Assert.IsTrue(_cover.Locked, "and is locked again");
+        }
+
+        [Test]
+        public void StartArmed_OnADeadMech_StartsSafe()
+        {
+            // The startArmed testing box on a dead mech (end-of-plan review, finding 5): a fresh
+            // copy with startArmed on, started as Unity would; dead, so it starts SAFE and locked.
+            Call(_panel, "OnDisable");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MechPath);
+            var mech = Object.Instantiate(prefab, new Vector3(0f, 6000f, 0f), Quaternion.identity);
+            try
+            {
+                var panel = mech.GetComponentInChildren<MasterArmPanel>(true);
+                var so = new SerializedObject(panel);
+                so.FindProperty("startArmed").boolValue = true;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                var cover = (PokeSwitch)so.FindProperty("cover").objectReferenceValue;
+                Call(panel, "Awake");
+                Call(panel, "OnEnable");
+                Call(panel, "Start");
+                Assert.IsFalse(panel.Armed, "dead: SAFE");
+                Assert.IsFalse(panel.CoverOpen, "cover down");
+                Assert.IsTrue(cover.Locked, "and locked until power-on");
+                Call(panel, "OnDisable");
+            }
+            finally
+            {
+                Object.DestroyImmediate(mech);
+            }
+        }
+
+        [Test]
         public void Starts_Safe_CoverDown_SwitchLocked()
         {
             Assert.IsFalse(_panel.Armed);

@@ -250,6 +250,163 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>A loose ammo box landing: a hollow steel clatter with a rattle of rounds inside.</summary>
+        public static AudioClip BoxClatter()
+        {
+            var rng = new System.Random(2604);
+            return Build("BoxClatter", 0.4f, t =>
+            {
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(210f, 150f, t / 0.4f) * t) * Mathf.Exp(-t * 18f);
+                float shell = (Mathf.Sin(2f * Mathf.PI * 760f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 1270f * t)) * Mathf.Exp(-t * 26f);
+                float rattle = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 12f) * (Mathf.Sin(2f * Mathf.PI * 31f * t) > 0.3f ? 1f : 0.2f);
+                return 0.55f * body + 0.2f * shell + 0.25f * rattle;
+            });
+        }
+
+        /// <summary>A box dropping into a rack slot: a heavy, short steel-on-steel clank.</summary>
+        public static AudioClip BoxClank()
+        {
+            var rng = new System.Random(1515);
+            return Build("BoxClank", 0.3f, t =>
+            {
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 120f);
+                float ring = (Mathf.Sin(2f * Mathf.PI * 480f * t) + 0.6f * Mathf.Sin(2f * Mathf.PI * 1130f * t)) * Mathf.Exp(-t * 20f);
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(130f, 80f, t / 0.3f) * t) * Mathf.Exp(-t * 22f);
+                return 0.4f * hit + 0.25f * ring + 0.6f * body;
+            });
+        }
+
+        /// <summary>A box seating in the mount: a deep, solid clunk and a latch tick.</summary>
+        public static AudioClip BoxSeat()
+        {
+            var rng = new System.Random(3131);
+            return Build("BoxSeat", 0.3f, t =>
+            {
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(110f, 70f, t / 0.3f) * t) * Mathf.Exp(-t * 20f);
+                float latch = t > 0.05f ? Mathf.Sin(2f * Mathf.PI * 1700f * t) * Mathf.Exp(-(t - 0.05f) * 150f) : 0f;
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 140f);
+                return 0.75f * body + 0.25f * latch + 0.3f * hit;
+            });
+        }
+
+        /// <summary>The chain dragged across the cradle: a run of metallic link rattles.</summary>
+        public static AudioClip ChainRattle()
+        {
+            var rng = new System.Random(4242);
+            return Build("ChainRattle", 0.35f, t =>
+            {
+                float links = Mathf.Sin(2f * Mathf.PI * 22f * t) > 0.6f ? 1f : 0f;
+                float ring = Mathf.Sin(2f * Mathf.PI * 1900f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 2900f * t);
+                float grit = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float envelope = Mathf.Clamp01(t / 0.02f) * Mathf.Clamp01((0.35f - t) / 0.08f);
+                return envelope * (0.25f * links * ring + 0.12f * grit * links);
+            });
+        }
+
+        /// <summary>The breech lid slammed shut: a heavy steel bang with a short ring.</summary>
+        public static AudioClip LidSlam()
+        {
+            var rng = new System.Random(5150);
+            return Build("LidSlam", 0.45f, t =>
+            {
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 90f);
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(150f, 85f, t / 0.45f) * t) * Mathf.Exp(-t * 14f);
+                float ring = Mathf.Sin(2f * Mathf.PI * 620f * t) * Mathf.Exp(-t * 18f);
+                return 0.5f * hit + 0.7f * body + 0.18f * ring;
+            });
+        }
+
+        /// <summary>An empty box kicked out: a spring clack, then a scrape down the chute.</summary>
+        public static AudioClip BoxKick()
+        {
+            var rng = new System.Random(6060);
+            float low = 0f;
+            return Build("BoxKick", 0.6f, t =>
+            {
+                float clack = Mathf.Sin(2f * Mathf.PI * 900f * t) * Mathf.Exp(-t * 70f);
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                low += 0.2f * (white - low);
+                float scrape = t > 0.06f ? low * Mathf.Exp(-(t - 0.06f) * 5f) * Mathf.Clamp01((0.6f - t) / 0.1f) : 0f;
+                return 0.5f * clack + 1.2f * scrape;
+            });
+        }
+
+        /// <summary>The prime lever thrown: a heavy two-part mechanical clack.</summary>
+        public static AudioClip PrimeClack()
+        {
+            var rng = new System.Random(7070);
+            return Build("PrimeClack", 0.35f, t =>
+            {
+                float first = Mathf.Sin(2f * Mathf.PI * 240f * t) * Mathf.Exp(-t * 35f);
+                float second = t > 0.09f ? Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(130f, 90f, t / 0.35f) * t) * Mathf.Exp(-(t - 0.09f) * 22f) : 0f;
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * (Mathf.Exp(-t * 200f) + (t > 0.09f ? Mathf.Exp(-(t - 0.09f) * 160f) : 0f));
+                return 0.4f * first + 0.7f * second + 0.35f * snap;
+            });
+        }
+
+        /// <summary>The power cell seating: a heavy clunk, then an electric hum that rises and settles.</summary>
+        public static AudioClip CellSeat()
+        {
+            var rng = new System.Random(8181);
+            float phase = 0f;
+            return Build("CellSeat", 1.1f, t =>
+            {
+                float clunk = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(120f, 70f, Mathf.Min(1f, t / 0.25f)) * t) * Mathf.Exp(-t * 16f);
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 120f);
+                float freq = Mathf.Lerp(55f, 110f, Mathf.Clamp01((t - 0.1f) / 0.7f));
+                phase += 2f * Mathf.PI * freq / Rate;
+                float hum = (Mathf.Sin(phase) + 0.35f * Mathf.Sin(3f * phase)) * Mathf.Clamp01((t - 0.08f) / 0.2f) * Mathf.Clamp01((1.1f - t) / 0.4f);
+                return 0.7f * clunk + 0.3f * hit + 0.3f * hum;
+            });
+        }
+
+        /// <summary>A start-up switch accepted: a short tone that rises with each stage (0, 1, 2).</summary>
+        public static AudioClip PowerStage(int stage)
+        {
+            float baseFreq = 330f * Mathf.Pow(1.26f, Mathf.Clamp(stage, 0, 4));
+            float phase = 0f;
+            return Build($"PowerStage{stage}", 0.35f, t =>
+            {
+                float freq = baseFreq * Mathf.Lerp(0.9f, 1.05f, Mathf.Min(1f, t / 0.2f));
+                phase += 2f * Mathf.PI * freq / Rate;
+                float env = Mathf.Min(1f, t * 200f) * Mathf.Exp(-t * 7f);
+                return 0.35f * env * (Mathf.Sin(phase) + 0.25f * Mathf.Sin(2f * phase));
+            });
+        }
+
+        /// <summary>The armour shutters sliding: a long, rough metal grind with a clunk at each end.</summary>
+        public static AudioClip ShutterGrind()
+        {
+            const float length = 1.6f;
+            var rng = new System.Random(2323);
+            float low = 0f;
+            return Build("ShutterGrind", length, t =>
+            {
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                low += 0.08f * (white - low);
+                float judder = 0.6f + 0.4f * Mathf.Sin(2f * Mathf.PI * 17f * t);
+                float grind = low * 4f * judder * Mathf.Clamp01(t / 0.1f) * Mathf.Clamp01((length - 0.1f - t) / 0.2f);
+                float start = Mathf.Sin(2f * Mathf.PI * 90f * t) * Mathf.Exp(-t * 25f);
+                float te = t - (length - 0.12f);
+                float stop = te > 0f ? Mathf.Sin(2f * Mathf.PI * 70f * te) * Mathf.Exp(-te * 30f) : 0f;
+                return 0.45f * grind + 0.5f * start + 0.6f * stop;
+            });
+        }
+
+        /// <summary>
+        /// The reactor idling: a low, quiet hum. Loops seamlessly (every partial is a whole number of
+        /// cycles in the 1 s clip); played in-head while the mech is powered.
+        /// </summary>
+        public static AudioClip ReactorIdle()
+        {
+            return Build("ReactorIdle", 1f, t =>
+            {
+                float hum = Mathf.Sin(2f * Mathf.PI * 48f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 96f * t);
+                float beat = 0.8f + 0.2f * Mathf.Sin(2f * Mathf.PI * 3f * t);
+                return 0.3f * hum * beat + 0.05f * Mathf.Sin(2f * Mathf.PI * 240f * t);
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);

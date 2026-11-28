@@ -13,7 +13,8 @@ namespace IronLiturgy.Mech
     /// control to grab it, with no extra slack, so the pointer ray can't take a control even
     /// when the hand rests just beside it (the throttle sits where the left hand rests). Controls marked
     /// for one hand refuse the other. A grab already made is kept, so a hand that
-    /// keeps moving past the end of a control's travel doesn't drop it.
+    /// keeps moving past the end of a control's travel doesn't drop it. A socket (box mount,
+    /// cell slot) is always let through; its interaction layer decides what it takes.
     /// </summary>
     public class CockpitGrabFilter : MonoBehaviour, IXRSelectFilter
     {
@@ -33,15 +34,22 @@ namespace IronLiturgy.Mech
             }
 
             bool isLeft = interactor.handedness == InteractorHandedness.Left;
-            return CockpitGrab.Allows(isLeft, hands, HandDistance(interactor, interactable, out float radius), radius);
+            GrabberKind kind = KindOf(interactor, out Vector3 origin, out float radius);
+            float distance = kind == GrabberKind.Hand ? HandDistance(origin, interactable) : float.PositiveInfinity;
+            return CockpitGrab.Allows(kind, isLeft, hands, distance, radius);
         }
 
-        // Distance from the hand's near-grab point to the closest point on the control's colliders.
-        // Anything that isn't a hand (rays, gaze, poke) counts as out of reach.
-        float HandDistance(IXRSelectInteractor interactor, IXRSelectInteractable interactable, out float radius)
+        // A socket takes items; a hand grabs from its near-grab point (origin, radius);
+        // anything else (rays, gaze, poke) is Other.
+        GrabberKind KindOf(IXRSelectInteractor interactor, out Vector3 origin, out float radius)
         {
             radius = fallbackRadius;
-            Vector3 origin;
+            origin = default;
+
+            if (interactor is XRSocketInteractor)
+            {
+                return GrabberKind.Socket;
+            }
 
             if (interactor is NearFarInteractor nearFar && nearFar.nearInteractionCaster != null)
             {
@@ -50,15 +58,22 @@ namespace IronLiturgy.Mech
                 {
                     radius = sphere.castRadius;
                 }
+
+                return GrabberKind.Hand;
             }
-            else if (interactor is XRDirectInteractor direct)
+
+            if (interactor is XRDirectInteractor direct)
             {
                 origin = direct.transform.position;
+                return GrabberKind.Hand;
             }
-            else
-            {
-                return float.PositiveInfinity;
-            }
+
+            return GrabberKind.Other;
+        }
+
+        // Distance from the hand's near-grab point to the closest point on the control's colliders.
+        static float HandDistance(Vector3 origin, IXRSelectInteractable interactable)
+        {
 
             float best = float.PositiveInfinity;
             foreach (var col in interactable.colliders)

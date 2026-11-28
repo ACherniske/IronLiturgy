@@ -61,9 +61,22 @@ namespace IronLiturgy.Mech
         [SerializeField] MasterArmPanel masterArm;
         [SerializeField] Color armedColour = new Color(1f, 0.22f, 0.16f);
 
-        [Tooltip("The arm cannon: the ammo box shows its rounds left.")]
+        [Header("Power")]
+        [Tooltip("Main power: dead, every canopy mark and text is hidden; on power-on the HUD boots. Empty = always on.")]
+        [SerializeField] MechPower power;
+        [Tooltip("Shown only once the HUD is up: the aim marks, the glass marks, the panel and cockpit readout texts.")]
+        [SerializeField] GameObject[] poweredParts = new GameObject[0];
+        [Tooltip("The boot text on the canopy, shown while the HUD boots.")]
+        [SerializeField] TMP_Text bootText;
+        [SerializeField] float bootLineSeconds = 0.35f;
+        [Tooltip("Seconds the full boot text stays before the HUD replaces it.")]
+        [SerializeField] float bootHoldSeconds = 0.6f;
+
+        [Tooltip("The arm cannon: the feed box shows the next reload step, or the rounds left when ready.")]
         [SerializeField] Cannon cannon;
         [SerializeField] TMP_Text ammoText;
+        [Tooltip("Feed box colour for every step but ready (it also blinks at 2 Hz: word and colour, never colour alone).")]
+        [SerializeField] Color feedStepColour = new Color(1f, 0.62f, 0.05f);
 
         /// <summary>The Master Arm state shown in the arm box.</summary>
         public bool Armed => masterArm != null && masterArm.Armed;
@@ -82,22 +95,132 @@ namespace IronLiturgy.Mech
         int _shownArmed = -1;
         int _shownGear = -1;
         int _shownClassic = -1;
-        int _shownAmmo = -1;
+        int _shownFeedStatus = -1;
+        int _shownFeedRounds = -1;
+        bool _feedReady = true;
+        Color _readyColour;
+
+        // The boot text, line by line: built once.
+        static readonly string[] BootTexts =
+        {
+            "",
+            "REACTOR ........ OK",
+            "REACTOR ........ OK\nHYDRAULICS ..... OK",
+            "REACTOR ........ OK\nHYDRAULICS ..... OK\nRANGEFINDER .... OK",
+            "REACTOR ........ OK\nHYDRAULICS ..... OK\nRANGEFINDER .... OK\nFIRE CONTROL ... SAFE",
+        };
+
+        enum HudPower { Off, Booting, Holding, On }
+
+        HudPower _state = HudPower.On;
+        BootLines _boot;
+        float _holdLeft;
+        int _shownBootLines = -1;
+        AudioSource _bootSound;
+        AudioClip _bootTick;
+
+        /// <summary>The normal HUD is up (powered and booted).</summary>
+        public bool HudUp => _state == HudPower.On;
 
         void OnEnable()
         {
             if (cannon != null) cannon.TriggerPulled += OnTriggerPulled;
+            if (power != null)
+            {
+                power.PoweredOn += OnPoweredOn;
+                power.PoweredOff += OnPoweredOff;
+            }
         }
 
         void OnDisable()
         {
             if (cannon != null) cannon.TriggerPulled -= OnTriggerPulled;
+            if (power != null)
+            {
+                power.PoweredOn -= OnPoweredOn;
+                power.PoweredOff -= OnPoweredOff;
+            }
+        }
+
+        void OnPoweredOn()
+        {
+            if (_state == HudPower.On) return;
+            _boot ??= new BootLines(BootTexts.Length - 1, bootLineSeconds);
+            _boot.Start();
+            _state = HudPower.Booting;
+            ShowBoot();
+        }
+
+        void OnPoweredOff()
+        {
+            _state = HudPower.Off;
+            _shownBootLines = -1;   // the next boot ticks its first line again
+            ShowParts(false);
+            if (bootText != null) bootText.gameObject.SetActive(false);
+        }
+
+        void ShowBoot()
+        {
+            if (bootText == null) return;
+            if (!bootText.gameObject.activeSelf) bootText.gameObject.SetActive(true);
+            int lines = _boot.Visible;
+            if (lines == _shownBootLines) return;
+            _shownBootLines = lines;
+            bootText.text = BootTexts[lines];
+            if (lines > 0)
+            {
+                BootTicks++;
+                if (_bootSound != null) _bootSound.PlayOneShot(_bootTick, 0.35f);
+            }
+        }
+
+        void ShowParts(bool show)
+        {
+            for (int i = 0; i < poweredParts.Length; i++)
+            {
+                if (poweredParts[i] != null && poweredParts[i].activeSelf != show) poweredParts[i].SetActive(show);
+            }
+        }
+
+        /// <summary>Boot line ticks played so far (EditMode tests).</summary>
+        public int BootTicks { get; private set; }
+
+        /// <summary>
+        /// One frame of the HUD's power states (LateUpdate calls it): dead, booting, holding or up.
+        /// Returns true while the normal HUD is not up. Public for EditMode tests.
+        /// </summary>
+        public bool StepPower(float dt)
+        {
+            switch (_state)
+            {
+                case HudPower.Booting:
+                    if (_boot.Tick(dt)) ShowBoot();
+                    if (_boot.Done)
+                    {
+                        _state = HudPower.Holding;
+                        _holdLeft = bootHoldSeconds;
+                    }
+
+                    return true;
+                case HudPower.Holding:
+                    _holdLeft -= dt;
+                    if (_holdLeft > 0f) return true;
+                    _state = HudPower.On;
+                    if (bootText != null) bootText.gameObject.SetActive(false);
+                    _shownBootLines = -1;
+                    ShowParts(true);
+                    return false;
+                case HudPower.Off:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         void OnTriggerPulled(FireOutcome outcome)
         {
             if (outcome == FireOutcome.Safe) _armFlash.Trigger();
-            else if (outcome == FireOutcome.Empty) _ammoFlash.Trigger();
+            else if (outcome == FireOutcome.Empty || outcome == FireOutcome.NoChain) _ammoFlash.Trigger();
         }
 
         void Start()
@@ -110,11 +233,21 @@ namespace IronLiturgy.Mech
             _safeColour = armText != null ? armText.color : Color.white;
             _armRenderer = armText != null ? armText.GetComponent<Renderer>() : null;
             _ammoRenderer = ammoText != null ? ammoText.GetComponent<Renderer>() : null;
+            _bootSound = gameObject.AddComponent<AudioSource>();
+            _bootSound.playOnAwake = false;
+            _bootSound.spatialBlend = 0f;
+            _bootTick = MechSounds.RangeClick();
+            // Dead at start: nothing on the canopy. With startPowered the HUD is up from frame 1 (no boot).
+            bool powered = power == null || power.Powered;
+            _state = powered ? HudPower.On : HudPower.Off;
+            ShowParts(powered);
+            if (bootText != null) bootText.gameObject.SetActive(false);
+            _readyColour = ammoText != null ? ammoText.color : Color.white;
         }
 
         void LateUpdate()
         {
-            if (aim == null || aim.Swing == null)
+            if (StepPower(Time.deltaTime) || aim == null || aim.Swing == null)
             {
                 return;
             }
@@ -289,23 +422,33 @@ namespace IronLiturgy.Mech
                 gearText.text = HudText.GearBox((ThrottleStep)gear, classic == 1);
             }
 
-            int ammo = cannon != null && cannon.Fire != null ? cannon.Fire.Ammo : -1;
-            if (ammoText != null && ammo >= 0 && ammo != _shownAmmo)
+            ChainFeed chain = cannon != null ? cannon.Chain : null;
+            if (ammoText != null && chain != null)
             {
-                _shownAmmo = ammo;
-                ammoText.text = HudText.Ammo(ammo);
+                int status = (int)chain.Status;
+                int rounds = chain.Rounds;
+                if (status != _shownFeedStatus || rounds != _shownFeedRounds)
+                {
+                    _shownFeedStatus = status;
+                    _shownFeedRounds = rounds;
+                    _feedReady = chain.Status == FeedStatus.Ready;
+                    ammoText.text = HudText.Feed(chain.Status, rounds);
+                    ammoText.color = _feedReady ? _readyColour : feedStepColour;
+                }
             }
 
-            Blink(_armFlash, _armRenderer);
-            Blink(_ammoFlash, _ammoRenderer);
+            Blink(_armFlash, _armRenderer, true);
+            // A reload step blinks at 2 Hz (on a quarter second, off a quarter second).
+            Blink(_ammoFlash, _ammoRenderer, _feedReady || ((int)(Time.time * 4f) & 1) == 0);
         }
 
-        static void Blink(HudFlash flash, Renderer box)
+        static void Blink(HudFlash flash, Renderer box, bool lit)
         {
             flash.Tick(Time.deltaTime);
-            if (box != null && box.enabled != flash.Visible)
+            bool visible = flash.Visible && lit;
+            if (box != null && box.enabled != visible)
             {
-                box.enabled = flash.Visible;
+                box.enabled = visible;
             }
         }
     }

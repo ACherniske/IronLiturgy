@@ -35,5 +35,20 @@ namespace IronLiturgy.Tests
             Assert.IsFalse(CockpitGrab.Allows(true, GrabHand.RightOnly, 0.05f, 0.1f));
             Assert.IsTrue(CockpitGrab.Allows(false, GrabHand.RightOnly, 0.05f, 0.1f));
         }
+
+        [Test]
+        public void Socket_AlwaysAllowed()
+        {
+            Assert.IsTrue(CockpitGrab.Allows(GrabberKind.Socket, true, GrabHand.RightOnly, float.PositiveInfinity, 0.1f),
+                "a socket takes an item however far and whichever hand the item is marked for");
+        }
+
+        [Test]
+        public void OtherInteractors_Refused_HandsFollowTheOldRule()
+        {
+            Assert.IsFalse(CockpitGrab.Allows(GrabberKind.Other, false, GrabHand.Either, 0.01f, 0.1f), "ray, gaze or poke");
+            Assert.IsTrue(CockpitGrab.Allows(GrabberKind.Hand, false, GrabHand.Either, 0.05f, 0.1f), "hand in reach");
+            Assert.IsFalse(CockpitGrab.Allows(GrabberKind.Hand, false, GrabHand.Either, 0.2f, 0.1f), "hand out of reach");
+        }
     }
 }
