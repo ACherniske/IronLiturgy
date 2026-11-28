@@ -143,6 +143,119 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(2, _mounted);
         }
 
+        // Phase review fixes (2026-11-28).
+
+        [Test]
+        public void Reset_WithTheReserveBoxMounted_LeavesItInReserve()
+        {
+            _a.Item.Discard(Vector3.zero, 10f);          // A kicked out, still fading
+            Assert.IsTrue(_rack.Deliver(), "the reserve box B comes in");
+            _feed.OnBoxSeated(_b);
+            Assert.AreSame(_b, _feed.Mounted);
+            _rack.SetCapacity(4);                         // trial reset: B is the rack's reserve again
+            _feed.LoadReady(_rack);
+            Assert.IsTrue(_b.Item.IsGone, "B stays in reserve");
+            Assert.IsFalse(_b.gameObject.activeSelf);
+            Assert.AreSame(_a, _feed.Mounted, "A, home and full, is loaded");
+            Assert.AreEqual(FeedStatus.Ready, _feed.Feed.Status);
+            Assert.AreEqual(4, _feed.Feed.Rounds);
+        }
+
+        [Test]
+        public void LoadReady_CancelsARunningReloadClock()
+        {
+            _a.Rounds = 1;
+            Ritual(_a);
+            Fire();
+            _feed.OnLidChanged(false);                    // kick-out: the clock runs
+            Assert.IsTrue(_feed.Clock.Running);
+            Assert.IsTrue(_rack.Deliver());
+            _feed.LoadReady(_rack);
+            Assert.IsFalse(_feed.Clock.Running, "a reset is not a reload");
+            Assert.AreEqual(0, _feed.Clock.Count);
+        }
+
+        [Test]
+        public void ClearFeed_SendsASpentBoxToReserve()
+        {
+            _rack.SetCapacity(4);
+            _feed.LoadReady(_rack);
+            for (int i = 0; i < 4; i++) Fire();
+            _feed.ClearFeed();
+            Assert.IsTrue(_a.Item.IsGone, "an empty box is not put back in the rack");
+            Assert.AreEqual(1, _rack.Missing, "its slot is free for a resupply");
+        }
+
+        [Test]
+        public void TakeFull_SkipsAPartUsedBox()
+        {
+            _a.Rounds = 5;
+            Assert.IsNull(_rack.TakeFull(), "5 of 12 is not full");
+        }
+
+        [Test]
+        public void Mount_TakesOnlyAFullBox_WhenEmpty()
+        {
+            Assert.IsTrue(_feed.CanMount(_a));
+            _b.Rounds = 0;
+            Assert.IsFalse(_feed.CanMount(_b), "an empty box");
+            _feed.OnBoxSeated(_a);
+            _b.Rounds = 12;
+            Assert.IsFalse(_feed.CanMount(_b), "the mount is full");
+            Assert.IsTrue(_feed.CanMount(_a), "the box already in it stays");
+        }
+
+        [Test]
+        public void LostFromTheMount_ClearsTheFeed_AndUnlocksTheBox()
+        {
+            Ritual(_a);
+            Assert.IsFalse(_a.Item.HandsCanGrab, "locked in the mount");
+            _feed.OnBoxLost(_a);
+            Assert.IsNull(_feed.Mounted);
+            Assert.AreEqual(FeedStatus.NoBox, _feed.Feed.Status);
+            Assert.IsTrue(_a.Item.HandsCanGrab, "hands can take it again");
+        }
+
+        [Test]
+        public void OutsideCancel_MakesTheBoxLoose()
+        {
+            // XRI cancels a hold when a controller loses tracking; the box must not hang where it was.
+            var handler = typeof(LooseItem).GetMethod("OnSelectExited", F);
+            var args = System.Activator.CreateInstance(handler.GetParameters()[0].ParameterType);
+            args.GetType().GetProperty("isCanceled").SetValue(args, true);
+            handler.Invoke(_a.Item, new[] { args });
+            Assert.IsTrue(_a.Item.IsLoose, "loose, so the tidy rule brings it home");
+        }
+
+        [Test]
+        public void ItsOwnSwitchOff_IsNotADrop()
+        {
+            // Leaving Play (or hiding the box) switches the box off; its interactable then cancels the
+            // hold. That is not a drop: re-parenting a deactivating object is an error in Unity.
+            var handler = typeof(LooseItem).GetMethod("OnSelectExited", F);
+            var args = System.Activator.CreateInstance(handler.GetParameters()[0].ParameterType);
+            args.GetType().GetProperty("isCanceled").SetValue(args, true);
+            _a.gameObject.SetActive(false);
+            handler.Invoke(_a.Item, new[] { args });
+            Assert.IsFalse(_a.Item.IsLoose);
+        }
+
+        [Test]
+        public void CockpitSwitchingOff_IsNotADrop()
+        {
+            // Leaving Play switches the cockpit off; the box mount cancels its hold while the box
+            // itself is still active. Re-parenting into a deactivating cockpit is an error in Unity.
+            var other = Make("OtherCockpit");
+            var volume = other.AddComponent<CockpitVolume>();
+            other.SetActive(false);
+            typeof(LooseItem).GetField("cockpit", F).SetValue(_a.Item, volume);
+            var handler = typeof(LooseItem).GetMethod("OnSelectExited", F);
+            var args = System.Activator.CreateInstance(handler.GetParameters()[0].ParameterType);
+            args.GetType().GetProperty("isCanceled").SetValue(args, true);
+            handler.Invoke(_a.Item, new[] { args });
+            Assert.IsFalse(_a.Item.IsLoose);
+        }
+
         [Test]
         public void Fired_MirrorsTheBoxRounds()
         {

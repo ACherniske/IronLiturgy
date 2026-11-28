@@ -50,6 +50,28 @@ namespace IronLiturgy.Mech
             }
         }
 
+        /// <summary>Rack slots with no box calling them home (a mounted box keeps its slot until kicked out).</summary>
+        public int FreeSlots
+        {
+            get
+            {
+                Init();
+                int free = 0;
+                for (int s = 0; s < slots.Length; s++)
+                {
+                    if (OwnerOf(slots[s]) == null)
+                    {
+                        free++;
+                    }
+                }
+
+                return free;
+            }
+        }
+
+        /// <summary>Every slot has its box (the pad lamp's green). Boxes still fading do not count as delivered.</summary>
+        public bool Full => FreeSlots == 0;
+
         void Awake() => Init();
 
         public void Init()
@@ -158,14 +180,14 @@ namespace IronLiturgy.Mech
             return true;
         }
 
-        /// <summary>A full box sitting in its slot, for <c>FeedMechanism.LoadReady</c>; null if none.</summary>
+        /// <summary>A full box (all <see cref="Capacity"/> rounds) sitting in its slot, for <c>FeedMechanism.LoadReady</c>; null if none.</summary>
         public AmmoBox TakeFull()
         {
             Init();
             for (int s = 0; s < slots.Length; s++)
             {
                 AmmoBox box = OwnerOf(slots[s]);
-                if (box != null && box.Rounds > 0 && box.transform.parent == slots[s] && !box.Item.IsLoose && !box.Item.Grab.isSelected)
+                if (box != null && box.Rounds >= capacity && box.transform.parent == slots[s] && !box.Item.IsLoose && !box.Item.Grab.isSelected)
                 {
                     return box;
                 }

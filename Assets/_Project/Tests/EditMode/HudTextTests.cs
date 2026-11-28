@@ -128,6 +128,7 @@ namespace IronLiturgy.Tests
         public void Feed_ShowsTheNextStep()
         {
             Assert.AreEqual("NO CHAIN", HudText.Feed(FeedStatus.NoBox, 0));
+            Assert.AreEqual("OPEN LID", HudText.Feed(FeedStatus.OpenLid, 12));
             Assert.AreEqual("LAY CHAIN", HudText.Feed(FeedStatus.LayChain, 12));
             Assert.AreEqual("CLOSE LID", HudText.Feed(FeedStatus.CloseLid, 12));
             Assert.AreEqual("PRIME", HudText.Feed(FeedStatus.Prime, 12));
@@ -155,7 +156,7 @@ namespace IronLiturgy.Tests
                     long before = gc.CurrentValue;
                     for (int i = 0; i < 20000; i++)
                     {
-                        seen += HudText.Feed((FeedStatus)(i % 6), i % 13).Length;
+                        seen += HudText.Feed((FeedStatus)(i % 7), i % 13).Length;
                     }
 
                     least = System.Math.Min(least, gc.CurrentValue - before);

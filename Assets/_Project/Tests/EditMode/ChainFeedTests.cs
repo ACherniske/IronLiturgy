@@ -20,6 +20,16 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void MountedWithTheLidShut_SaysOpenLid()
+        {
+            var f = new ChainFeed();
+            Assert.IsTrue(f.MountBox(12));
+            Assert.AreEqual(FeedStatus.OpenLid, f.Status, "the chain cannot be laid with the lid shut");
+            f.OpenLid();
+            Assert.AreEqual(FeedStatus.LayChain, f.Status);
+        }
+
+        [Test]
         public void FullRitual_MakesReady()
         {
             var f = new ChainFeed();

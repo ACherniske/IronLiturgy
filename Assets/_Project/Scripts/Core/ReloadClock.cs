@@ -43,6 +43,13 @@ namespace IronLiturgy.Core
             return _elapsed;
         }
 
+        /// <summary>Stops the clock without counting a reload (a trial reset); the stats are kept.</summary>
+        public void Cancel()
+        {
+            Running = false;
+            _elapsed = 0f;
+        }
+
         public void Tick(float dt)
         {
             if (Running && dt > 0f)

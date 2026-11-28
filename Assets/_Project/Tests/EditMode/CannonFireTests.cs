@@ -135,6 +135,21 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void ArmedShot_LowersTheMountedBoxRounds()
+        {
+            var feed = (FeedMechanism)new SerializedObject(_cannon).FindProperty("feed").objectReferenceValue;
+            var rack = _mech.GetComponentInChildren<AmmoRack>(true);
+            Assert.IsNotNull(feed, "feed");
+            Assert.IsNotNull(rack, "rack");
+            feed.LoadReady(rack);
+            Assert.IsNotNull(feed.Mounted, "a full box from the rack");
+            int before = feed.Mounted.Rounds;
+            Arm();
+            Assert.AreEqual(FireOutcome.Fired, _cannon.PullTrigger());
+            Assert.AreEqual(before - 1, feed.Mounted.Rounds, "the cannon tells the feed; the box follows");
+        }
+
+        [Test]
         public void OnTheChain_NoChain_IsADryClick_AndSpendsNothing()
         {
             Arm();

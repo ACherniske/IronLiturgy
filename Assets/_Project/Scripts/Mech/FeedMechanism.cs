@@ -38,9 +38,10 @@ namespace IronLiturgy.Mech
 
         ChainFeed _feed;
         ReloadClock _clock;
-        AudioClip _seat, _rattle, _slam, _kick, _clack;
+        AudioClip _seat, _rattle, _slam, _kick, _clack, _dull;
         InteractionLayerMask _lockedLayers;
         bool _tabShown = true;
+        bool _releasing;   // our own releases of the mounted box (kick-out, ClearFeed)
         bool _ready;
 
         /// <summary>The feed rules: mounted box, chain, lid, prime, rounds.</summary>
@@ -84,8 +85,14 @@ namespace IronLiturgy.Mech
             _slam = MechSounds.LidSlam();
             _kick = MechSounds.BoxKick();
             _clack = MechSounds.PrimeClack();
+            _dull = MechSounds.PurgeClunk();
 
-            if (mount != null) mount.selectEntered.AddListener(OnSocketSelected);
+            if (mount != null)
+            {
+                mount.selectEntered.AddListener(OnSocketSelected);
+                mount.selectExited.AddListener(OnSocketExited);
+                mount.selectFilters.Add(this);
+            }
             if (lid != null) lid.onChanged.AddListener(OnLidChanged);
             if (chainTab != null)
             {
@@ -99,7 +106,12 @@ namespace IronLiturgy.Mech
         void OnDestroy()
         {
             if (!_ready) return;
-            if (mount != null) mount.selectEntered.RemoveListener(OnSocketSelected);
+            if (mount != null)
+            {
+                mount.selectEntered.RemoveListener(OnSocketSelected);
+                mount.selectExited.RemoveListener(OnSocketExited);
+                mount.selectFilters.Remove(this);
+            }
             if (lid != null) lid.onChanged.RemoveListener(OnLidChanged);
             if (chainTab != null)
             {
@@ -110,15 +122,63 @@ namespace IronLiturgy.Mech
             if (primeLever != null) primeLever.onPulled.RemoveListener(OnPrimed);
         }
 
+        /// <summary>The mount takes a box only when it is empty and the box has rounds (the box already in it stays).</summary>
+        public bool CanMount(AmmoBox box)
+        {
+            Init();
+            return box != null && (box == Mounted || (!_feed.BoxMounted && box.Rounds > 0));
+        }
+
+        /// <summary>
+        /// The mounted box left the mount without a kick-out or ClearFeed (the socket switched off, a
+        /// cancelled hold): the feed has no box and the box is unlocked for the hands again.
+        /// </summary>
+        public void OnBoxLost(AmmoBox box)
+        {
+            Init();
+            if (box == null || box != Mounted)
+            {
+                return;
+            }
+
+            Mounted = null;
+            box.Item.Grab.interactionLayers = InteractionLayerMask.GetMask("Default", "AmmoBox");
+            _feed.Clear();
+            if (lid != null) lid.Set(true, false);
+        }
+
+        void OnSocketExited(SelectExitEventArgs args)
+        {
+            if (_releasing)
+            {
+                return;
+            }
+
+            OnBoxLost(args.interactableObject.transform.GetComponent<AmmoBox>());
+        }
+
         void OnSocketSelected(SelectEnterEventArgs args)
         {
             OnBoxSeated(args.interactableObject.transform.GetComponent<AmmoBox>());
         }
 
-        /// <summary>The chain tab can be taken only when laying the chain is the next step and the lid is open.</summary>
+        /// <summary>
+        /// Select filter on the box mount (only a box it can take, so a refused box is never grabbed
+        /// and dropped every frame) and on the chain tab (only when laying the chain is the next step).
+        /// </summary>
         public bool Process(IXRSelectInteractor interactor, IXRSelectInteractable interactable)
         {
-            return _feed != null && _feed.Status == FeedStatus.LayChain && _feed.LidOpen;
+            if (_feed == null)
+            {
+                return false;
+            }
+
+            if (mount != null && ReferenceEquals(interactor, mount))
+            {
+                return CanMount(interactable.transform.GetComponent<AmmoBox>());
+            }
+
+            return _feed.Status == FeedStatus.LayChain;
         }
 
         void Update()
@@ -178,8 +238,15 @@ namespace IronLiturgy.Mech
             {
                 if (_feed.CloseLid())
                 {
-                    sfx.PlayOneShot(_slam);
-                    if (haptics != null) haptics.Pulse(lid != null ? lid.LastPokedBy : Hand.Right, 0.8f, 0.1f);
+                    if (_feed.ChainLaid)
+                    {
+                        sfx.PlayOneShot(_slam);
+                        if (haptics != null) haptics.Pulse(lid != null ? lid.LastPokedBy : Hand.Right, 0.8f, 0.1f);
+                    }
+                    else
+                    {
+                        sfx.PlayOneShot(_dull, 0.6f);   // shut on nothing: a dull clunk, not the slam
+                    }
                 }
 
                 return;
@@ -256,16 +323,33 @@ namespace IronLiturgy.Mech
             if (lid != null) lid.Set(true, false);
         }
 
-        /// <summary>The mounted box goes back to its rack slot; no box, lid shut. Plan 4 hook.</summary>
+        /// <summary>
+        /// No box, lid shut, no reload being timed. The mounted box goes back to its rack slot; an
+        /// empty one goes to reserve (a pad replaces it); one the rack already put in reserve stays
+        /// there. Plan 4 hook.
+        /// </summary>
         public void ClearFeed()
         {
             Init();
+            _clock.Cancel();
             if (Mounted != null)
             {
                 AmmoBox box = Mounted;
                 Mounted = null;
                 box.Item.Grab.interactionLayers = InteractionLayerMask.GetMask("Default", "AmmoBox");
-                box.Item.GoHome();
+                _releasing = true;
+                try
+                {
+                    if (!box.Item.IsDiscarded)
+                    {
+                        if (box.Rounds <= 0) box.Item.Stash();
+                        else box.Item.GoHome();
+                    }
+                }
+                finally
+                {
+                    _releasing = false;
+                }
             }
 
             _feed.Clear();
@@ -281,7 +365,16 @@ namespace IronLiturgy.Mech
                 box.Item.Grab.interactionLayers = InteractionLayerMask.GetMask("Default", "AmmoBox");
                 Vector3 mechVelocity = mover != null && mover.Motion != null ? mover.transform.forward * mover.Motion.Speed : Vector3.zero;
                 Vector3 direction = chuteExit != null ? chuteExit.forward : -transform.up;
-                box.Item.Discard(direction * kickSpeed + mechVelocity, fadeSeconds);
+                _releasing = true;
+                try
+                {
+                    box.Item.Discard(direction * kickSpeed + mechVelocity, fadeSeconds);
+                }
+                finally
+                {
+                    _releasing = false;
+                }
+
                 if (chuteExit != null)
                 {
                     box.transform.SetPositionAndRotation(chuteExit.position, chuteExit.rotation);

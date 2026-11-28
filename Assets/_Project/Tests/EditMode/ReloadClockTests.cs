@@ -38,6 +38,20 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Cancel_StopsWithoutCounting()
+        {
+            var c = new ReloadClock();
+            c.Started(); c.Tick(2f); c.Finished();
+            c.Started(); c.Tick(20f);
+            c.Cancel();
+            Assert.IsFalse(c.Running);
+            Assert.AreEqual(1, c.Count, "a cancelled reload is not counted");
+            Assert.AreEqual(2f, c.AverageSeconds, 1e-4);
+            c.Started(); c.Tick(6f);
+            Assert.AreEqual(6f, c.Finished(), 1e-4, "the next reload starts from zero");
+        }
+
+        [Test]
         public void SecondStart_DoesNotRestartTheClock()
         {
             var c = new ReloadClock();

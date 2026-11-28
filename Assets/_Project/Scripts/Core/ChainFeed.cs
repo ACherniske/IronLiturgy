@@ -7,7 +7,7 @@ namespace IronLiturgy.Core
     {
         /// <summary>No box in the mount.</summary>
         NoBox,
-        /// <summary>A box is mounted; the chain is not laid in the cradle yet.</summary>
+        /// <summary>A box is mounted and the lid is open; the chain is not laid in the cradle yet.</summary>
         LayChain,
         /// <summary>The chain is laid; the breech lid is still open.</summary>
         CloseLid,
@@ -17,6 +17,8 @@ namespace IronLiturgy.Core
         Ready,
         /// <summary>The mounted box is out of rounds; opening the lid kicks it out.</summary>
         Empty,
+        /// <summary>A box is mounted but the lid is shut, so the chain cannot be laid yet.</summary>
+        OpenLid,
     }
 
     /// <summary>
@@ -41,7 +43,7 @@ namespace IronLiturgy.Core
             {
                 if (!BoxMounted) return FeedStatus.NoBox;
                 if (Rounds == 0) return FeedStatus.Empty;
-                if (!ChainLaid) return FeedStatus.LayChain;
+                if (!ChainLaid) return LidOpen ? FeedStatus.LayChain : FeedStatus.OpenLid;
                 if (LidOpen) return FeedStatus.CloseLid;
                 if (!Primed) return FeedStatus.Prime;
                 return FeedStatus.Ready;

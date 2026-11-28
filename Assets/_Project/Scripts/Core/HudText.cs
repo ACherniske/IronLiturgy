@@ -34,6 +34,7 @@ namespace IronLiturgy.Core
             switch (status)
             {
                 case FeedStatus.NoBox: return "NO CHAIN";
+                case FeedStatus.OpenLid: return "OPEN LID";
                 case FeedStatus.LayChain: return "LAY CHAIN";
                 case FeedStatus.CloseLid: return "CLOSE LID";
                 case FeedStatus.Prime: return "PRIME";

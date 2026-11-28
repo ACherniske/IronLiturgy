@@ -6,8 +6,9 @@ namespace IronLiturgy.Mech
 {
     /// <summary>
     /// A marked resupply pad. While the mech stands stopped on it and the rack is missing boxes,
-    /// one box clanks into the rack every 1.5 s. The lamp post is amber while delivering and green
-    /// once the rack is full; dark while the mech is off the pad.
+    /// one box clanks into the rack every 1.5 s. The lamp post is amber while a rack slot is empty
+    /// (delivering, or waiting for a kicked box to fade) and green once every slot is filled; dark
+    /// while the mech is off the pad.
     /// </summary>
     public class ResupplyPad : MonoBehaviour
     {
@@ -79,11 +80,12 @@ namespace IronLiturgy.Mech
             int missing = rack.Missing;
             if (_resupply.Tick(MechOnPad, stopped, missing, dt) && rack.Deliver())
             {
-                missing--;
                 BoxDelivered?.Invoke(this);
             }
 
-            ShowLamp(!MechOnPad ? 0 : (missing > 0 ? 1 : 2));
+            // Green only when every slot has its box: while kicked boxes still fade, Missing reads 0
+            // but a slot is empty, so the lamp stays amber (phase review).
+            ShowLamp(!MechOnPad ? 0 : (rack.Full ? 2 : 1));
         }
 
         bool Inside(Vector3 world)

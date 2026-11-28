@@ -36,6 +36,7 @@ namespace IronLiturgy.Mech
         AudioClip _clatter;
         float _quietUntil;
         bool _loose;
+        bool _selfCancel;
         bool _discarded;
         float _fadeLeft;
         bool _ready;
@@ -50,6 +51,8 @@ namespace IronLiturgy.Mech
         /// <summary>The hand that last held the item (a socket does not count): the box mount pulses it.</summary>
         public Hand LastHand { get; private set; } = Hand.Right;
         public XRGrabInteractable Grab { get { Init(); return _grab; } }
+        /// <summary>A hand can take it (its Default interaction layer is on; the box mount takes it off).</summary>
+        public bool HandsCanGrab => (Grab.interactionLayers.value & InteractionLayerMask.GetMask("Default")) != 0;
 
         public event Action ReturnedHome;
         public event Action Discarded;
@@ -113,13 +116,23 @@ namespace IronLiturgy.Mech
 
         void OnSelectExited(SelectExitEventArgs args)
         {
-            if (_discarded || args.isCanceled || _grab.isSelected)
+            // Our own cancels (GoHome, Discard, Stash) set the item's state themselves. Any other exit,
+            // a cancel included (XRI cancels a hold when a controller loses tracking), is a drop:
+            // otherwise the box would hang where XRI's Drop left it, never tidied (phase review).
+            // The item or the cockpit switching off (leaving Play, hidden) cancels the hold too: not a
+            // drop, and re-parenting into or out of a deactivating object is an error in Unity.
+            if (_discarded || _selfCancel || _grab.isSelected || !gameObject.activeInHierarchy)
             {
                 return;
             }
 
             // Dropped: lie loose in the cockpit, carried by it.
             Transform parent = cockpit != null ? cockpit.transform : (home != null ? home.parent : null);
+            if (parent != null && !parent.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
             transform.SetParent(parent, true);
             SetLayer(LooseLayer);
             body.isKinematic = false;
@@ -169,7 +182,7 @@ namespace IronLiturgy.Mech
             Init();
             if (_grab.isSelected && _grab.interactionManager != null)
             {
-                _grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)_grab);
+                CancelOwnSelection();
             }
 
             bool wasActive = gameObject.activeSelf;
@@ -211,7 +224,7 @@ namespace IronLiturgy.Mech
             Init();
             if (_grab.isSelected && _grab.interactionManager != null)
             {
-                _grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)_grab);
+                CancelOwnSelection();
             }
 
             _loose = false;
@@ -234,7 +247,7 @@ namespace IronLiturgy.Mech
             Init();
             if (_grab.isSelected && _grab.interactionManager != null)
             {
-                _grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)_grab);
+                CancelOwnSelection();
             }
 
             _loose = false;
@@ -250,6 +263,20 @@ namespace IronLiturgy.Mech
             }
 
             gameObject.SetActive(false);
+        }
+
+        // Cancels the item's hold from inside GoHome / Discard / Stash, so OnSelectExited leaves it alone.
+        void CancelOwnSelection()
+        {
+            _selfCancel = true;
+            try
+            {
+                _grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)_grab);
+            }
+            finally
+            {
+                _selfCancel = false;
+            }
         }
 
         void SetLayer(int layer)
