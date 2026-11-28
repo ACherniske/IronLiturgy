@@ -166,5 +166,44 @@ namespace IronLiturgy.Tests
                 Assert.AreEqual(0, least, "bytes allocated by 20000 calls (least of 3 windows)");
             }
         }
+
+        [Test]
+        public void Checklist_TicksOffSteps()
+        {
+            Assert.AreEqual("[x] POWER CELL\n[x] SWITCH 1\n[ ] SWITCH 2\n[ ] SWITCH 3\n[ ] MASTER ARM", HudText.Checklist(true, 1, false));
+            Assert.AreEqual("[ ] POWER CELL\n[ ] SWITCH 1\n[ ] SWITCH 2\n[ ] SWITCH 3\n[ ] MASTER ARM", HudText.Checklist(false, 0, false));
+            Assert.AreEqual("[x] POWER CELL\n[x] SWITCH 1\n[x] SWITCH 2\n[x] SWITCH 3\n[x] MASTER ARM", HudText.Checklist(true, 3, true));
+        }
+
+        [Test]
+        public void Checklist_AllocatesNothing()
+        {
+            // As Feed_AllocatesNothing: the profiler's "GC Allocated In Frame", a 1 KB positive control,
+            // and the least of 3 windows of 20000 calls over every (cell, switches, armed) combination.
+            HudText.Checklist(true, 1, false);
+            using (var gc = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame"))
+            {
+                long start = gc.CurrentValue;
+                var control = new byte[1024];
+                Assert.GreaterOrEqual(gc.CurrentValue - start, 1024, "the counter must see a known 1 KB allocation");
+                System.GC.KeepAlive(control);
+
+                long least = long.MaxValue;
+                int seen = 0;
+                for (int window = 0; window < 3; window++)
+                {
+                    long before = gc.CurrentValue;
+                    for (int i = 0; i < 20000; i++)
+                    {
+                        seen += HudText.Checklist((i & 1) == 1, (i >> 1) % 4, (i & 8) != 0).Length;
+                    }
+
+                    least = System.Math.Min(least, gc.CurrentValue - before);
+                }
+
+                Assert.Greater(seen, 0);
+                Assert.AreEqual(0, least, "bytes allocated by 20000 calls (least of 3 windows)");
+            }
+        }
     }
 }
