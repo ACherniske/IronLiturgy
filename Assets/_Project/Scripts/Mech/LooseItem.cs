@@ -47,6 +47,8 @@ namespace IronLiturgy.Mech
         /// <summary>Discarded and faded out: free to be delivered again.</summary>
         public bool IsGone => _discarded && _fadeLeft <= 0f;
         public Transform Home => home;
+        /// <summary>The hand that last held the item (a socket does not count): the box mount pulses it.</summary>
+        public Hand LastHand { get; private set; } = Hand.Right;
         public XRGrabInteractable Grab { get { Init(); return _grab; } }
 
         public event Action ReturnedHome;
@@ -100,6 +102,11 @@ namespace IronLiturgy.Mech
 
         void OnSelectEntered(SelectEnterEventArgs args)
         {
+            if (!(args.interactorObject is UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor))
+            {
+                LastHand = args.interactorObject.handedness == UnityEngine.XR.Interaction.Toolkit.Interactors.InteractorHandedness.Left ? Hand.Left : Hand.Right;
+            }
+
             _loose = false;
             _tidy.Tick(false, true, 0f);
         }

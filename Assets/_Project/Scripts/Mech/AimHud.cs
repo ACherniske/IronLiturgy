@@ -61,9 +61,11 @@ namespace IronLiturgy.Mech
         [SerializeField] MasterArmPanel masterArm;
         [SerializeField] Color armedColour = new Color(1f, 0.22f, 0.16f);
 
-        [Tooltip("The arm cannon: the ammo box shows its rounds left.")]
+        [Tooltip("The arm cannon: the feed box shows the next reload step, or the rounds left when ready.")]
         [SerializeField] Cannon cannon;
         [SerializeField] TMP_Text ammoText;
+        [Tooltip("Feed box colour for every step but ready (it also blinks at 2 Hz: word and colour, never colour alone).")]
+        [SerializeField] Color feedStepColour = new Color(1f, 0.62f, 0.05f);
 
         /// <summary>The Master Arm state shown in the arm box.</summary>
         public bool Armed => masterArm != null && masterArm.Armed;
@@ -82,7 +84,10 @@ namespace IronLiturgy.Mech
         int _shownArmed = -1;
         int _shownGear = -1;
         int _shownClassic = -1;
-        int _shownAmmo = -1;
+        int _shownFeedStatus = -1;
+        int _shownFeedRounds = -1;
+        bool _feedReady = true;
+        Color _readyColour;
 
         void OnEnable()
         {
@@ -97,7 +102,7 @@ namespace IronLiturgy.Mech
         void OnTriggerPulled(FireOutcome outcome)
         {
             if (outcome == FireOutcome.Safe) _armFlash.Trigger();
-            else if (outcome == FireOutcome.Empty) _ammoFlash.Trigger();
+            else if (outcome == FireOutcome.Empty || outcome == FireOutcome.NoChain) _ammoFlash.Trigger();
         }
 
         void Start()
@@ -110,6 +115,7 @@ namespace IronLiturgy.Mech
             _safeColour = armText != null ? armText.color : Color.white;
             _armRenderer = armText != null ? armText.GetComponent<Renderer>() : null;
             _ammoRenderer = ammoText != null ? ammoText.GetComponent<Renderer>() : null;
+            _readyColour = ammoText != null ? ammoText.color : Color.white;
         }
 
         void LateUpdate()
@@ -289,23 +295,33 @@ namespace IronLiturgy.Mech
                 gearText.text = HudText.GearBox((ThrottleStep)gear, classic == 1);
             }
 
-            int ammo = cannon != null && cannon.Fire != null ? cannon.Fire.Ammo : -1;
-            if (ammoText != null && ammo >= 0 && ammo != _shownAmmo)
+            ChainFeed chain = cannon != null ? cannon.Chain : null;
+            if (ammoText != null && chain != null)
             {
-                _shownAmmo = ammo;
-                ammoText.text = HudText.Ammo(ammo);
+                int status = (int)chain.Status;
+                int rounds = chain.Rounds;
+                if (status != _shownFeedStatus || rounds != _shownFeedRounds)
+                {
+                    _shownFeedStatus = status;
+                    _shownFeedRounds = rounds;
+                    _feedReady = chain.Status == FeedStatus.Ready;
+                    ammoText.text = HudText.Feed(chain.Status, rounds);
+                    ammoText.color = _feedReady ? _readyColour : feedStepColour;
+                }
             }
 
-            Blink(_armFlash, _armRenderer);
-            Blink(_ammoFlash, _ammoRenderer);
+            Blink(_armFlash, _armRenderer, true);
+            // A reload step blinks at 2 Hz (on a quarter second, off a quarter second).
+            Blink(_ammoFlash, _ammoRenderer, _feedReady || ((int)(Time.time * 4f) & 1) == 0);
         }
 
-        static void Blink(HudFlash flash, Renderer box)
+        static void Blink(HudFlash flash, Renderer box, bool lit)
         {
             flash.Tick(Time.deltaTime);
-            if (box != null && box.enabled != flash.Visible)
+            bool visible = flash.Visible && lit;
+            if (box != null && box.enabled != visible)
             {
-                box.enabled = flash.Visible;
+                box.enabled = visible;
             }
         }
     }

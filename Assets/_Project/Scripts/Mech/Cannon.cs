@@ -11,12 +11,15 @@ namespace IronLiturgy.Mech
     /// <item>Fired: a pooled <see cref="Shell"/> leaves along the bore, with the muzzle flash, the
     /// boom, a strong right-hand pulse (and a light left one), the barrel kicking back and a casing
     /// thrown out to the right.</item>
-    /// <item>Safe or Empty: a dry click and a light tick; the HUD flashes the arm or ammo box.</item>
+    /// <item>Safe, NoChain or Empty: a dry click and a light tick; the HUD flashes the arm or feed box.</item>
     /// <item>Cycling: nothing.</item>
     /// </list>
     /// A shell starts at the breech (the arm pivot), not the muzzle, so its first step covers the
     /// barrel: with the muzzle pushed through a wall the shell hits the wall instead of starting
     /// beyond it. It flies along the muzzle's forward and does not take on the mech's own speed.
+    /// The rounds come from the chain (<see cref="FeedMechanism"/>): each shot takes one from its
+    /// <see cref="ChainFeed"/> and tells the mechanism, which moves the visible chain. With no feed
+    /// wired the gun never fires.
     /// Runs after <see cref="AimController"/>, so it reads this frame's trigger and arm pose.
     /// No per-frame allocation.
     /// </summary>
@@ -39,7 +42,8 @@ namespace IronLiturgy.Mech
         [SerializeField] Shell shellPrefab;
 
         [Header("Gun")]
-        [SerializeField] int ammo = 24;
+        [Tooltip("The chain feed on the right console: the gun's only source of rounds.")]
+        [SerializeField] FeedMechanism feed;
         [SerializeField] float cycleSeconds = 0.8f;
         [SerializeField] float shellSpeed = 200f;
         [SerializeField] float maxRange = 300f;
@@ -76,6 +80,17 @@ namespace IronLiturgy.Mech
         AudioClip _dryClip;
         Action<Shell> _onShellDone;
         FireControl _fire;
+        ChainFeed _chain;
+
+        /// <summary>The chain the gun feeds from (the feed mechanism's, or an empty one if none is wired).</summary>
+        public ChainFeed Chain
+        {
+            get
+            {
+                Init();
+                return _chain;
+            }
+        }
 
         /// <summary>The trigger rules and the ammo count.</summary>
         public FireControl Fire
@@ -100,7 +115,8 @@ namespace IronLiturgy.Mech
                 return;
             }
 
-            _fire = new FireControl(ammo, cycleSeconds);
+            _chain = feed != null ? feed.Feed : new ChainFeed();
+            _fire = new FireControl(_chain, cycleSeconds);
             _recoil = new RecoilKick(recoilDistance, recoilSeconds);
             if (barrel != null)
             {
@@ -197,8 +213,10 @@ namespace IronLiturgy.Mech
             {
                 case FireOutcome.Fired:
                     Shoot();
+                    if (feed != null) feed.OnFired();
                     break;
                 case FireOutcome.Safe:
+                case FireOutcome.NoChain:
                 case FireOutcome.Empty:
                     boom.PlayOneShot(_dryClip, 0.8f);
                     if (haptics != null) haptics.Pulse(Hand.Right, 0.15f, 0.03f);

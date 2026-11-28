@@ -48,6 +48,7 @@ namespace IronLiturgy.Tests
             Call(_panel, "Start");
             _pulled.Clear();
             _cannon.TriggerPulled += o => _pulled.Add(o);
+            _cannon.Fire.Refill(24);   // Plan 3: the gun feeds from the chain; start with a 24-round chain loaded ready
         }
 
         [TearDown]
@@ -125,10 +126,23 @@ namespace IronLiturgy.Tests
         public void EmptyGun_SaysEmpty()
         {
             Arm();
-            _cannon.Fire.Refill(0);
+            _cannon.Fire.Refill(1);   // the box's last round
+            Assert.AreEqual(FireOutcome.Fired, _cannon.PullTrigger());
+            _cannon.Tick(0.81f);
             Assert.AreEqual(FireOutcome.Empty, _cannon.PullTrigger());
-            CollectionAssert.AreEqual(new[] { FireOutcome.Empty }, _pulled, "the HUD blinks the ammo box on this");
-            Assert.AreEqual(0, ActiveShells().Count);
+            CollectionAssert.AreEqual(new[] { FireOutcome.Fired, FireOutcome.Empty }, _pulled, "the HUD blinks the feed box on Empty");
+            Assert.AreEqual(1, ActiveShells().Count, "only the one round was fired");
+        }
+
+        [Test]
+        public void OnTheChain_NoChain_IsADryClick_AndSpendsNothing()
+        {
+            Arm();
+            _cannon.Fire.Refill(0);   // no box mounted
+            Assert.AreEqual(FireOutcome.NoChain, _cannon.PullTrigger());
+            CollectionAssert.AreEqual(new[] { FireOutcome.NoChain }, _pulled, "the HUD blinks the feed box on this");
+            Assert.AreEqual(0, ActiveShells().Count, "no shell launched");
+            Assert.AreEqual(0, _cannon.Fire.Ammo);
         }
 
         [Test]

@@ -39,6 +39,9 @@ namespace IronLiturgy.Mech
         /// <summary>The switch is on.</summary>
         public bool IsOn { get; private set; }
 
+        /// <summary>The hand of the last fingertip poke.</summary>
+        public Hand LastPokedBy { get; private set; } = Hand.Right;
+
         /// <summary>While true a poke buzzes and does nothing.</summary>
         public bool Locked { get; set; }
 
@@ -128,6 +131,7 @@ namespace IronLiturgy.Mech
             Hand hand = args.interactorObject.handedness == InteractorHandedness.Left
                 ? Hand.Left
                 : Hand.Right;
+            LastPokedBy = hand;
 
             if (Locked)
             {

@@ -78,6 +78,16 @@ namespace IronLiturgy.Mech
 
         public override Transform GetAttachTransform(IXRInteractor interactor) => handle;
 
+        /// <summary>Puts the handle back at rest at once, armed (the chain tab, shown again for the next box).</summary>
+        public void ResetPull()
+        {
+            _pull = new PullTrigger(maxTravel, returnSpeed, fireAt, rearmBelow);
+            if (handle != null)
+            {
+                handle.localPosition = _handleRest;
+            }
+        }
+
         float LocalHandY(IXRInteractor interactor)
         {
             return transform.InverseTransformPoint(interactor.GetAttachTransform(this).position).y;

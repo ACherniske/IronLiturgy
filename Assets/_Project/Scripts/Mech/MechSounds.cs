@@ -276,6 +276,74 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>A box seating in the mount: a deep, solid clunk and a latch tick.</summary>
+        public static AudioClip BoxSeat()
+        {
+            var rng = new System.Random(3131);
+            return Build("BoxSeat", 0.3f, t =>
+            {
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(110f, 70f, t / 0.3f) * t) * Mathf.Exp(-t * 20f);
+                float latch = t > 0.05f ? Mathf.Sin(2f * Mathf.PI * 1700f * t) * Mathf.Exp(-(t - 0.05f) * 150f) : 0f;
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 140f);
+                return 0.75f * body + 0.25f * latch + 0.3f * hit;
+            });
+        }
+
+        /// <summary>The chain dragged across the cradle: a run of metallic link rattles.</summary>
+        public static AudioClip ChainRattle()
+        {
+            var rng = new System.Random(4242);
+            return Build("ChainRattle", 0.35f, t =>
+            {
+                float links = Mathf.Sin(2f * Mathf.PI * 22f * t) > 0.6f ? 1f : 0f;
+                float ring = Mathf.Sin(2f * Mathf.PI * 1900f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 2900f * t);
+                float grit = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float envelope = Mathf.Clamp01(t / 0.02f) * Mathf.Clamp01((0.35f - t) / 0.08f);
+                return envelope * (0.25f * links * ring + 0.12f * grit * links);
+            });
+        }
+
+        /// <summary>The breech lid slammed shut: a heavy steel bang with a short ring.</summary>
+        public static AudioClip LidSlam()
+        {
+            var rng = new System.Random(5150);
+            return Build("LidSlam", 0.45f, t =>
+            {
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 90f);
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(150f, 85f, t / 0.45f) * t) * Mathf.Exp(-t * 14f);
+                float ring = Mathf.Sin(2f * Mathf.PI * 620f * t) * Mathf.Exp(-t * 18f);
+                return 0.5f * hit + 0.7f * body + 0.18f * ring;
+            });
+        }
+
+        /// <summary>An empty box kicked out: a spring clack, then a scrape down the chute.</summary>
+        public static AudioClip BoxKick()
+        {
+            var rng = new System.Random(6060);
+            float low = 0f;
+            return Build("BoxKick", 0.6f, t =>
+            {
+                float clack = Mathf.Sin(2f * Mathf.PI * 900f * t) * Mathf.Exp(-t * 70f);
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                low += 0.2f * (white - low);
+                float scrape = t > 0.06f ? low * Mathf.Exp(-(t - 0.06f) * 5f) * Mathf.Clamp01((0.6f - t) / 0.1f) : 0f;
+                return 0.5f * clack + 1.2f * scrape;
+            });
+        }
+
+        /// <summary>The prime lever thrown: a heavy two-part mechanical clack.</summary>
+        public static AudioClip PrimeClack()
+        {
+            var rng = new System.Random(7070);
+            return Build("PrimeClack", 0.35f, t =>
+            {
+                float first = Mathf.Sin(2f * Mathf.PI * 240f * t) * Mathf.Exp(-t * 35f);
+                float second = t > 0.09f ? Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(130f, 90f, t / 0.35f) * t) * Mathf.Exp(-(t - 0.09f) * 22f) : 0f;
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * (Mathf.Exp(-t * 200f) + (t > 0.09f ? Mathf.Exp(-(t - 0.09f) * 160f) : 0f));
+                return 0.4f * first + 0.7f * second + 0.35f * snap;
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);
