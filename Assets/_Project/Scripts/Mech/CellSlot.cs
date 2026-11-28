@@ -22,6 +22,8 @@ namespace IronLiturgy.Mech
         [SerializeField] PowerCell cell;
         [SerializeField] Renderer lamp;
         [SerializeField] Color lampColour = new Color(1f, 0.78f, 0.35f);
+        [Tooltip("Breaths per second of the lamp while the slot is empty.")]
+        [SerializeField] float waitingPulseHz = 0.8f;
         [SerializeField] MechHaptics haptics;
         [Tooltip("3D source at the slot. Created at runtime if empty.")]
         [SerializeField] AudioSource sfx;
@@ -85,6 +87,22 @@ namespace IronLiturgy.Mech
                 _socket.interactionManager.SelectEnter((IXRSelectInteractor)_socket, (IXRSelectInteractable)cell.Item.Grab);
                 _quiet = false;
             }
+        }
+
+        void Update() => Tick(Time.time);
+
+        /// <summary>
+        /// While the slot is empty its lamp breathes a dim amber, so a pilot in a dead cockpit finds
+        /// where the cell goes (headset run). Seated, the lamp is steady.
+        /// </summary>
+        public void Tick(float now)
+        {
+            if (_seated != null || lamp == null) return;
+            float k = 0.5f - 0.5f * Mathf.Cos(now * waitingPulseHz * 2f * Mathf.PI);
+            lamp.GetPropertyBlock(_block);
+            _block.SetColor(ColorId, Color.Lerp(new Color(0.08f, 0.08f, 0.08f), lampColour * 0.6f, k));
+            _block.SetColor(EmissionId, lampColour * Mathf.Lerp(0.15f, 1.2f, k));
+            lamp.SetPropertyBlock(_block);
         }
 
         void OnSelected(SelectEnterEventArgs args)

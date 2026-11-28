@@ -56,6 +56,25 @@ namespace IronLiturgy.Mech
             set => Interactable.enabled = value;
         }
 
+        // The lever as authored without its start tilt; the tilt goes on top of it, so a lever authored
+        // turned (the breech lid, a quarter turn to lie along its rail) keeps that turn (headset run).
+        Quaternion Rest
+        {
+            get
+            {
+                if (!_hasRest)
+                {
+                    _hasRest = true;
+                    _rest = lever.localRotation * Quaternion.Inverse(Quaternion.Euler(startOn ? onAngle : offAngle, 0f, 0f));
+                }
+
+                return _rest;
+            }
+        }
+
+        Quaternion _rest;
+        bool _hasRest;
+
         XRSimpleInteractable Interactable => _interactable != null ? _interactable : (_interactable = GetComponent<XRSimpleInteractable>());
 
         void Awake()
@@ -91,7 +110,7 @@ namespace IronLiturgy.Mech
             IsOn = on;
             if (lever != null)
             {
-                lever.localRotation = Quaternion.Euler(on ? onAngle : offAngle, 0f, 0f);
+                lever.localRotation = Rest * Quaternion.Euler(on ? onAngle : offAngle, 0f, 0f);
             }
 
             if (pokeFromTheOtherSideWhenOn && _pokeFilter != null && _pokeFilter.pokeConfiguration.Value != null)
