@@ -741,6 +741,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7549874794844083446}
+  - component: {fileID: 2568311572262709365}
   m_Layer: 0
   m_Name: Cockpit
   m_TagString: Untagged
@@ -787,6 +788,21 @@ Transform:
   - {fileID: 1156458540925644633}
   m_Father: {fileID: 5293949355327929058}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2568311572262709365
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 883893259128866941}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c44a6f81b305b6249a91d1860e4865c1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitVolume
+  localBounds:
+    m_Center: {x: 0, y: 2.89, z: -0.065}
+    m_Extent: {x: 0.6, y: 0.84, z: 0.685}
 --- !u!1 &929979173418972186
 GameObject:
   m_ObjectHideFlags: 0
@@ -7649,6 +7665,59 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &2654784229166088846
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6209104665844161723}
+  - component: {fileID: 5013598338211667566}
+  m_Layer: 7
+  m_Name: GazeStop
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6209104665844161723
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2654784229166088846}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7376758900283971428}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &5013598338211667566
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2654784229166088846}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &2662577168064121458
 GameObject:
   m_ObjectHideFlags: 0
@@ -9802,7 +9871,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 2.35, z: -0.38}
   m_LocalScale: {x: 0.45, y: 0.1, z: 0.42}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 6209104665844161723}
   m_Father: {fileID: 7549874794844083446}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &7566868031792389373
@@ -27336,6 +27406,11 @@ MonoBehaviour:
   rearmStick: 0.5
   pullDegreesPerSecond: 90
   pullSeconds: 0.6
+  nearGazeDegrees: 2
+  torsoAssist: 1
+  assistDelay: 0.3
+  assistSeconds: 0.5
+  assistInset: 1
 --- !u!1 &8701680356110936724
 GameObject:
   m_ObjectHideFlags: 0
