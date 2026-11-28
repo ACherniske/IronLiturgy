@@ -22,5 +22,14 @@ namespace IronLiturgy.Mech
         /// A target hidden or switched off while locked drops the lock on the next frame (review R2).
         /// </summary>
         public bool IsLockable => CanLock && enabled && gameObject.activeInHierarchy;
+
+        static readonly System.Collections.Generic.List<Lockable> s_all = new System.Collections.Generic.List<Lockable>();
+
+        /// <summary>Every enabled Lockable (the gaze picks the nearest one within a couple of degrees).</summary>
+        public static System.Collections.Generic.IReadOnlyList<Lockable> All => s_all;
+
+        void OnEnable() => s_all.Add(this);
+
+        void OnDisable() => s_all.Remove(this);
     }
 }

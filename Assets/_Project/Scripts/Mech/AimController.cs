@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using IronLiturgy.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -96,6 +97,18 @@ namespace IronLiturgy.Mech
         [SerializeField] float pullDegreesPerSecond = 90f;
         [Tooltip("Seconds for the aim to ease about two thirds of the way onto the gaze or a locked target (0 = snap at the pull rate).")]
         [SerializeField] float pullSeconds = 0.6f;
+        [Tooltip("A plate within this many degrees of the gaze is the one looked at, though the gaze ray misses it (the nearest wins).")]
+        [SerializeField] float nearGazeDegrees = 2f;
+
+        [Header("Torso assist")]
+        [Tooltip("A plate the pilot looks at inside the take-over box, but past the gun's lock reach, turns the torso toward it (and a locked plate is kept inside the reach).")]
+        [SerializeField] bool torsoAssist = true;
+        [Tooltip("Seconds the plate must stay past the reach before the torso turns (a glance turns nothing).")]
+        [SerializeField] float assistDelay = 0.3f;
+        [Tooltip("The turn rate is the degrees still to go over this (an ease into the stop), capped at the twist rate.")]
+        [SerializeField] float assistSeconds = 0.5f;
+        [Tooltip("Degrees inside the lock reach the torso brings the plate to.")]
+        [SerializeField] float assistInset = 1f;
 
         readonly AimControls _controls = new AimControls();
         readonly ServoFeedback _servoFeedback = new ServoFeedback();
@@ -297,6 +310,15 @@ namespace IronLiturgy.Mech
             // The head can nudge the aim a little past the window; the arm stops at its stops.
             ArmAim = Swing.ClampArm(Lock.Aim);
 
+            // Torso assist (owner ruling 2026-11-28): a plate looked at inside the take-over box but
+            // past the gun's lock reach turns the torso toward it, from the next frame; AimSwing
+            // waits out a glance and eases the turn. A locked plate is kept inside the reach.
+            bool nudging = Lock.State == AimState.Nudge;
+            bool inBox = Lock.ZoneHalfYaw > 0f && Lock.ZoneHalfPitch > 0f
+                ? Lock.InZone(Gaze, Swing.Aim, nudging)
+                : nudging;
+            Swing.SetTwistAssist(torsoAssist && hasTarget && (locked || inBox) ? targetAim.x : float.NaN);
+
             MeasuredRange = Measure(locked);
             bool clicked = false;
             if (Input.ToggleMode)
@@ -337,7 +359,42 @@ namespace IronLiturgy.Mech
                 }
             }
 
-            return null;
+            return NearGaze();
+        }
+
+        readonly List<Lockable> _near = new List<Lockable>();
+        readonly List<Vector2> _nearAims = new List<Vector2>();
+
+        /// <summary>The lockable plate nearest the gaze within <c>nearGazeDegrees</c> that the eye can see; null if none (owner ruling 2026-11-28).</summary>
+        Lockable NearGaze()
+        {
+            _near.Clear();
+            _nearAims.Clear();
+            Vector3 eye = eyePoint.position;
+            IReadOnlyList<Lockable> all = Lockable.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Lockable p = all[i];
+                if (p == null || !p.IsLockable) continue;
+                Vector3 to = p.AimPoint - eye;
+                if (to.sqrMagnitude > sightRange * sightRange) continue;
+                _near.Add(p);
+                _nearAims.Add(AimMath.YawPitch(torso.InverseTransformDirection(to)));
+            }
+
+            int best = GazePick.Nearest(Gaze, _nearAims, nearGazeDegrees);
+            if (best < 0) return null;
+
+            // Only a plate the eye can see: the first thing on the line to it must be the plate.
+            Lockable pick = _near[best];
+            Vector3 line = pick.AimPoint - eye;
+            if (Physics.Raycast(eye, line, out RaycastHit hit, line.magnitude, rangeMask, QueryTriggerInteraction.Ignore)
+                && hit.collider.GetComponentInParent<Lockable>() != pick)
+            {
+                return null;
+            }
+
+            return pick;
         }
 
         /// <summary>Locked: the distance to the target. Otherwise a ray from the eye along the aim; -1 with no return.</summary>
@@ -471,6 +528,9 @@ namespace IronLiturgy.Mech
                 Swing.HeadPitchSeconds = headPitchSeconds;
                 Swing.HeadStartBand = headStartBand;
                 Swing.HeadFollowYawCone = headFollowYawCone;
+                Swing.AssistDelay = assistDelay;
+                Swing.AssistSeconds = assistSeconds;
+                Swing.AssistInset = assistInset;
             }
 
             _controls.StickFlicksRange = pitchFromHead;

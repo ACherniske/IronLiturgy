@@ -80,9 +80,10 @@ namespace IronLiturgy.Core
             // just short of centre, and then winds home as a normal return).
             if (_swingPast && Math.Sign(TwistRate) != -Math.Sign(Twist)) _swingPast = false;
 
+            float assist = AssistRate(dt);
             float target = YawPinned ? sx * TwistDegreesPerSecond
                 : Returning && !_swingPast ? -Math.Sign(Twist) * TwistDegreesPerSecond
-                : 0f;
+                : assist;
             float accel = TwistEaseSeconds > 0f ? TwistDegreesPerSecond / TwistEaseSeconds : float.PositiveInfinity;
             float rate = SpeedRamp.Step(TwistRate, target, accel * dt);
 
@@ -165,6 +166,67 @@ namespace IronLiturgy.Core
         }
 
         bool _swingPast;
+
+        /// <summary>Torso assist: seconds a plate must stay past the lock reach before the torso turns toward it (a glance turns nothing).</summary>
+        public float AssistDelay { get; set; } = 0.3f;
+
+        /// <summary>Torso assist: the turn rate is the degrees still to go over this (an ease-in to the stop), capped at the twist rate.</summary>
+        public float AssistSeconds { get; set; } = 0.5f;
+
+        /// <summary>Torso assist: degrees inside the lock reach the plate is brought to, so the lock starts and holds.</summary>
+        public float AssistInset { get; set; } = 1f;
+
+        /// <summary>Yaw (either side of the torso's forward) inside which a new lock may start: the arm's reach less the gain margin.</summary>
+        public float LockReach => Math.Max(YawLimit, ArmYawAllowance) - LockGainMargin;
+
+        float _assistGoal = float.NaN;
+        float _assistHeld;
+        bool _assisting;
+        bool _assistBlocked;
+
+        /// <summary>
+        /// Torso assist (owner ruling 2026-11-28): the yaw against the torso of a plate the pilot
+        /// looks at (NaN: none). Set every frame before <see cref="Update"/>. Past the
+        /// <see cref="LockReach"/> for <see cref="AssistDelay"/>, the torso turns toward it, with the
+        /// twist's ease and comfort cap, until it sits <see cref="AssistInset"/> inside. The stick
+        /// wins while it twists; a return to centre stops the assist until the goal clears.
+        /// </summary>
+        public void SetTwistAssist(float goalYaw)
+        {
+            _assistGoal = goalYaw;
+        }
+
+        // The twist rate the assist asks for this frame (0: none).
+        float AssistRate(float dt)
+        {
+            if (float.IsNaN(_assistGoal))
+            {
+                _assistHeld = 0f;
+                _assisting = false;
+                _assistBlocked = false;
+                return 0f;
+            }
+
+            float inner = Math.Max(0f, LockReach - AssistInset);
+            float beyond = _assistGoal - Mathf.Clamp(_assistGoal, -inner, inner);
+            bool outside = Math.Abs(_assistGoal) > LockReach;
+            if (Returning) _assistBlocked = true;
+            if (YawPinned || _assistBlocked || Math.Abs(beyond) < 0.05f)
+            {
+                _assisting = false;
+                _assistHeld = 0f;
+                return 0f;
+            }
+
+            if (!_assisting)
+            {
+                _assistHeld = outside ? _assistHeld + dt : 0f;
+                if (_assistHeld < AssistDelay) return 0f;
+                _assisting = true;
+            }
+
+            return Mathf.Clamp(beyond / Math.Max(1e-3f, AssistSeconds), -TwistDegreesPerSecond, TwistDegreesPerSecond);
+        }
 
         /// <summary>
         /// Arm yaw either side that the lock, the head nudge and the toe-in may use, even when the
