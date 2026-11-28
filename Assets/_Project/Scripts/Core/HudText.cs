@@ -3,7 +3,7 @@ using System;
 namespace IronLiturgy.Core
 {
     /// <summary>
-    /// The canopy HUD's text boxes. Each call builds a new string (except <see cref="Ammo"/>), so
+    /// The canopy HUD's text boxes. Each call builds a new string (except <see cref="Ammo"/> and <see cref="Feed"/>), so
     /// the HUD calls these only when the value shown changes.
     /// </summary>
     public static class HudText
@@ -24,6 +24,23 @@ namespace IronLiturgy.Core
         /// <summary>"AMMO 07": rounds left, two digits (clamped to 00..99). Each label is built once,
         /// so a shot costs no garbage.</summary>
         public static string Ammo(int rounds) => AmmoLabels[Math.Max(0, Math.Min(99, rounds))];
+
+        /// <summary>
+        /// The ammo box with a chain feed: the next step ("NO CHAIN", "LAY CHAIN", "CLOSE LID", "PRIME",
+        /// "EMPTY - OPEN LID") or, when Ready, the cached <see cref="Ammo"/> label. Never allocates.
+        /// </summary>
+        public static string Feed(FeedStatus status, int rounds)
+        {
+            switch (status)
+            {
+                case FeedStatus.NoBox: return "NO CHAIN";
+                case FeedStatus.LayChain: return "LAY CHAIN";
+                case FeedStatus.CloseLid: return "CLOSE LID";
+                case FeedStatus.Prime: return "PRIME";
+                case FeedStatus.Empty: return "EMPTY - OPEN LID";
+                default: return Ammo(rounds);
+            }
+        }
 
         static string[] BuildAmmoLabels()
         {
