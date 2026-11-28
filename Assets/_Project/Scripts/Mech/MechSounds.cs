@@ -344,6 +344,36 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>The power cell seating: a heavy clunk, then an electric hum that rises and settles.</summary>
+        public static AudioClip CellSeat()
+        {
+            var rng = new System.Random(8181);
+            float phase = 0f;
+            return Build("CellSeat", 1.1f, t =>
+            {
+                float clunk = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(120f, 70f, Mathf.Min(1f, t / 0.25f)) * t) * Mathf.Exp(-t * 16f);
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 120f);
+                float freq = Mathf.Lerp(55f, 110f, Mathf.Clamp01((t - 0.1f) / 0.7f));
+                phase += 2f * Mathf.PI * freq / Rate;
+                float hum = (Mathf.Sin(phase) + 0.35f * Mathf.Sin(3f * phase)) * Mathf.Clamp01((t - 0.08f) / 0.2f) * Mathf.Clamp01((1.1f - t) / 0.4f);
+                return 0.7f * clunk + 0.3f * hit + 0.3f * hum;
+            });
+        }
+
+        /// <summary>A start-up switch accepted: a short tone that rises with each stage (0, 1, 2).</summary>
+        public static AudioClip PowerStage(int stage)
+        {
+            float baseFreq = 330f * Mathf.Pow(1.26f, Mathf.Clamp(stage, 0, 4));
+            float phase = 0f;
+            return Build($"PowerStage{stage}", 0.35f, t =>
+            {
+                float freq = baseFreq * Mathf.Lerp(0.9f, 1.05f, Mathf.Min(1f, t / 0.2f));
+                phase += 2f * Mathf.PI * freq / Rate;
+                float env = Mathf.Min(1f, t * 200f) * Mathf.Exp(-t * 7f);
+                return 0.35f * env * (Mathf.Sin(phase) + 0.25f * Mathf.Sin(2f * phase));
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);
