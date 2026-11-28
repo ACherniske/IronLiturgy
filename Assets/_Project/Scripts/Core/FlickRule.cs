@@ -45,7 +45,12 @@ namespace IronLiturgy.Core
             Follow01 = 0f;
         }
 
-        public FlickResult Step(bool inside, float along, bool locked)
+        public FlickResult Step(bool inside, float along, bool locked) => Step(inside, along, locked, along);
+
+        /// <param name="enteredAt">On the frame the finger comes in: where along the flick it crossed
+        /// into the zone (the caller clamps its last sample outside to the zone's face), so a fast flick
+        /// that crosses the face between frames keeps that travel (final review 2). Ignored otherwise.</param>
+        public FlickResult Step(bool inside, float along, bool locked, float enteredAt)
         {
             if (!inside)
             {
@@ -55,13 +60,13 @@ namespace IronLiturgy.Core
                 return FlickResult.None;
             }
 
-            if (!_inside)
+            bool entering = !_inside;
+            if (entering)
             {
                 _inside = true;
                 _armed = true;
-                _anchor = along;
+                _anchor = enteredAt;
                 Follow01 = 0f;
-                return FlickResult.Touched;
             }
 
             if (!_armed)
@@ -90,7 +95,7 @@ namespace IronLiturgy.Core
             }
 
             Follow01 = toward / _threshold;
-            return FlickResult.None;
+            return entering ? FlickResult.Touched : FlickResult.None;
         }
     }
 }

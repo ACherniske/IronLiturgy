@@ -110,6 +110,24 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Entry_FromTheZoneFace_CountsTheEntryFrame()
+        {
+            // Final review 2: a fast flick crosses the face between frames; the travel from the face counts.
+            var r = new FlickRule(false);
+            Assert.AreEqual(FlickResult.Flipped, r.Step(true, 0.02f, false, 0f));
+            Assert.IsTrue(r.IsOn);
+        }
+
+        [Test]
+        public void Entry_MovingAwayFromOn_IsJustATouch()
+        {
+            var r = new FlickRule(false);
+            Assert.AreEqual(FlickResult.Touched, r.Step(true, 0f, false, 0.02f), "came in moving toward off");
+            Assert.AreEqual(FlickResult.None, r.Step(true, 0.014f, false));
+            Assert.AreEqual(FlickResult.Flipped, r.Step(true, 0.016f, false), "the anchor slid to the entry point");
+        }
+
+        [Test]
         public void Step_AllocatesNothing()
         {
             var r = new FlickRule(false);

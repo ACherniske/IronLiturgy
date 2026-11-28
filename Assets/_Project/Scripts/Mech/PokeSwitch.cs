@@ -41,7 +41,20 @@ namespace IronLiturgy.Mech
         AudioClip _click;
         AudioClip _buzz;
         Vector3 _dirOn;
+        float _extent;     // half the zone's depth along the flick direction
         int _owner = -1;   // the hand whose fingertip owns the zone (0 left, 1 right), -1 none
+        // After a flip or a Set the zone has moved with the lever: the finger that is still about it
+        // has to leave the whole sweep (the zone at every angle from the old state to the new) before
+        // it can flick again, or the pull-back out of the moved zone flips it back (final review 1).
+        bool _holding;
+        float _holdFrom;
+        const int SweepSteps = 8;
+        // Each hand's fingertip this frame and last frame, in the state frame (final review 2).
+        readonly Vector3[] _local = new Vector3[2];
+        readonly Vector3[] _prev = new Vector3[2];
+        readonly bool[] _in = new bool[2];
+        readonly bool[] _tracked = new bool[2];
+        readonly bool[] _prevValid = new bool[2];
         float _wobble;
         float _wobbleClock;
         bool _ready;
@@ -97,6 +110,7 @@ namespace IronLiturgy.Mech
             Vector3 arm = new Vector3(0f, zoneCentre.y, zoneCentre.z);
             Vector3 tangent = arm.sqrMagnitude > 1e-8f ? Vector3.Cross(Vector3.right, arm).normalized : Vector3.forward;
             _dirOn = onAngle >= offAngle ? tangent : -tangent;
+            _extent = 0.5f * (Mathf.Abs(_dirOn.x) * zoneSize.x + Mathf.Abs(_dirOn.y) * zoneSize.y + Mathf.Abs(_dirOn.z) * zoneSize.z);
             if (sound == null && Application.isPlaying)
             {
                 sound = gameObject.AddComponent<AudioSource>();
@@ -116,6 +130,7 @@ namespace IronLiturgy.Mech
         {
             Init();
             bool changed = on != IsOn;
+            if (changed) Moved(StateAngle);
             IsOn = on;
             _rule.Set(on);
             _wobble = 0f;
@@ -136,33 +151,46 @@ namespace IronLiturgy.Mech
             }
 
             Matrix4x4 toState = StateFrame().inverse;
+            for (int h = 0; h < 2; h++)
+            {
+                _tracked[h] = Pokeable && fingertips != null && fingertips.TryGet((Hand)h, out Vector3 world) && Track(h, world, toState);
+                if (!_tracked[h]) _in[h] = false;
+            }
+
             bool inside = false;
-            float along = 0f;
+            bool entered = false;
             if (_owner >= 0)
             {
                 // The owner keeps the zone until it leaves (or loses tracking); the other hand can come in next frame.
-                if (Pokeable && Probe((Hand)_owner, toState, out along))
-                {
-                    inside = true;
-                }
-                else
-                {
-                    _owner = -1;
-                }
+                if (_in[_owner]) inside = true;
+                else _owner = -1;
             }
-            else if (Pokeable)
+            else
             {
                 for (int h = 0; h < 2 && !inside; h++)
                 {
-                    if (Probe((Hand)h, toState, out along))
+                    if (_in[h])
                     {
                         _owner = h;
-                        inside = true;
+                        inside = entered = true;
                     }
                 }
             }
 
-            FlickResult result = _rule.Step(inside, along, Locked);
+            float along = inside ? Vector3.Dot(_local[_owner] - zoneCentre, _dirOn) : 0f;
+            // Coming in: from where it crossed the zone's face, its last sample clamped to the face.
+            float enteredAt = entered && _prevValid[_owner]
+                ? Mathf.Clamp(Vector3.Dot(_prev[_owner] - zoneCentre, _dirOn), -_extent, _extent)
+                : along;
+            float angleBefore = StateAngle;
+            FlickResult result = _rule.Step(inside, along, Locked, enteredAt);
+            if (!inside) _holding = false;
+            for (int h = 0; h < 2; h++)
+            {
+                _prevValid[h] = _tracked[h];
+                _prev[h] = _local[h];
+            }
+
             Hand hand = _owner == 0 ? Hand.Left : Hand.Right;
             switch (result)
             {
@@ -177,6 +205,7 @@ namespace IronLiturgy.Mech
                     break;
                 case FlickResult.Flipped:
                     LastPokedBy = hand;
+                    Moved(angleBefore);
                     IsOn = _rule.IsOn;
                     if (sound != null) sound.PlayOneShot(_click);
                     if (haptics != null) haptics.Pulse(hand, 0.3f, 0.03f);
@@ -202,14 +231,32 @@ namespace IronLiturgy.Mech
             return lever != null && Inside(StateFrame().inverse.MultiplyPoint3x4(world));
         }
 
-        bool Probe(Hand hand, Matrix4x4 toState, out float along)
+        // The fingertip of hand h in the state frame; whether it is in the zone (or, while holding, the sweep).
+        bool Track(int h, Vector3 world, Matrix4x4 toState)
         {
-            along = 0f;
-            if (fingertips == null || !fingertips.TryGet(hand, out Vector3 world)) return false;
-            Vector3 p = toState.MultiplyPoint3x4(world);
-            if (!Inside(p)) return false;
-            along = Vector3.Dot(p - zoneCentre, _dirOn);
+            _local[h] = toState.MultiplyPoint3x4(world);
+            _in[h] = Inside(_local[h]) || (_holding && InSweep(world));
             return true;
+        }
+
+        bool InSweep(Vector3 world)
+        {
+            for (int i = 0; i < SweepSteps; i++)
+            {
+                float angle = Mathf.Lerp(_holdFrom, StateAngle, i / (float)SweepSteps);
+                if (Inside(Frame(angle).inverse.MultiplyPoint3x4(world))) return true;
+            }
+
+            return false;
+        }
+
+        // The zone moved (a flip or a Set from <paramref name="fromAngle"/>): hold the finger off the
+        // sweep, and last frame's samples are in the old frame.
+        void Moved(float fromAngle)
+        {
+            _holding = true;
+            _holdFrom = fromAngle;
+            _prevValid[0] = _prevValid[1] = false;
         }
 
         bool Inside(Vector3 p)
@@ -221,9 +268,11 @@ namespace IronLiturgy.Mech
         float StateAngle => IsOn ? onAngle : offAngle;
 
         // The lever's pose for the current state, without the give or the wobble, in the world.
-        Matrix4x4 StateFrame()
+        Matrix4x4 StateFrame() => Frame(StateAngle);
+
+        Matrix4x4 Frame(float angle)
         {
-            Matrix4x4 local = Matrix4x4.TRS(lever.localPosition, Rest * Quaternion.Euler(StateAngle, 0f, 0f), lever.localScale);
+            Matrix4x4 local = Matrix4x4.TRS(lever.localPosition, Rest * Quaternion.Euler(angle, 0f, 0f), lever.localScale);
             return lever.parent != null ? lever.parent.localToWorldMatrix * local : local;
         }
 

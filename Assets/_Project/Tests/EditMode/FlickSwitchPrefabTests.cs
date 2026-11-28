@@ -90,6 +90,19 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Fingertips_KnowWhenAHandIsHolding()
+        {
+            var tips = _mech.GetComponentInChildren<Fingertips>(true);
+            foreach (var (field, hand) in new[] { ("leftHand", "Left"), ("rightHand", "Right") })
+            {
+                var grab = (Component)typeof(Fingertips).GetField(field, F).GetValue(tips);
+                Assert.IsNotNull(grab, field);
+                Assert.AreEqual("NearFarInteractor", grab.GetType().Name, field);
+                Assert.AreEqual(hand + " Controller", grab.transform.parent.name, field);
+            }
+        }
+
+        [Test]
         public void EachStartupSwitch_FlicksOn_AndItsNeighboursDoNot()
         {
             for (int i = 1; i <= 3; i++)

@@ -268,6 +268,98 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(2, _changes);
         }
 
+        // A point of the lever's parent frame (the hinge, before the lever's tilt) in the world.
+        static Vector3 Hinge(Transform lever, Vector3 local) => lever.parent.TransformPoint(lever.localPosition + local);
+
+        [Test]
+        public void ContinuousPass_PushThroughThenPullBack_FlipsOnce()
+        {
+            // Final review 1: the zone moves with the lever when it flips; the finger that flipped it
+            // must not re-arm in the gap and flip it back on its way out.
+            var s = Toggle(out Transform lever);
+            for (float z = -0.05f; z <= 0.0135f; z += 0.003f)
+            {
+                _right.position = Hinge(lever, new Vector3(0f, 0.03f, z));
+                Tick(s);
+            }
+
+            Assert.IsTrue(s.IsOn, "pushed through: on");
+            for (float z = 0.0135f; z >= -0.06f; z -= 0.003f)
+            {
+                _right.position = Hinge(lever, new Vector3(0f, 0.03f, z));
+                Tick(s);
+            }
+
+            Assert.IsTrue(s.IsOn, "pulled back out: still on");
+            Assert.AreEqual(1, _changes, "one flip for one pass");
+        }
+
+        [Test]
+        public void Lid_FollowedDownAfterShutting_ThenLifted_DoesNotReopen()
+        {
+            var s = Make(105f, 0f, true, LidCentre, new Vector3(0.22f, 0.08f, 0.10f), out Transform lever);
+            s.Set(false, false);   // open
+            Vector3 shut = Dir(lever, 105f, Vector3.down);
+            Vector3 start = At(lever, 105f, LidCentre) - shut * 0.01f;
+            for (int i = 0; i <= 10; i++)
+            {
+                _right.position = start + shut * (0.002f * i);
+                Tick(s);
+            }
+
+            Assert.IsTrue(s.IsOn, "pushed back over: shut");
+            // The finger follows the lid's front edge down, 2 cm above it, then lifts away.
+            for (int i = 0; i <= 15; i++)
+            {
+                _right.position = At(lever, 105f * (1f - i / 15f), LidCentre + new Vector3(0f, 0.02f, 0f));
+                Tick(s);
+            }
+
+            for (int i = 1; i <= 10; i++)
+            {
+                _right.position += Dir(lever, 0f, Vector3.up) * 0.003f;
+                Tick(s);
+            }
+
+            Assert.IsTrue(s.IsOn, "lifting the hand away after shutting does not reopen it");
+            Assert.AreEqual(1, _changes);
+        }
+
+        [Test]
+        public void FastFlick_CountsTheFrameItCameIn()
+        {
+            // Final review 2: a zone 4 cm deep along the flick, crossed in two frames.
+            var s = Make(-25f, 25f, false, ToggleCentre, new Vector3(0.06f, 0.06f, 0.04f), out Transform lever);
+            Vector3 c = At(lever, -25f, ToggleCentre);
+            Vector3 f = Dir(lever, -25f, Vector3.forward);
+            _right.position = c - f * 0.03f;
+            Tick(s);
+            _right.position = c + f * 0.005f;
+            Tick(s);
+            _right.position = c + f * 0.03f;
+            Tick(s);
+            Assert.IsTrue(s.IsOn, "the travel from the zone face counts");
+        }
+
+        [Test]
+        public void HoldingHand_CannotFlick()
+        {
+            // Final review 4: as with the old poke (in the hand's interaction group), a hand holding
+            // something (a cell, a box, the prime lever) has no fingertip.
+            _root.GetComponent<Fingertips>().Bind(_left, _right, h => h == Hand.Right);
+            var s = Toggle(out Transform lever);
+            _right.position = At(lever, -25f, ToggleCentre);
+            Tick(s);
+            _right.position += Dir(lever, -25f, Vector3.forward) * 0.02f;
+            Tick(s);
+            Assert.IsFalse(s.IsOn, "the holding hand does not flick");
+            _left.position = At(lever, -25f, ToggleCentre);
+            Tick(s, 2);
+            _left.position += Dir(lever, -25f, Vector3.forward) * 0.02f;
+            Tick(s);
+            Assert.IsTrue(s.IsOn, "the free hand does");
+        }
+
         [Test]
         public void Tick_AllocatesNothing()
         {
