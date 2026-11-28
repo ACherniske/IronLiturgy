@@ -56,15 +56,12 @@ namespace IronLiturgy.Tests
             int parts = LayerMask.NameToLayer("MechParts");
             foreach (var s in new[] { _cover, _switch })
             {
-                Assert.IsNotNull(s.GetComponent("XRSimpleInteractable"), s.name + " interactable");
-                Assert.IsNotNull(s.GetComponent("XRPokeFilter"), s.name + " poke filter");
+                Assert.IsNull(s.GetComponent("XRSimpleInteractable"), s.name + ": flicked, not XRI-poked");
+                Assert.IsNotNull(new SerializedObject(s).FindProperty("fingertips").objectReferenceValue, s.name + " fingertips");
                 var colliders = s.GetComponentsInChildren<Collider>(true);
                 Assert.IsNotEmpty(colliders, s.name + " collider");
                 foreach (var c in colliders) Assert.AreEqual(parts, c.gameObject.layer, c.name + " on MechParts");
             }
-
-            Assert.IsTrue(new SerializedObject(_cover).FindProperty("pokeFromTheOtherSideWhenOn").boolValue,
-                "the raised cover is poked from the pilot's side");
 
             var hud = _mech.GetComponentInChildren<AimHud>(true);
             Assert.AreSame(_panel, new SerializedObject(hud).FindProperty("masterArm").objectReferenceValue, "the HUD arm box reads the panel");
