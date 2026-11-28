@@ -9,7 +9,9 @@ namespace IronLiturgy.Mech
     /// Turns the aim stick into motion each frame, after <see cref="MechMover"/> has turned the
     /// legs. Left-right tilt twists the torso (the cockpit rides on it); with the default yaw
     /// window of 0 the gun is pinned to the torso, and a wider window swings the arm first.
-    /// Forward-back tilt raises and lowers the gun, and the head can nudge the aim. Both guns
+    /// With head-led pitch (default) the gun's pitch follows the head and a forward-back flick
+    /// steps the range; with it off, forward-back tilt raises and lowers the gun. The head can
+    /// nudge the aim. Both guns
     /// converge on one point along the aim at the set range. In Modern drive the legs step
     /// round when the torso reaches its twist stop, so the view keeps turning. A servo whir
     /// follows the motion; the arm stops and (Classic) the torso stops knock.
@@ -32,7 +34,17 @@ namespace IronLiturgy.Mech
         [SerializeField] LayerMask rangeMask;
         [Tooltip("Farthest the gaze ray and the rangefinder reach (m).")]
         [SerializeField] float sightRange = 200f;
-        [Tooltip("Off: pull the stick back to aim up. On: push forward to aim up.")]
+        [Tooltip("Head-led pitch (default): the stick swings yaw only, the gun's pitch follows the head, and a flick of the stick forward or back steps the range. Off: the stick pitches the gun.")]
+        [SerializeField] bool pitchFromHead = true;
+        [Tooltip("Head-led pitch: degrees below the lowest gun pitch past which the head is reading the cockpit and the gun holds its pitch.")]
+        [SerializeField] float headHoldBelow = 5f;
+        [Tooltip("Head-led pitch: seconds for the gun to cover about two thirds of the way to the head's pitch.")]
+        [SerializeField] float headPitchSeconds = 0.6f;
+        [Tooltip("Head-led pitch: the gun starts following only once the head is this many degrees away.")]
+        [SerializeField] float headStartBand = 2f;
+        [Tooltip("Head-led pitch: looking more than this many degrees to the side of the gun holds its pitch.")]
+        [SerializeField] float headFollowYawCone = 25f;
+        [Tooltip("Stick pitch only (head-led pitch off). Off: pull the stick back to aim up. On: push forward to aim up.")]
         [SerializeField] bool invertPitch;
 
         [Header("Inputs (right hand, count only while the aim stick is held)")]
@@ -69,11 +81,21 @@ namespace IronLiturgy.Mech
         [SerializeField] float viewRateCap = 35f;
 
         [Header("Head nudge and lock")]
+        [Tooltip("Half width (yaw degrees) of the box round the stick's aim where the gaze takes over: nudges the aim, or locks a target it rests on. Outlined on the HUD. 0 = the round lock/release cones instead.")]
+        [SerializeField] float zoneHalfYaw = 10f;
+        [Tooltip("Half height (pitch degrees) of the take-over box.")]
+        [SerializeField] float zoneHalfPitch = 5f;
+        [Tooltip("Degrees past the box's edge the gaze must stray to leave it.")]
+        [SerializeField] float zoneMargin = 2f;
+        [Tooltip("With no box: the gaze takes over inside this cone round the aim.")]
         [SerializeField] float lockCone = 4f;
+        [Tooltip("With no box: the gaze leaves past this cone. Also how far the gaze may stray off a locked target.")]
         [SerializeField] float releaseCone = 6f;
         [SerializeField] float breakStick = 0.7f;
         [SerializeField] float rearmStick = 0.5f;
         [SerializeField] float pullDegreesPerSecond = 90f;
+        [Tooltip("Seconds for the aim to ease about two thirds of the way onto the gaze or a locked target (0 = snap at the pull rate).")]
+        [SerializeField] float pullSeconds = 0.6f;
 
         readonly AimControls _controls = new AimControls();
         readonly ServoFeedback _servoFeedback = new ServoFeedback();
@@ -121,6 +143,12 @@ namespace IronLiturgy.Mech
 
         /// <summary>The point both guns converge on.</summary>
         public Vector3 AimPointWorld { get; private set; }
+
+        /// <summary>World direction of the stick's aim from the eye: the centre of the gaze take-over box.</summary>
+        public Vector3 StickAimDirectionWorld => torso.TransformDirection(AimMath.Direction(Swing.Aim));
+
+        /// <summary>The torso's up: the take-over box's up (its sides run along yaw).</summary>
+        public Vector3 TorsoUp => torso.up;
 
         /// <summary>
         /// Change in torso twist this frame in degrees, positive right, including the change from
@@ -233,6 +261,9 @@ namespace IronLiturgy.Mech
 
             Gaze = AimMath.YawPitch(torso.InverseTransformDirection(head.forward));
 
+            // Head-led pitch: the gun's pitch follows the head (a lock below overrides it).
+            Swing.FollowHeadPitch(Gaze, dt);
+
             // The lock is handed the target under the gaze (while locked, the locked target);
             // a hop to another target drops the lock for a frame so it is never silent.
             // While locked, the stick's aim is parked on the lock's aim before the lock updates, so
@@ -252,7 +283,7 @@ namespace IronLiturgy.Mech
             bool inReach = hasTarget && (Lock.State == AimState.Locked
                 ? Swing.InArmReach(targetAim)
                 : Swing.InGainReach(targetAim));
-            Lock.Update(Swing.Aim, Gaze, hasTarget, targetAim, inReach, Mathf.Min(1f, tilt.magnitude), dt);
+            Lock.Update(Swing.Aim, Gaze, hasTarget, targetAim, inReach, Swing.StickStrength(tilt), dt);
             bool locked = Lock.State == AimState.Locked;
             LockChange change = _tracker.Settle(locked);
 
@@ -435,15 +466,26 @@ namespace IronLiturgy.Mech
                 Swing.TwistDegreesPerSecond = twistDegreesPerSecond;
                 Swing.TwistEaseSeconds = twistEaseSeconds;
                 Swing.ViewRateCap = viewRateCap;
+                Swing.PitchFollowsHead = pitchFromHead;
+                Swing.HeadHoldBelow = headHoldBelow;
+                Swing.HeadPitchSeconds = headPitchSeconds;
+                Swing.HeadStartBand = headStartBand;
+                Swing.HeadFollowYawCone = headFollowYawCone;
             }
+
+            _controls.StickFlicksRange = pitchFromHead;
 
             if (Lock != null)
             {
+                Lock.ZoneHalfYaw = zoneHalfYaw;
+                Lock.ZoneHalfPitch = zoneHalfPitch;
+                Lock.ZoneMargin = zoneMargin;
                 Lock.LockCone = lockCone;
                 Lock.ReleaseCone = releaseCone;
                 Lock.BreakStick = breakStick;
                 Lock.RearmStick = rearmStick;
                 Lock.PullDegreesPerSecond = pullDegreesPerSecond;
+                Lock.PullSeconds = pullSeconds;
             }
 
             _servoFeedback.ArmFullRate = armDegreesPerSecond;

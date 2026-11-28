@@ -8,7 +8,8 @@ namespace IronLiturgy.Mech
     /// poked with a fingertip (<see cref="PokeSwitch"/>), with the rules in <see cref="MasterArm"/>.
     /// The arm switch is locked while the cover is down, and for <c>unlockDelay</c> after it opens so
     /// the push that opened the cover cannot carry on into the switch. Closing the cover snaps the
-    /// switch back to SAFE. Master Arm blocks firing only: aiming, lock, lasing and toe-in work while SAFE.
+    /// switch back to SAFE. While the cover is down the switch cannot be poked at all, or it steals
+    /// the poke meant for the cover. Master Arm blocks firing only: aiming, lock, lasing and toe-in work while SAFE.
     /// </summary>
     public class MasterArmPanel : MonoBehaviour
     {
@@ -53,6 +54,7 @@ namespace IronLiturgy.Mech
             {
                 armSwitch.Set(_arm.Armed, false);
                 armSwitch.Locked = !_arm.CoverOpen;
+                armSwitch.Pokeable = _arm.CoverOpen;
             }
         }
 
@@ -82,6 +84,7 @@ namespace IronLiturgy.Mech
             }
 
             armSwitch.Locked = true;
+            armSwitch.Pokeable = _arm.CoverOpen;
             if (_arm.CoverOpen)
             {
                 _unlockAt = Time.time + unlockDelay;

@@ -7,7 +7,8 @@ namespace IronLiturgy.Mech
     /// <summary>
     /// The aim HUD. In the world: the reticle where the guns converge, a dot where the pilot is
     /// looking, and four brackets around a locked target; each faces the eye and is scaled by its
-    /// distance so it keeps the same apparent size. On the canopy glass: the range, arm and gear
+    /// distance so it keeps the same apparent size; and a faint box round the stick's aim where the
+    /// gaze takes over (nudge, lock). On the canopy glass: the range, arm and gear
     /// boxes and the ammo box (text set only when it changes; a dry trigger pull blinks the arm box
     /// when SAFE, the ammo box when empty), a pitch marker at true scale with a pip at the gun's
     /// pitch, and a twist bar (legs against torso) with a pip at the torso twist.
@@ -31,6 +32,10 @@ namespace IronLiturgy.Mech
         [SerializeField] Transform reticle;
         [SerializeField] Transform gazeDot;
         [SerializeField] Transform brackets;
+        [Tooltip("Outlines the box round the stick's aim where the gaze takes over: four thin bars (children: top, bottom, left, right), laid out from the aim's box size.")]
+        [SerializeField] Transform gazeZone;
+        [Tooltip("Line thickness of the take-over box, degrees.")]
+        [SerializeField] float gazeZoneLineDegrees = 0.12f;
         [Tooltip("Apparent size of each mark, degrees across.")]
         [SerializeField] float reticleDegrees = 1.6f;
         [SerializeField] float gazeDotDegrees = 0.5f;
@@ -69,6 +74,7 @@ namespace IronLiturgy.Mech
         Renderer _armRenderer;
         Renderer _ammoRenderer;
 
+        Vector2 _zoneLaidOut;
         float _glassDistance;
         float _pitchScaleYaw;
         readonly RangeLabels _rangeLabels = new RangeLabels();
@@ -157,8 +163,65 @@ namespace IronLiturgy.Mech
                 }
             }
 
+            PlaceGazeZone(eye);
             UpdateGlassMarks();
             UpdateText();
+        }
+
+        // The take-over box round the stick's aim, at the set range, a constant apparent size.
+        void PlaceGazeZone(Vector3 eye)
+        {
+            if (gazeZone == null)
+            {
+                return;
+            }
+
+            GazeLock zone = aim.Lock;
+            bool show = zone != null && zone.ZoneHalfYaw > 0f && zone.ZoneHalfPitch > 0f;
+            if (gazeZone.gameObject.activeSelf != show)
+            {
+                gazeZone.gameObject.SetActive(show);
+            }
+
+            if (!show)
+            {
+                return;
+            }
+
+            var half = new Vector2(zone.ZoneHalfYaw, zone.ZoneHalfPitch);
+            if (half != _zoneLaidOut)
+            {
+                LayOutZone(half);
+                _zoneLaidOut = half;
+            }
+
+            Vector3 dir = aim.StickAimDirectionWorld;
+            float distance = aim.Range.Target;
+            gazeZone.SetPositionAndRotation(eye + dir * distance, Quaternion.LookRotation(dir, aim.TorsoUp));
+            float unit = 2f * distance * Mathf.Tan(0.5f * Mathf.Deg2Rad);
+            gazeZone.localScale = new Vector3(unit, unit, unit);
+        }
+
+        void LayOutZone(Vector2 halfDegrees)
+        {
+            if (gazeZone.childCount < 4)
+            {
+                return;
+            }
+
+            Vector2 e = HudBox.Edge(halfDegrees);
+            float t = gazeZoneLineDegrees;
+            Bar(gazeZone.GetChild(0), new Vector2(0f, e.y), new Vector2(2f * e.x + t, t));
+            Bar(gazeZone.GetChild(1), new Vector2(0f, -e.y), new Vector2(2f * e.x + t, t));
+            Bar(gazeZone.GetChild(2), new Vector2(-e.x, 0f), new Vector2(t, 2f * e.y + t));
+            Bar(gazeZone.GetChild(3), new Vector2(e.x, 0f), new Vector2(t, 2f * e.y + t));
+        }
+
+        static void Bar(Transform bar, Vector2 at, Vector2 size)
+        {
+            bar.localPosition = new Vector3(at.x, at.y, 0f);
+            bar.localRotation = Quaternion.identity;
+            bar.localScale = new Vector3(size.x, size.y, 1f);
         }
 
         static void Place(Transform mark, Vector3 point, Vector3 eye, float degrees)

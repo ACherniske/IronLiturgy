@@ -36,6 +36,36 @@ namespace IronLiturgy.Core
         /// <summary>Fastest the effective aim moves toward its goal.</summary>
         public float PullDegreesPerSecond { get; set; } = 90f;
 
+        /// <summary>
+        /// Seconds for the effective aim to cover about two thirds of the way to its goal (an ease,
+        /// still no faster than <see cref="PullDegreesPerSecond"/>). 0 is the plain capped pull.
+        /// </summary>
+        public float PullSeconds { get; set; }
+
+        /// <summary>With an ease: inside this many degrees the aim lands exactly on its goal.</summary>
+        public float PullStopBand { get; set; } = 0.05f;
+
+        /// <summary>
+        /// Half width (yaw degrees) of the box round the stick's aim where the gaze takes over:
+        /// it nudges the aim, or locks a target it rests on. 0 (or a 0 <see cref="ZoneHalfPitch"/>):
+        /// the round <see cref="LockCone"/>/<see cref="ReleaseCone"/> round the aim instead.
+        /// </summary>
+        public float ZoneHalfYaw { get; set; }
+
+        /// <summary>Half height (pitch degrees) of the take-over box.</summary>
+        public float ZoneHalfPitch { get; set; }
+
+        /// <summary>Degrees past the box's edge the gaze must stray to leave it, so it never flickers.</summary>
+        public float ZoneMargin { get; set; } = 2f;
+
+        /// <summary>The gaze is inside the take-over box round <paramref name="centre"/> (plus the margin when <paramref name="leaving"/>).</summary>
+        public bool InZone(Vector2 gaze, Vector2 centre, bool leaving)
+        {
+            float margin = leaving ? ZoneMargin : 0f;
+            return Mathf.Abs(Mathf.DeltaAngle(centre.x, gaze.x)) <= ZoneHalfYaw + margin
+                && Mathf.Abs(gaze.y - centre.y) <= ZoneHalfPitch + margin;
+        }
+
         /// <summary>What the effective aim is following.</summary>
         public AimState State { get; private set; }
 
@@ -43,6 +73,7 @@ namespace IronLiturgy.Core
         public Vector2 Aim { get; private set; }
 
         private bool _armed = true;
+        private bool _tracking = true;
 
         /// <summary>
         /// Advances one frame.
@@ -57,10 +88,12 @@ namespace IronLiturgy.Core
             if (stick >= BreakStick) _armed = false;
             else if (stick < RearmStick) _armed = true;
 
+            bool boxed = ZoneHalfYaw > 0f && ZoneHalfPitch > 0f;
             bool lockable = hasTarget && targetInWindow;
             bool locked = State == AimState.Locked
                 ? lockable && stick < BreakStick && AimMath.Separation(gaze, target) <= ReleaseCone
-                : lockable && _armed && AimMath.Separation(gaze, Aim) <= LockCone
+                : lockable && _armed
+                    && (boxed ? InZone(gaze, baseAim, false) : AimMath.Separation(gaze, Aim) <= LockCone)
                     // Only enter where staying is possible, or it flips every other frame.
                     && AimMath.Separation(gaze, target) <= ReleaseCone;
 
@@ -70,14 +103,33 @@ namespace IronLiturgy.Core
             }
             else
             {
-                float cone = State == AimState.Nudge ? ReleaseCone : LockCone;
-                State = AimMath.Separation(gaze, baseAim) <= cone ? AimState.Nudge : AimState.Free;
+                bool leaving = State == AimState.Nudge;
+                bool near = boxed
+                    ? InZone(gaze, baseAim, leaving)
+                    : AimMath.Separation(gaze, baseAim) <= (leaving ? ReleaseCone : LockCone);
+                State = near ? AimState.Nudge : AimState.Free;
             }
 
             Vector2 goal = State == AimState.Locked ? target
                 : State == AimState.Nudge ? gaze
                 : baseAim;
-            Aim = Vector2.MoveTowards(Aim, goal, PullDegreesPerSecond * dt);
+            if (PullSeconds <= 0f)
+            {
+                Aim = Vector2.MoveTowards(Aim, goal, PullDegreesPerSecond * dt);
+            }
+            else if (State == AimState.Free && (_tracking || (goal - Aim).magnitude <= PullStopBand))
+            {
+                // Caught up with the stick's aim: follow it with no lag (head-led pitch already eases it).
+                _tracking = true;
+                Aim = goal;
+            }
+            else
+            {
+                _tracking = false;
+                Vector2 step = (goal - Aim) * (1f - Mathf.Exp(-dt / PullSeconds));
+                Aim += Vector2.ClampMagnitude(step, PullDegreesPerSecond * dt);
+                if ((goal - Aim).magnitude <= PullStopBand) Aim = goal;
+            }
             return State;
         }
     }

@@ -42,6 +42,19 @@ namespace IronLiturgy.Mech
         /// <summary>While true a poke buzzes and does nothing.</summary>
         public bool Locked { get; set; }
 
+        /// <summary>
+        /// While false nothing can poke it: its interactable is off, so XRI never hands it a poke
+        /// meant for a switch over or beside it (XRI gives a poke to the pokable whose attach point
+        /// is nearest the fingertip).
+        /// </summary>
+        public bool Pokeable
+        {
+            get => Interactable.enabled;
+            set => Interactable.enabled = value;
+        }
+
+        XRSimpleInteractable Interactable => _interactable != null ? _interactable : (_interactable = GetComponent<XRSimpleInteractable>());
+
         void Awake()
         {
             _interactable = GetComponent<XRSimpleInteractable>();

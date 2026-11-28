@@ -43,6 +43,11 @@ namespace IronLiturgy.Core
 
         readonly ThresholdTrigger _flick = new ThresholdTrigger(FlickAt, RearmBelow);
 
+        /// <summary>Head-led pitch: a flick of the aim stick forward or back steps the range too.</summary>
+        public bool StickFlicksRange { get; set; }
+
+        readonly ThresholdTrigger _stickFlick = new ThresholdTrigger(FlickAt, RearmBelow);
+
         /// <param name="stickHeld">The right hand holds the aim stick.</param>
         /// <param name="tilt">The stick's tilt, each axis -1..1.</param>
         /// <param name="firePressed">Trigger went down this frame (WasPressedThisFrame), not "is held".</param>
@@ -56,10 +61,20 @@ namespace IronLiturgy.Core
             if (!stickHeld)
             {
                 _flick.Update(0f);
+                _stickFlick.Update(0f);
                 return default;
             }
 
             int step = _flick.Update(Mathf.Abs(rangeStickY)) ? (rangeStickY > 0f ? 1 : -1) : 0;
+
+            // A stick flick counts only when it is mostly forward or back, so a hard swing
+            // to the side with some forward in it never steps the range.
+            float forward = StickFlicksRange && Mathf.Abs(tilt.y) >= 2f * Mathf.Abs(tilt.x) ? Mathf.Abs(tilt.y) : 0f;
+            if (_stickFlick.Update(forward) && step == 0)
+            {
+                step = tilt.y > 0f ? 1 : -1;
+            }
+
             return new AimInput(tilt, firePressed, lasePressed, step, modeClicked, returnPressed);
         }
     }

@@ -61,7 +61,8 @@ namespace IronLiturgy.Core
             if (!(dt > 0f)) return 0f;
 
             float sx = Math.Abs(stick.x) < Deadzone ? 0f : stick.x;
-            float sy = Math.Abs(stick.y) < Deadzone ? 0f : stick.y;
+            // Head-led pitch: the stick's forward-back is a range flick, never a pitch.
+            float sy = PitchFollowsHead || Math.Abs(stick.y) < Deadzone ? 0f : stick.y;
 
             // The stick moves the arm inside its window. A yaw a lock left outside the window
             // (see HoldAim) stays until the stick brings it back in; it never goes further out.
@@ -236,6 +237,70 @@ namespace IronLiturgy.Core
             return Math.Abs(aim.x) <= yaw
                 && aim.y >= PitchMin + LockGainMargin
                 && aim.y <= PitchMax - LockGainMargin;
+        }
+
+        /// <summary>
+        /// Head-led pitch (owner ruling 2026-11-27): the stick swings yaw only and
+        /// <see cref="FollowHeadPitch"/> sets the gun's pitch. Off, the stick pitches as before.
+        /// </summary>
+        public bool PitchFollowsHead { get; set; }
+
+        /// <summary>
+        /// Degrees below <see cref="PitchMin"/> past which the head counts as looking down into the
+        /// cockpit (gauges, levers): the gun holds its pitch there instead of following.
+        /// </summary>
+        public float HeadHoldBelow { get; set; } = 5f;
+
+        /// <summary>Head-led pitch: seconds for the gun to cover about two thirds of the way to the head's pitch (an ease, not a snap).</summary>
+        public float HeadPitchSeconds { get; set; } = 0.6f;
+
+        /// <summary>Head-led pitch: the gun starts following only once the head is this many degrees away, so small looks stay quiet.</summary>
+        public float HeadStartBand { get; set; } = 2f;
+
+        /// <summary>Head-led pitch: inside this many degrees the gun lands exactly on the head's pitch and stops.</summary>
+        public float HeadStopBand { get; set; } = 0.2f;
+
+        /// <summary>Head-led pitch: looking more than this many degrees to the side of the gun (a side console, a side window) holds the pitch.</summary>
+        public float HeadFollowYawCone { get; set; } = 25f;
+
+        bool _followingHead;
+
+        /// <summary>
+        /// Head-led pitch: eases the gun's pitch toward the head's (<paramref name="gaze"/> is
+        /// head-forward as yaw, pitch against the torso), no faster than the arm rate, inside the
+        /// window. It holds while the head looks down into the cockpit or well off to the side, and
+        /// ignores looks smaller than <see cref="HeadStartBand"/>.
+        /// </summary>
+        public void FollowHeadPitch(Vector2 gaze, float dt)
+        {
+            if (!PitchFollowsHead || !(dt > 0f)) return;
+            if (gaze.y < PitchMin - HeadHoldBelow) return;                 // reading the cockpit: hold
+            if (Math.Abs(gaze.x - Aim.x) > HeadFollowYawCone) return;      // looking off to the side: hold
+
+            float goal = Mathf.Clamp(gaze.y, PitchMin, PitchMax);
+            float error = goal - Aim.y;
+            if (!_followingHead && Math.Abs(error) <= HeadStartBand) return;
+            _followingHead = true;
+
+            float step = error * (1f - Mathf.Exp(-dt / Math.Max(1e-4f, HeadPitchSeconds)));
+            float cap = ArmDegreesPerSecond * dt;
+            float next = Aim.y + Mathf.Clamp(step, -cap, cap);
+            if (Math.Abs(goal - next) <= HeadStopBand)
+            {
+                next = goal;
+                _followingHead = false;
+            }
+
+            Aim = new Vector2(Aim.x, next);
+        }
+
+        /// <summary>
+        /// The stick's strength for breaking a lock (0..1). Head-led pitch counts side-to-side
+        /// only, so a range flick forward or back never breaks a lock.
+        /// </summary>
+        public float StickStrength(Vector2 tilt)
+        {
+            return PitchFollowsHead ? Math.Min(1f, Math.Abs(tilt.x)) : Math.Min(1f, tilt.magnitude);
         }
 
         /// <summary>An aim pulled inside the arm's yaw and pitch window (the arm itself does not move).</summary>
