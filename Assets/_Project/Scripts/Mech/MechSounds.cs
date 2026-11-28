@@ -250,6 +250,32 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>A loose ammo box landing: a hollow steel clatter with a rattle of rounds inside.</summary>
+        public static AudioClip BoxClatter()
+        {
+            var rng = new System.Random(2604);
+            return Build("BoxClatter", 0.4f, t =>
+            {
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(210f, 150f, t / 0.4f) * t) * Mathf.Exp(-t * 18f);
+                float shell = (Mathf.Sin(2f * Mathf.PI * 760f * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * 1270f * t)) * Mathf.Exp(-t * 26f);
+                float rattle = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 12f) * (Mathf.Sin(2f * Mathf.PI * 31f * t) > 0.3f ? 1f : 0.2f);
+                return 0.55f * body + 0.2f * shell + 0.25f * rattle;
+            });
+        }
+
+        /// <summary>A box dropping into a rack slot: a heavy, short steel-on-steel clank.</summary>
+        public static AudioClip BoxClank()
+        {
+            var rng = new System.Random(1515);
+            return Build("BoxClank", 0.3f, t =>
+            {
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 120f);
+                float ring = (Mathf.Sin(2f * Mathf.PI * 480f * t) + 0.6f * Mathf.Sin(2f * Mathf.PI * 1130f * t)) * Mathf.Exp(-t * 20f);
+                float body = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(130f, 80f, t / 0.3f) * t) * Mathf.Exp(-t * 22f);
+                return 0.4f * hit + 0.25f * ring + 0.6f * body;
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);
