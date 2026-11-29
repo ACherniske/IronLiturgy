@@ -35,7 +35,7 @@ namespace IronLiturgy.Tests
             if (_mech != null) Object.DestroyImmediate(_mech);
         }
 
-        Transform Cockpit => _mech.transform.Find("Body/Torso/Cockpit");
+        Transform Cockpit => _mech.transform.Find("Body/Hips/Torso/Cockpit");
 
         static Type XriType(string name) =>
             Type.GetType($"UnityEngine.XR.Interaction.Toolkit.{name}, Unity.XR.Interaction.Toolkit");

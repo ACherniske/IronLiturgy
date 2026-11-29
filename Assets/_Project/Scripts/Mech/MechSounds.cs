@@ -23,6 +23,46 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>A foot landing: the hull's steel ringing after the thud, two dull partials.</summary>
+        public static AudioClip MetalClank()
+        {
+            var rng = new System.Random(911);
+            return Build("MetalClank", 0.4f, t =>
+            {
+                float ring = 0.6f * Mathf.Sin(2f * Mathf.PI * 233f * t) + 0.4f * Mathf.Sin(2f * Mathf.PI * 587f * t);
+                float hit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 80f);
+                return Mathf.Exp(-t * 12f) * (0.7f * ring) + 0.3f * hit;
+            });
+        }
+
+        /// <summary>A foot landing: a short hydraulic hiss after the thud (0.08 s of silence first).</summary>
+        public static AudioClip HydraulicHiss()
+        {
+            var rng = new System.Random(5150);
+            const float delay = 0.08f;
+            return Build("HydraulicHiss", 0.38f, t =>
+            {
+                if (t < delay) return 0f;
+                float u = t - delay;
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float swell = Mathf.Min(1f, u / 0.03f) * Mathf.Exp(-u * 9f);
+                return 0.5f * noise * swell;
+            });
+        }
+
+        /// <summary>Roller dash: a low rolling rumble of wheels and tracks (loops while rolling).</summary>
+        public static AudioClip DashRumble()
+        {
+            var rng = new System.Random(808);
+            float low = 0f;
+            return Build("DashRumble", 1f, t =>
+            {
+                // Filtered noise plus a 31 Hz throb; 1 s of whole cycles so the loop is seamless.
+                low += 0.06f * ((float)(rng.NextDouble() * 2.0 - 1.0) - low);
+                return 0.7f * low * 4f + 0.25f * Mathf.Sin(2f * Mathf.PI * 31f * t);
+            });
+        }
+
         /// <summary>Snap turn: a low, heavy thud of a pivot spike hitting the ground.</summary>
         public static AudioClip SpikeSlam()
         {

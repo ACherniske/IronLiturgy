@@ -241,6 +241,22 @@ namespace IronLiturgy.Mech
             body.angularVelocity = Vector3.zero;
         }
 
+        /// <summary>
+        /// A footfall jolts the floor: a loose item lying in the cockpit gets
+        /// <paramref name="upVelocity"/> (m/s) added upward. At home, held, socketed or discarded it
+        /// is left alone.
+        /// </summary>
+        public void Hop(float upVelocity)
+        {
+            Init();
+            if (!_loose || body == null || body.isKinematic)
+            {
+                return;
+            }
+
+            body.linearVelocity += Vector3.up * upVelocity;
+        }
+
         /// <summary>Puts a discarded item straight into reserve: hidden, with no fade and no event.</summary>
         public void Stash()
         {

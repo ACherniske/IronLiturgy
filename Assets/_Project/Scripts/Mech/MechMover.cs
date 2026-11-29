@@ -49,17 +49,12 @@ namespace IronLiturgy.Mech
         [Tooltip("3D sources at the feet: footfalls and the leg servos play from where the legs really are.")]
         [SerializeField] AudioSource footLeft;
         [SerializeField] AudioSource footRight;
-        [SerializeField] float legServoMaxVolume = 0.35f;
 
-        AudioClip _footfall;
-        AudioClip _slam;
         AudioClip _whine;
         AudioClip _buzz;
         AudioClip _legServo;
         DriveControls _drive;
         readonly MoveControls _moveControls = new MoveControls();
-        readonly TurnSteps _dragSteps = new TurnSteps();
-        float _legTurnThisFrame;
         bool _ready;
         readonly NeutralInterlock _interlock = new NeutralInterlock();
 
@@ -112,8 +107,6 @@ namespace IronLiturgy.Mech
                 sfx.spatialBlend = 0f;   // the pilot sits inside the source; keep it in-head
             }
 
-            _footfall = MechSounds.Footfall();
-            _slam = MechSounds.SpikeSlam();
             _whine = MechSounds.RollerWhine();
             _buzz = MechSounds.OverheatBuzz();
             _legServo = MechSounds.ServoWhir();
@@ -157,7 +150,6 @@ namespace IronLiturgy.Mech
             Init();
             YawDeltaThisFrame = 0f;
             SnappedThisFrame = false;
-            _legTurnThisFrame = 0f;
 
             // Dead until start-up, then held still until the gear lever has passed through Stop (the
             // neutral interlock). Meanwhile the drive runs as if in Stop with no hands on the controls,
@@ -181,7 +173,7 @@ namespace IronLiturgy.Mech
                 var frame = _drive.Update(leverHeld || moveHeld, moveHeld ? moveTilt.x : 0f, dashPressed, gear, dt);
                 SnappedThisFrame = frame.Snapped;
                 RotateLegs(frame.Yaw);
-                PlayFeedback(frame.Step, frame.Snapped, frame.Dash);
+                PlayFeedback(frame.Dash);
                 targetSpeed = ThrottleDetents.TargetSpeed(gear);
             }
 
@@ -190,15 +182,6 @@ namespace IronLiturgy.Mech
             {
                 controller.Move(transform.forward * (Motion.Speed * dt) + Vector3.down * (Gravity * dt));
             }
-        }
-
-        void LateUpdate()
-        {
-            // Leg servos: louder the faster the legs turn (from the steering and from the torso dragging them).
-            float dt = Time.deltaTime;
-            float level = dt > 0f ? Mathf.Clamp01(Mathf.Abs(_legTurnThisFrame) / dt / Legs.TurnDegreesPerSecond) : 0f;
-            if (footLeft != null) footLeft.volume = level * legServoMaxVolume;
-            if (footRight != null) footRight.volume = level * legServoMaxVolume;
         }
 
         float UpdateModern(bool moveHeld, Vector2 moveTilt, bool dashPressed, ThrottleStep gear, float dt)
@@ -221,20 +204,18 @@ namespace IronLiturgy.Mech
                 dash = Motion.RequestDash(backward ? -1f : 1f) ? DashOutcome.Started : DashOutcome.Refused;
             }
 
-            PlayFeedback(leg.Step, false, dash);
+            PlayFeedback(dash);
             return leg.TargetSpeed;
         }
 
         /// <summary>
         /// Modern: turns the legs because the torso is on its twist stop and still turning
         /// (<see cref="AimSwing.LegDrag"/>). The torso turns with them, so the view keeps turning.
-        /// Call every frame (0 included) so the turn footfalls keep count.
+        /// The gait (<see cref="MechGait"/>) turns this into steps.
         /// </summary>
         public void TurnLegs(float degrees)
         {
             RotateLegs(degrees);
-            var foot = _dragSteps.Update(degrees);
-            if (foot != Foot.None) PlayFootfall(foot);
         }
 
         void RotateLegs(float degrees)
@@ -242,7 +223,6 @@ namespace IronLiturgy.Mech
             if (degrees == 0f) return;
             transform.Rotate(Vector3.up, degrees, Space.World);
             YawDeltaThisFrame += degrees;
-            _legTurnThisFrame += degrees;
         }
 
         static float GearSpeed(ThrottleStep step)
@@ -251,19 +231,9 @@ namespace IronLiturgy.Mech
             return step == ThrottleStep.Walk || step == ThrottleStep.FastWalk ? ThrottleDetents.TargetSpeed(step) : 0f;
         }
 
-        void PlayFeedback(Foot step, bool snapped, DashOutcome dash)
+        // Footfalls, the snap's landing and the leg servos come from the gait (MechGait), not from here.
+        void PlayFeedback(DashOutcome dash)
         {
-            if (step != Foot.None)
-            {
-                PlayFootfall(step);
-            }
-
-            if (snapped)
-            {
-                sfx.PlayOneShot(_slam);
-                Pulse(Hand.Left, 0.6f, 0.1f);
-            }
-
             if (dash == DashOutcome.Started)
             {
                 sfx.PlayOneShot(_whine);
@@ -274,13 +244,6 @@ namespace IronLiturgy.Mech
             {
                 sfx.PlayOneShot(_buzz);
             }
-        }
-
-        void PlayFootfall(Foot foot)
-        {
-            var source = foot == Foot.Left ? footLeft : footRight;
-            (source != null ? source : sfx).PlayOneShot(_footfall, 0.8f);
-            Pulse(foot == Foot.Left ? Hand.Left : Hand.Right, 0.35f, 0.08f);
         }
 
         void Pulse(Hand hand, float amplitude, float duration)

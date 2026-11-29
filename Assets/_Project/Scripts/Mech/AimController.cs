@@ -98,7 +98,7 @@ namespace IronLiturgy.Mech
         [SerializeField] float rearmStick = 0.5f;
         [SerializeField] float pullDegreesPerSecond = 90f;
         [Tooltip("Seconds for the aim to ease about two thirds of the way onto the gaze or a locked target (0 = snap at the pull rate).")]
-        [SerializeField] float pullSeconds = 0.6f;
+        [SerializeField] float pullSeconds = 0.3f;   // owner, walk headset check 2026-11-28 (was 0.6)
         [Tooltip("A plate within this many degrees of the gaze is the one looked at, though the gaze ray misses it (the nearest wins).")]
         [SerializeField] float nearGazeDegrees = 2f;
 
