@@ -29,7 +29,7 @@ namespace IronLiturgy.Tests
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Mech.prefab");
             _mech = Object.Instantiate(prefab, new Vector3(0f, 5000f, 0f), Quaternion.identity);
-            _cockpit = _mech.transform.Find("Body/Torso/Cockpit");
+            _cockpit = _mech.transform.Find("Body/Hips/Torso/Cockpit");
             _tip = new GameObject("RightTip").transform;
             _otherTip = new GameObject("LeftTip").transform;
             _tip.SetParent(_mech.transform, false);
