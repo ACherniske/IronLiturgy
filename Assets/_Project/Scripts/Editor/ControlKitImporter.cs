@@ -15,10 +15,10 @@ namespace IronLiturgy.Editor
         public const string ModelFolder = "Assets/_Project/Models/ControlKit/";
         public const string MaterialFolder = "Assets/_Project/Materials/ControlKit/";
         public const string AtlasPath = "Assets/_Project/Textures/ControlKit/KitMasks.png";
-        public static readonly string[] Slots = { "Paint", "Rubber", "Brass", "Steel", "Lens" };
+        public static readonly string[] Slots = { "Paint", "Rubber", "Brass", "Steel", "Lens", "Red" };
 
         // Bump to reimport every kit asset when these rules change.
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         void OnPreprocessModel()
         {

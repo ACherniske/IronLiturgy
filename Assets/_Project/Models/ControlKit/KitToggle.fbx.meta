@@ -22,6 +22,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Red
+    second: {fileID: 2100000, guid: 63f2eadf90becee4092c1c995f47bb10, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Rubber
     second: {fileID: 2100000, guid: 09c52e768ec7c1242a06ee148334f9b9, type: 2}
   - first:
