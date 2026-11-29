@@ -11,6 +11,9 @@ namespace IronLiturgy.Mech
     /// An overhead pull ring. This object is the mount; <see cref="handle"/> slides down its
     /// local -Y with the hand while held and springs back up when let go. Pulling it most of
     /// the way fires <see cref="onPulled"/> once; it re-arms when the ring is nearly back up.
+    /// A latching handle (the kit's T-handle) let go past <see cref="latchAt"/> stays out until pushed
+    /// back. The handle slides along this object's -Y even when it isn't a child of it (a part's
+    /// model keeps its own frame).
     /// </summary>
     public class PullHandle : XRBaseInteractable
     {
@@ -23,6 +26,10 @@ namespace IronLiturgy.Mech
         [SerializeField] float fireAt = 0.85f;
         [Tooltip("Fraction of full travel the ring must return above before it can fire again.")]
         [SerializeField] float rearmBelow = 0.2f;
+        [Tooltip("Let go past latchAt, it stays out until pushed back (the kit's T-handle).")]
+        [SerializeField] bool latching;
+        [Tooltip("Where the latch catches, a fraction of full travel.")]
+        [SerializeField] float latchAt = 0.8f;
 
         public UnityEvent onPulled = new UnityEvent();
 
@@ -32,13 +39,19 @@ namespace IronLiturgy.Mech
         /// <summary>How far the ring is pulled, 0 (rest) to 1 (full travel).</summary>
         public float Pull01 => _pull.Pull01;
 
+        /// <summary>How far the ring is pulled, metres.</summary>
+        public float Travel => _pull != null ? _pull.Travel : 0f;
+
+        /// <summary>Latched out (a latching handle).</summary>
+        public bool IsLatched => _pull != null && _pull.IsLatched;
+
         /// <summary>The hand that last pulled the ring.</summary>
         public Hand PulledBy { get; private set; } = Hand.Left;
 
         protected override void Awake()
         {
             base.Awake();
-            _pull = new PullTrigger(maxTravel, returnSpeed, fireAt, rearmBelow);
+            _pull = new PullTrigger(maxTravel, returnSpeed, fireAt, rearmBelow) { Latching = latching, LatchAt = latchAt };
             if (handle != null)
             {
                 _handleRest = handle.localPosition;
@@ -67,7 +80,7 @@ namespace IronLiturgy.Mech
 
             if (handle != null)
             {
-                handle.localPosition = _handleRest + Vector3.down * _pull.Travel;
+                handle.localPosition = _handleRest + PullDirection() * _pull.Travel;
             }
 
             if (fired)
@@ -81,11 +94,19 @@ namespace IronLiturgy.Mech
         /// <summary>Puts the handle back at rest at once, armed (the chain tab, shown again for the next box).</summary>
         public void ResetPull()
         {
-            _pull = new PullTrigger(maxTravel, returnSpeed, fireAt, rearmBelow);
+            _pull = new PullTrigger(maxTravel, returnSpeed, fireAt, rearmBelow) { Latching = latching, LatchAt = latchAt };
             if (handle != null)
             {
                 handle.localPosition = _handleRest;
             }
+        }
+
+        // This object's -Y in the handle's parent's frame (just down when the handle is our child).
+        Vector3 PullDirection()
+        {
+            Transform parent = handle.parent;
+            if (parent == null || parent == transform) return Vector3.down;
+            return parent.InverseTransformDirection(transform.TransformDirection(Vector3.down));
         }
 
         float LocalHandY(IXRInteractor interactor)

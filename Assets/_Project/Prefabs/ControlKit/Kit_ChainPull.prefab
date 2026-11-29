@@ -1,0 +1,346 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3711669012839343689
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2414298414812077408}
+  - component: {fileID: 4931985506226251526}
+  - component: {fileID: 5524757599364396971}
+  - component: {fileID: 3426879888420892282}
+  - component: {fileID: 3960835508533601266}
+  m_Layer: 0
+  m_Name: Kit_ChainPull
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2414298414812077408
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3711669012839343689}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 3422539061197876252}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4931985506226251526
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3711669012839343689}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9242393b63985fb4faa128ac89d53734, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitPart
+  seed: 0
+--- !u!114 &5524757599364396971
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3711669012839343689}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9f2fcefdf4182d4c8c10fe715e64889, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitGrabFilter
+  hands: 0
+  fallbackRadius: 0.1
+--- !u!114 &3426879888420892282
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3711669012839343689}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b722ea10fee4ee4ea58e87a9309699e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PullHandle
+  m_InteractionManager: {fileID: 0}
+  m_Colliders:
+  - {fileID: 4270441212079735389}
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters:
+  - {fileID: 5524757599364396971}
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+  handle: {fileID: 3549405186881084381}
+  maxTravel: 0.03
+  returnSpeed: 0.25
+  fireAt: 0.85
+  rearmBelow: 0.2
+  latching: 0
+  latchAt: 0.8
+  onPulled:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &3960835508533601266
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3711669012839343689}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13e6f9b49f0be2a479e776c0775422f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.ChainPull
+  pull: {fileID: 3426879888420892282}
+  links:
+  - {fileID: 6948573599878275851}
+  - {fileID: 8724697966946182546}
+  - {fileID: 1503770246200999943}
+  - {fileID: 5870694630119618790}
+  - {fileID: 478307304480065336}
+  - {fileID: 8714903983836912691}
+  handle: {fileID: 3549405186881084381}
+  pivot: {x: 0, y: -0.035, z: 0}
+  kickPerSpeed: 3
+  restPositions:
+  - {x: -0, y: -0.005, z: 0}
+  - {x: -0, y: -0.017, z: 0}
+  - {x: -0, y: -0.029, z: 0}
+  - {x: -0, y: -0.041, z: 0}
+  - {x: -0, y: -0.053, z: 0}
+  - {x: -0, y: -0.065, z: 0}
+  - {x: -0, y: -0.077, z: 0}
+  restRotations:
+  - {x: 0, y: -0, z: -0, w: 1}
+  - {x: 0, y: -0, z: -0, w: 1}
+  - {x: 0, y: -0, z: -0, w: 1}
+  - {x: 0, y: -0, z: -0, w: 1}
+  - {x: 0, y: -0, z: -0, w: 1}
+  - {x: 0, y: -0, z: -0, w: 1}
+  - {x: 0, y: -0, z: -0, w: 1}
+  onPulled:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!1 &5830424524287119852
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 81728574676377416}
+  - component: {fileID: 4270441212079735389}
+  m_Layer: 0
+  m_Name: Grab
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &81728574676377416
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5830424524287119852}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3549405186881084381}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &4270441212079735389
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5830424524287119852}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.044, y: 0.018, z: 0.018}
+  m_Center: {x: 0, y: -0.015, z: 0}
+--- !u!1001 &2951533797962959863
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2414298414812077408}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      propertyPath: m_Name
+      value: KitChain
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -7370156802671013846, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 81728574676377416}
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+--- !u!4 &478307304480065336 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3339064721837264079, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+  m_PrefabInstance: {fileID: 2951533797962959863}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1503770246200999943 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4887668609637643280, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+  m_PrefabInstance: {fileID: 2951533797962959863}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3422539061197876252 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+  m_PrefabInstance: {fileID: 2951533797962959863}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3549405186881084381 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -7370156802671013846, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+  m_PrefabInstance: {fileID: 2951533797962959863}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5870694630119618790 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -464695461388291311, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+  m_PrefabInstance: {fileID: 2951533797962959863}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6948573599878275851 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -3991387160685926148, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+  m_PrefabInstance: {fileID: 2951533797962959863}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8714903983836912691 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -3457503760495405116, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+  m_PrefabInstance: {fileID: 2951533797962959863}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8724697966946182546 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5900189172228042341, guid: 3da344bc8e454064c960a3f399da0044, type: 3}
+  m_PrefabInstance: {fileID: 2951533797962959863}
+  m_PrefabAsset: {fileID: 0}

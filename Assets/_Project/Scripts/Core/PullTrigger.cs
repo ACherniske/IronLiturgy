@@ -26,6 +26,22 @@ namespace IronLiturgy.Core
         /// <summary>How far the handle is pulled, 0 (rest) to 1 (full travel).</summary>
         public float Pull01 => _slide.Pull01;
 
+        /// <summary>Latches out when let go past <see cref="PullSlide.LatchAt"/> (the kit's T-handle).</summary>
+        public bool Latching
+        {
+            get => _slide.Latching;
+            set => _slide.Latching = value;
+        }
+
+        /// <summary>Where the latch catches, a fraction of full travel.</summary>
+        public float LatchAt
+        {
+            get => _slide.LatchAt;
+            set => _slide.LatchAt = value;
+        }
+
+        public bool IsLatched => _slide.IsLatched;
+
         /// <summary>Start a grab at this hand height.</summary>
         public void BeginGrab(float handY) => _slide.BeginGrab(handY);
 

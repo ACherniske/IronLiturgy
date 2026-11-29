@@ -21,6 +21,13 @@ namespace IronLiturgy.Core
         /// <summary>Radians from hanging straight down.</summary>
         public float Angle { get; private set; }
 
+        /// <summary>Stops it hanging straight down (a hand took hold of it).</summary>
+        public void Stop()
+        {
+            Angle = 0f;
+            _velocity = 0f;
+        }
+
         /// <summary>Adds angular velocity (radians per second).</summary>
         public void Kick(float angularVelocity) => _velocity += angularVelocity;
 
