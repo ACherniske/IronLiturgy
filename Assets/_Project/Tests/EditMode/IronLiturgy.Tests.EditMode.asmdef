@@ -6,6 +6,7 @@
         "IronLiturgy.Mech",
         "Unity.XR.CoreUtils",
         "Unity.TextMeshPro",
+        "Unity.XR.Interaction.Toolkit",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -17,6 +17,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Marking
+    second: {fileID: 2100000, guid: 9144b5dd7f17d8243bb7f5bd5cd3212c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Paint
     second: {fileID: 2100000, guid: 987c4077670ca5a4d9f7db753b45e345, type: 2}
   - first:
