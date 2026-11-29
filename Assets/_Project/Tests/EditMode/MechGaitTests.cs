@@ -215,6 +215,29 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void DashLaunchKick_IsNotCutByTheRumble()
+        {
+            // A new impulse replaces the one playing, so the rumble waits out the mover's 0.3 s launch kick.
+            Hold(new Vector2(0f, 1f));
+            Run(2f);
+            _pulses.Clear();
+            _mover.Tick(Dt, dashPressed: true);   // the pilot's dash: the mover sends its launch kick
+            _gait.Tick(Dt);
+            int frames = Mathf.RoundToInt(0.29f / Dt);
+            for (int i = 1; i < frames; i++)
+            {
+                _mover.Tick(Dt);
+                _gait.Tick(Dt);
+            }
+            Assert.IsTrue(_mover.Motion.IsRolling, "still rolling");
+            Assert.IsTrue(_pulses.Exists(x => Mathf.Approximately(x.amp, 0.5f)), "the launch kick went out");
+            Assert.IsFalse(_pulses.Exists(x => Mathf.Approximately(x.amp, 0.15f)), "no rumble pulse during the launch kick");
+
+            Run(0.2f);
+            Assert.IsTrue(_pulses.Exists(x => Mathf.Approximately(x.amp, 0.15f)), "the rumble starts after it");
+        }
+
+        [Test]
         public void MechMover_NoLongerPlaysFootfalls_OrTheSnapSlam()
         {
             // Modern, stepping round: every pulse comes from a gait plant (two per plant).

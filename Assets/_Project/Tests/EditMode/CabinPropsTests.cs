@@ -55,7 +55,17 @@ namespace IronLiturgy.Tests
             return _block.GetColor(EmissionId);
         }
 
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
+        // The greybox lamp material has no _EMISSION keyword, so "off" must show in the base colour too.
+        Color Base(Renderer r)
+        {
+            r.GetPropertyBlock(_block);
+            return _block.GetColor(BaseColorId);
+        }
+
         static bool Dark(Color c) => c.r <= 1e-4f && c.g <= 1e-4f && c.b <= 1e-4f;
+        static bool Dim(Color c) => c.r < 0.15f && c.g < 0.15f && c.b < 0.15f;
 
         LooseItem MakeItem(string name)
         {
@@ -80,16 +90,20 @@ namespace IronLiturgy.Tests
         {
             var props = MakeProps(out _, out var lamp);
             Color lit = Emission(lamp);
+            Color litBase = Base(lamp);
             Assert.IsFalse(Dark(lit), "the lamp is lit");
+            Assert.IsFalse(Dim(litBase), "the lamp's colour is lit");
 
             props.OnPlanted(Plant(Foot.Left, StepKind.Heavy, 1f));
             for (int i = 0; i < 3; i++)
             {
                 props.Tick(Dt);
                 Assert.IsTrue(Dark(Emission(lamp)), $"off on frame {i}");
+                Assert.IsTrue(Dim(Base(lamp)), $"looks off on frame {i}");
             }
             props.Tick(Dt);
             Assert.AreEqual(lit, Emission(lamp), "back on");
+            Assert.AreEqual(litBase, Base(lamp), "looks lit again");
 
             props.OnPlanted(Plant(Foot.Right, StepKind.Square, 0.35f));
             Assert.IsFalse(Dark(Emission(lamp)), "a soft plant leaves it on");

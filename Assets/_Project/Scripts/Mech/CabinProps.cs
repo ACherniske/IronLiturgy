@@ -13,6 +13,7 @@ namespace IronLiturgy.Mech
     public class CabinProps : MonoBehaviour
     {
         const int FlickerFrames = 3;
+        static readonly Color LampOffColour = new Color(0.08f, 0.08f, 0.08f);   // as CellSlot's dark lamp
         static readonly int ColorId = Shader.PropertyToID("_BaseColor");
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
@@ -131,7 +132,8 @@ namespace IronLiturgy.Mech
             if (lamp == null) return;
             _lampOff = !on;
             lamp.GetPropertyBlock(_block);
-            _block.SetColor(ColorId, lampColour);
+            // The greybox lamp material has no _EMISSION keyword, so "off" must show in the base colour.
+            _block.SetColor(ColorId, on ? lampColour : LampOffColour);
             _block.SetColor(EmissionId, on ? lampColour * 2f : Color.black);
             lamp.SetPropertyBlock(_block);
         }

@@ -16,6 +16,9 @@ namespace IronLiturgy.Mech
     {
         const float ServoMaxVolume = 0.35f;
         const float RumblePulseEvery = 0.1f;
+        // The mover's dash launch kick (0.5 for 0.3 s): a new impulse replaces the one playing, so the
+        // rumble's first pulse waits it out (final review).
+        const float LaunchKickSeconds = 0.3f;
 
         [SerializeField] MechMover mover;
         [SerializeField] MechHaptics haptics;
@@ -184,7 +187,7 @@ namespace IronLiturgy.Mech
 
             if (!rolling)
             {
-                _rumblePulseLeft = 0f;
+                _rumblePulseLeft = LaunchKickSeconds;
                 return;
             }
 
