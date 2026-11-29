@@ -26,7 +26,8 @@ namespace IronLiturgy.Mech
         [SerializeField] LooseItem[] loose;
         [Tooltip("Radians per second of chain swing for a full-strength plant.")]
         [SerializeField] float chainKick = 2f;
-        [SerializeField] int dustPerPlant = 12;
+        [Tooltip("Dust specks per full-strength plant. 0 in the greybox: the owner found it read as visual artifacting.")]
+        [SerializeField] int dustPerPlant = 0;
         [Tooltip("Metres per second up for a loose item at a full-strength plant.")]
         [SerializeField] float hopVelocity = 0.4f;
         [Tooltip("Heavy plants at least this strong flicker the lamp.")]

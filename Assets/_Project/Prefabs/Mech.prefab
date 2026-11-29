@@ -40352,7 +40352,7 @@ MonoBehaviour:
   breakStick: 0.7
   rearmStick: 0.5
   pullDegreesPerSecond: 90
-  pullSeconds: 0.6
+  pullSeconds: 0.3
   nearGazeDegrees: 2
   torsoAssist: 1
   assistDelay: 0.3
@@ -40418,7 +40418,7 @@ MonoBehaviour:
   - {fileID: 5347854211319819050}
   - {fileID: 8091959294770805000}
   chainKick: 2
-  dustPerPlant: 12
+  dustPerPlant: 0
   hopVelocity: 0.4
   flickerStrength: 0.9
 --- !u!1 &8695206818495667116
