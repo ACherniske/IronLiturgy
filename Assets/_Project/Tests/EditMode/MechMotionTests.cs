@@ -85,5 +85,21 @@ namespace IronLiturgy.Tests
             m.Tick(0f, 0.1f);
             Assert.AreEqual(-10f, m.Speed, 1e-4);
         }
+
+        [Test]
+        public void IsRolling_ThroughDashAndItsBraking_FalseAfter()
+        {
+            var m = new MechMotion(new DashHeat());
+            Assert.IsFalse(m.IsRolling);
+            Assert.IsTrue(m.RequestDash(1f));
+            m.Tick(2.5f, 1.4f);
+            Assert.IsTrue(m.IsDashing); Assert.IsTrue(m.IsRolling);
+            m.Tick(2.5f, 0.2f);
+            Assert.IsFalse(m.IsDashing);
+            Assert.IsTrue(m.IsRolling, "still braking down from 10 m/s");
+            for (int i = 0; i < 200 && m.Speed != 2.5f; i++) m.Tick(2.5f, 0.02f);
+            Assert.AreEqual(2.5f, m.Speed, 1e-4);
+            Assert.IsFalse(m.IsRolling);
+        }
     }
 }

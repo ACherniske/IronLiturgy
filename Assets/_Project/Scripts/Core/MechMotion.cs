@@ -37,6 +37,12 @@ namespace IronLiturgy.Core
         /// <summary>True while a roller dash is in progress.</summary>
         public bool IsDashing => _dashTimeLeft > 0f;
 
+        /// <summary>
+        /// True while the mech rolls on its wheels: during a dash and while it brakes after one,
+        /// until it reaches the target speed (the feet stay locked until then).
+        /// </summary>
+        public bool IsRolling => IsDashing || _exitingDash;
+
         /// <summary>The dash heat meter this motion uses.</summary>
         public DashHeat Heat { get; }
 
