@@ -12,10 +12,14 @@ namespace IronLiturgy.Mech
         [SerializeField] HapticImpulsePlayer left;
         [SerializeField] HapticImpulsePlayer right;
 
+        /// <summary>Raised on every pulse sent (hand, amplitude, duration), so loggers and tests can see them.</summary>
+        public event System.Action<Hand, float, float> Pulsed;
+
         /// <param name="amplitude">Strength, 0..1.</param>
         /// <param name="duration">Seconds.</param>
         public void Pulse(Hand hand, float amplitude, float duration)
         {
+            Pulsed?.Invoke(hand, amplitude, duration);
             var player = hand == Hand.Left ? left : right;
             if (player != null)
             {
