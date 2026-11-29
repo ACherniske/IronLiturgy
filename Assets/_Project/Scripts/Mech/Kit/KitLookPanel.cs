@@ -20,7 +20,7 @@ namespace IronLiturgy.Mech
         [Tooltip("Each track runs along its local X, centred on its origin.")]
         [SerializeField] Transform wearTrack;
         [SerializeField] Transform grimeTrack;
-        [Tooltip("Slides along its track's local X. Optional.")]
+        [Tooltip("A child of its track; slides along the track's local X. Optional.")]
         [SerializeField] Transform wearKnob;
         [SerializeField] Transform grimeKnob;
         [SerializeField] TMP_Text wearLabel;
@@ -67,15 +67,15 @@ namespace IronLiturgy.Mech
         public void Tick(float dt)
         {
             Init();
+            // Edited in the Inspector while no finger holds that slider: take it first, so a drag of
+            // the other slider doesn't write back a stale value (Phase A review 5).
+            if (look != null && _wear.owner < 0 && !Mathf.Approximately(look.Wear, _wear.value)) Sync(_wear, look.Wear);
+            if (look != null && _grime.owner < 0 && !Mathf.Approximately(look.Grime, _grime.value)) Sync(_grime, look.Grime);
             bool changed = Step1(_wear) | Step1(_grime);
             if (changed && look != null)
             {
                 look.Set(_wear.value, _grime.value);
             }
-
-            // Edited in the Inspector while nobody touches the panel: show it.
-            if (look != null && _wear.owner < 0 && !Mathf.Approximately(look.Wear, _wear.value)) Sync(_wear, look.Wear);
-            if (look != null && _grime.owner < 0 && !Mathf.Approximately(look.Grime, _grime.value)) Sync(_grime, look.Grime);
         }
 
         bool Step1(Slider s)

@@ -15,6 +15,22 @@ namespace IronLiturgy.Tests
     public class KitPrefabTests
     {
         const string TogglePath = "Assets/_Project/Prefabs/ControlKit/Kit_Toggle.prefab";
+        float _wear, _grime;
+
+        // Shader globals outlive a test: put back what the editor had.
+        [SetUp]
+        public void SaveGlobals()
+        {
+            _wear = Shader.GetGlobalFloat("_KitWear");
+            _grime = Shader.GetGlobalFloat("_KitGrime");
+        }
+
+        [TearDown]
+        public void RestoreGlobals()
+        {
+            Shader.SetGlobalFloat("_KitWear", _wear);
+            Shader.SetGlobalFloat("_KitGrime", _grime);
+        }
 
         static GameObject LoadToggle()
         {
@@ -40,7 +56,12 @@ namespace IronLiturgy.Tests
             Vector3 zone = so.FindProperty("zoneCentre").vector3Value;
             Assert.That(Vector3.Distance(zone, tip), Is.LessThan(0.003f), "zone centre at the bat's tip");
             Assert.AreEqual(0.4f, so.FindProperty("followFraction").floatValue, 1e-4f, "the cockpit's 40 % follow");
-            Assert.AreEqual(50f, Mathf.Abs(so.FindProperty("onAngle").floatValue - so.FindProperty("offAngle").floatValue), 1e-3f, "25 degrees each side of upright");
+            float off = so.FindProperty("offAngle").floatValue, on = so.FindProperty("onAngle").floatValue;
+            Assert.AreEqual(25f, off, 1e-3f, "off tilts 25 degrees toward the label (+Z)");
+            Assert.AreEqual(-25f, on, 1e-3f, "up = on: 25 degrees away from the label");
+            // PokeSwitch takes the authored pose as the start state (off): the bat is authored there.
+            Assert.That(Quaternion.Angle(lever.localRotation, Quaternion.Euler(off, 0f, 0f)), Is.LessThan(0.01f), "bat authored at the off angle");
+            Assert.That((lever.localRotation * Vector3.up).z, Is.GreaterThan(0.3f), "at off the bat leans toward the label");
             Assert.IsEmpty(prefab.GetComponentsInChildren<Collider>(true), "no colliders anywhere");
         }
 
@@ -80,6 +101,13 @@ namespace IronLiturgy.Tests
                 foreach (MeshRenderer r in a.GetComponentsInChildren<MeshRenderer>())
                     if (r.GetComponent<TextMeshPro>() == null)
                         Assert.AreEqual(seedA, r.GetShaderUserValue(), r.name + " shares its part's seed");
+
+                // A builder-written seed wins over the placement (review 6: stable across sessions).
+                var fixedSeed = new SerializedObject(b.GetComponent<KitPart>());
+                fixedSeed.FindProperty("seed").uintValue = 12345u;
+                fixedSeed.ApplyModifiedPropertiesWithoutUndo();
+                b.GetComponent<KitPart>().Apply();
+                Assert.AreEqual(12345u, b.GetComponentInChildren<MeshRenderer>().GetShaderUserValue(), "the written seed");
 
                 // The seed follows the part's place in its rig, not the world: moving the rig keeps it.
                 rig.transform.position = new Vector3(40f, -3f, 7f);
@@ -152,6 +180,15 @@ namespace IronLiturgy.Tests
                 Assert.AreEqual(0f, Shader.GetGlobalFloat("_KitWear"), 1e-5f, "wear stays where it was left");
                 Assert.AreEqual(0f, look.Wear, 1e-5f, "KitLook holds the panel's values");
                 Assert.AreEqual(0.3f, look.Grime, 1e-4f);
+
+                // Review 5: an Inspector edit of one slider survives a drag of the other.
+                tip.position = wear.TransformPoint(new Vector3(0f, 0f, 0f));
+                panel.Tick(0.016f);
+                look.Set(look.Wear, 0.9f);                       // the Inspector moves Grime
+                tip.position = wear.TransformPoint(new Vector3(0.1f * Length, 0f, 0f));
+                panel.Tick(0.016f);                              // still dragging Wear
+                Assert.AreEqual(0.6f, look.Wear, 1e-4f, "wear follows the drag");
+                Assert.AreEqual(0.9f, look.Grime, 1e-5f, "the Inspector's grime is kept");
             }
             finally
             {

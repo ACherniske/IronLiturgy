@@ -177,7 +177,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 09c52e768ec7c1242a06ee148334f9b9, type: 2}
+  - {fileID: 2100000, guid: 4175a3ef8adc2f84e83330abbf3c309f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -696,7 +696,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 09c52e768ec7c1242a06ee148334f9b9, type: 2}
+  - {fileID: 2100000, guid: 4175a3ef8adc2f84e83330abbf3c309f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1148,7 +1148,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 987c4077670ca5a4d9f7db753b45e345, type: 2}
+  - {fileID: 2100000, guid: cfb0bb7fd3c980f44a012bf9ab094dc9, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1200,6 +1200,10 @@ PrefabInstance:
       propertyPath: fingertips
       value: 
       objectReference: {fileID: 816229452}
+    - target: {fileID: 2395835604171824866, guid: 6c27abac39b84204a9ad55bad4869708, type: 3}
+      propertyPath: seed
+      value: 747581576
+      objectReference: {fileID: 0}
     - target: {fileID: 3669761555255051662, guid: 6c27abac39b84204a9ad55bad4869708, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -1694,7 +1698,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 987c4077670ca5a4d9f7db753b45e345, type: 2}
+  - {fileID: 2100000, guid: cfb0bb7fd3c980f44a012bf9ab094dc9, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

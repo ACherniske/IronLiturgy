@@ -18,7 +18,7 @@ namespace IronLiturgy.Editor
         public static readonly string[] Slots = { "Paint", "Rubber", "Brass", "Steel", "Lens" };
 
         // Bump to reimport every kit asset when these rules change.
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         void OnPreprocessModel()
         {
@@ -27,15 +27,14 @@ namespace IronLiturgy.Editor
             model.addCollider = false;
             model.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
             model.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            // Only ever add: a remap already in the .meta resolves by GUID whatever the import order,
+            // so on a fresh clone (the FBX importing before the .mat files) nothing is stripped
+            // (Phase A review 2). A slot whose material doesn't exist yet gets it on the next import
+            // (the material builders reimport the kit models).
             foreach (string slot in Slots)
             {
-                string path = MaterialFolder + "Kit_" + slot + ".mat";
-                // Reimport the part when a kit material appears or changes.
-                context.DependsOnSourceAsset(path);
-                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-                var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), slot);
-                if (mat != null) model.AddRemap(id, mat);
-                else model.RemoveRemap(id);
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "Kit_" + slot + ".mat");
+                if (mat != null) model.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), slot), mat);
             }
         }
 

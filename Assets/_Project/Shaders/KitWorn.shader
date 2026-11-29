@@ -116,7 +116,11 @@ Shader "IronLiturgy/KitWorn"
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
                 float3 positionOS : TEXCOORD3;
+            #ifdef _ADDITIONAL_LIGHTS_VERTEX
+                half4 fogFactorAndVertexLight : TEXCOORD4; // x fog, yzw per-vertex additional lights
+            #else
                 half fogFactor : TEXCOORD4;
+            #endif
                 DECLARE_LIGHTMAP_OR_SH(staticLightmapUV, vertexSH, 5);
             #ifdef USE_APV_PROBE_OCCLUSION
                 float4 probeOcclusion : TEXCOORD6;
@@ -153,15 +157,19 @@ Shader "IronLiturgy/KitWorn"
                 return lerp(lerp(x00, x10, u.y), lerp(x01, x11, u.y), u.z);
             }
 
-            // Four octaves, normalised to 0..1 around 0.5.
-            float Fbm(float3 p)
+            // Four octaves, normalised to 0..1 around 0.5. fw = noise cells per pixel at the first
+            // octave: an octave finer than about half a pixel fades to its mean (0.5) instead of
+            // sparkling and crawling as the head moves (Phase A review 3).
+            float Fbm(float3 p, float fw)
             {
                 float sum = 0.0;
                 float amp = 0.5;
                 [unroll] for (int o = 0; o < 4; o++)
                 {
-                    sum += amp * ValueNoise(p);
+                    float keep = saturate(1.5 - 2.0 * fw);
+                    sum += amp * lerp(0.5, ValueNoise(p), keep);
                     p = p * 2.03 + 17.17;
+                    fw *= 2.03;
                     amp *= 0.5;
                 }
                 return sum / 0.9375;
@@ -188,7 +196,12 @@ Shader "IronLiturgy/KitWorn"
                 output.positionOS = input.positionOS.xyz;
                 output.normalWS = nrm.normalWS;
                 output.uv = input.uv;
-                output.fogFactor = ComputeFogFactor(pos.positionCS.z);
+                half fog = ComputeFogFactor(pos.positionCS.z);
+            #ifdef _ADDITIONAL_LIGHTS_VERTEX
+                output.fogFactorAndVertexLight = half4(fog, VertexLighting(pos.positionWS, nrm.normalWS));
+            #else
+                output.fogFactor = fog;
+            #endif
                 OUTPUT_LIGHTMAP_UV(input.staticLightmapUV, unity_LightmapST, output.staticLightmapUV);
                 OUTPUT_SH4(pos.positionWS, output.normalWS, GetWorldSpaceNormalizeViewDir(pos.positionWS), output.vertexSH, output.probeOcclusion);
                 return output;
@@ -210,8 +223,9 @@ Shader "IronLiturgy/KitWorn"
 
                 // fbm bunches around 0.5; stretch it to use the whole 0..1 so the chip edge is ragged.
                 float3 p = input.positionOS * _NoiseScale + SeedOffset();
-                float chipNoise = saturate((Fbm(p) - 0.5) * NoiseContrast + 0.5);
-                float grimeNoise = saturate((Fbm(p * 0.23 + 41.7) - 0.5) * NoiseContrast + 0.5);
+                float fw = length(fwidth(p));
+                float chipNoise = saturate((Fbm(p, fw) - 0.5) * NoiseContrast + 0.5);
+                float grimeNoise = saturate((Fbm(p * 0.23 + 41.7, fw * 0.23) - 0.5) * NoiseContrast + 0.5);
 
                 // Chips: wear through the coat to the primer rim, then to the bare layer.
                 float chip = edge * chipNoise;
@@ -258,7 +272,12 @@ Shader "IronLiturgy/KitWorn"
             #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
                 inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS);
             #endif
+            #ifdef _ADDITIONAL_LIGHTS_VERTEX
+                inputData.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogFactorAndVertexLight.x);
+                inputData.vertexLighting = input.fogFactorAndVertexLight.yzw;
+            #else
                 inputData.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogFactor);
+            #endif
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
             #if !defined(LIGHTMAP_ON) && (defined(PROBE_VOLUMES_L1) || defined(PROBE_VOLUMES_L2))
                 #ifdef USE_APV_PROBE_OCCLUSION

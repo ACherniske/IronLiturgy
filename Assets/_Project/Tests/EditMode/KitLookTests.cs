@@ -15,6 +15,22 @@ namespace IronLiturgy.Tests
     {
         const string Toggle = "Assets/_Project/Models/ControlKit/KitToggle.fbx";
         const string Atlas = "Assets/_Project/Textures/ControlKit/KitMasks.png";
+        float _wear, _grime;
+
+        // Shader globals outlive a test: put back what the editor had.
+        [SetUp]
+        public void SaveGlobals()
+        {
+            _wear = Shader.GetGlobalFloat("_KitWear");
+            _grime = Shader.GetGlobalFloat("_KitGrime");
+        }
+
+        [TearDown]
+        public void RestoreGlobals()
+        {
+            Shader.SetGlobalFloat("_KitWear", _wear);
+            Shader.SetGlobalFloat("_KitGrime", _grime);
+        }
 
         [Test]
         public void KitWorn_Compiles()
