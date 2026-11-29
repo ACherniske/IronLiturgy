@@ -48,6 +48,9 @@ namespace IronLiturgy.Mech
 
         public int Index => Rule.Index;
 
+        /// <summary>The knob's turn from the first position, degrees (where the hand has it while held).</summary>
+        public float Angle => Rule.Angle;
+
         public bool IsHeld => _holder >= 0;
 
         /// <summary>Seconds held at the spring position (START) this time.</summary>
