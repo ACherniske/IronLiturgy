@@ -55,6 +55,20 @@ namespace IronLiturgy.Mech
 
         public KeyState State => Rule.State;
 
+        /// <summary>The turning barrel (the showcase demo turns it with <see cref="RotaryKnob.Drive"/>).</summary>
+        public RotaryKnob Barrel => turn;
+
+        /// <summary>A hand is on the barrel or the key. The keyhole socket holding (and hovering) the
+        /// seated key isn't a hand.</summary>
+        public bool Touched => (turn != null && turn.Touched) || (key != null && HandOn(key));
+
+        static bool HandOn(XRBaseInteractable item)
+        {
+            foreach (var i in item.interactorsHovering) if (!(i is XRSocketInteractor)) return true;
+            foreach (var i in item.interactorsSelecting) if (!(i is XRSocketInteractor)) return true;
+            return false;
+        }
+
         public bool canProcess => isActiveAndEnabled;
 
         KeyRule Rule

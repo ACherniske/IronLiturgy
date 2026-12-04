@@ -1,0 +1,309 @@
+using System.Collections.Generic;
+using System.Reflection;
+using IronLiturgy.Core;
+using IronLiturgy.Mech;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+
+namespace IronLiturgy.Tests
+{
+    /// <summary>
+    /// Control kit Task 11: the showcase demo works every part through its states as a hand would
+    /// (through each part's own rule: clicks, detents, gate, latch), and leaves alone a part a hand is on.
+    /// One of each part, built as the parts' own tests build them; each frame ticks the demo, then the parts.
+    /// </summary>
+    public class KitDemoTests
+    {
+        const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Instance;
+        const float Dt = 1f / 72f;
+
+        GameObject _root;
+        PokeSwitch _toggle;
+        ThreeWaySwitch _threeWay;
+        GuardedToggle _guarded;
+        PushButton _button;
+        RotaryKnob _rotary;
+        RotaryKnob _spring;
+        KeySwitch _keySwitch;
+        RotaryKnob _barrel;
+        KitLever _lever;
+        PullHandle _pull;
+        NeedleGauge _gauge;
+        CautionPanel _caution;
+        KitDemo _demo;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _root = new GameObject("DemoTest");
+            Transform away = Child(_root.transform, "Away");
+            away.localPosition = new Vector3(0f, 5f, 0f);
+            var tips = _root.AddComponent<Fingertips>();
+            tips.Bind(away, away, _ => false);
+
+            _toggle = Poke("Toggle", tips, new Vector3(0f, 1f, 0f));
+            _threeWay = MakeThreeWay(tips);
+            _guarded = Guarded(tips);
+
+            Transform buttonPart = Child(_root.transform, "Button");
+            buttonPart.localPosition = new Vector3(0.3f, 1f, 0f);
+            Transform cap = Child(buttonPart, "Cap");
+            cap.localPosition = new Vector3(0f, 0.0105f, 0f);
+            _button = buttonPart.gameObject.AddComponent<PushButton>();
+            _button.Bind(cap, tips, latching: false);
+
+            _rotary = Knob("Rotary", 5, 30f, -1);
+            _spring = Knob("Spring", 3, 30f, 2);
+
+            Transform keyPart = Child(_root.transform, "Key");
+            Transform barrel = Child(keyPart, "Barrel");
+            Transform seat = Child(barrel, "Keyhole");
+            var key = new GameObject("KeyItem").AddComponent<XRGrabInteractable>();
+            key.transform.SetParent(keyPart, false);
+            _barrel = keyPart.gameObject.AddComponent<RotaryKnob>();
+            _barrel.Bind(barrel, 2, 90f);
+            _keySwitch = keyPart.gameObject.AddComponent<KeySwitch>();
+            _keySwitch.Bind(_barrel, key, seat);
+            Assert.IsTrue(_keySwitch.Seat(), "the key starts seated");
+
+            Transform leverPart = Child(_root.transform, "Lever");
+            Transform lever = Child(leverPart, "Arm");
+            lever.localPosition = new Vector3(0f, 0.005f, 0f);
+            _lever = leverPart.gameObject.AddComponent<KitLever>();
+            _lever.Bind(lever, 30f, 0f);
+
+            Transform pullPart = Child(_root.transform, "Pull");
+            Transform handle = Child(pullPart, "Handle");
+            _pull = pullPart.gameObject.AddComponent<PullHandle>();
+            typeof(PullHandle).GetField("handle", F).SetValue(_pull, handle);
+            typeof(PullHandle).GetField("maxTravel", F).SetValue(_pull, 0.035f);
+            typeof(PullHandle).GetField("returnSpeed", F).SetValue(_pull, 0.3f);
+            _pull.ResetPull();
+
+            Transform gaugePart = Child(_root.transform, "Gauge");
+            _gauge = gaugePart.gameObject.AddComponent<NeedleGauge>();
+            _gauge.Bind(Child(gaugePart, "Needle"), Child(gaugePart, "Mark"), 240f, 0.8f);
+
+            Transform cautionPart = Child(_root.transform, "Caution");
+            var lamps = new KitLamp[8];
+            for (int i = 0; i < 8; i++)
+            {
+                var tile = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                tile.transform.SetParent(cautionPart, false);
+                lamps[i] = tile.AddComponent<KitLamp>();
+                lamps[i].Bind(tile.GetComponent<MeshRenderer>(), -1, new Color(1f, 0.55f, 0.12f), 0.8f);
+            }
+
+            _caution = cautionPart.gameObject.AddComponent<CautionPanel>();
+            _caution.Bind(lamps);
+
+            _demo = _root.AddComponent<KitDemo>();
+            _demo.Bind(new Component[] { _toggle, _threeWay, _guarded, _button, _rotary, _spring, _keySwitch, _lever, _pull, _gauge, _caution }, 6f);
+        }
+
+        [TearDown]
+        public void TearDown() => Object.DestroyImmediate(_root);
+
+        [Test]
+        public void KitDemo_CyclesEveryPart()
+        {
+            bool toggled = false, threeWayed = false, guardedOn = false, coverOpened = false, rotated = false, sprang = false, levered = false, latched = false;
+            int presses = 0, keyTurns = 0, pulls = 0;
+            float gaugeLow = 1f, gaugeHigh = 0f;
+            bool tileLit = false;
+            bool toggleStart = _toggle.IsOn;
+            ThreeWay threeStart = _threeWay.State;
+            _button.onPressed.AddListener(() => presses++);
+            _rotary.Changed += _ => rotated = true;
+            _spring.Changed += i => { if (i == 2) sprang = true; };
+            _keySwitch.onTurned.AddListener(on => { if (on) keyTurns++; });
+            _lever.BandChanged += b => { if (b == 1) levered = true; };
+            _pull.onPulled.AddListener(() => pulls++);
+
+            int frames = Mathf.CeilToInt(6f / Dt) + 1;
+            for (int f = 0; f < frames; f++)
+            {
+                Frame(Dt);
+                toggled |= _toggle.IsOn != toggleStart;
+                threeWayed |= _threeWay.State != threeStart;
+                guardedOn |= _guarded.IsOn;
+                coverOpened |= _guarded.CoverOpen;
+                latched |= _pull.Travel > 0.5f * 0.035f;
+                gaugeLow = Mathf.Min(gaugeLow, _gauge.Reading);
+                gaugeHigh = Mathf.Max(gaugeHigh, _gauge.Reading);
+                for (int i = 0; i < _caution.Count; i++) tileLit |= _caution.Get(i) != LampMode.Off;
+            }
+
+            Assert.IsTrue(toggled, "the toggle flicked");
+            Assert.IsTrue(threeWayed, "the three-way moved");
+            Assert.IsTrue(coverOpened, "the guard's cover opened");
+            Assert.IsTrue(guardedOn, "the guarded switch came on");
+            Assert.Greater(presses, 0, "the button clicked");
+            Assert.IsTrue(rotated, "the rotary turned through a detent");
+            Assert.IsTrue(sprang, "the spring rotary reached its spring position");
+            Assert.Greater(keyTurns, 0, "the key turned to ON");
+            Assert.IsTrue(levered, "the lever went over the gate to IDLE");
+            Assert.IsTrue(latched, "the pull came out past half its travel");
+            Assert.Greater(gaugeHigh - gaugeLow, 0.3f, "the needle swept");
+            Assert.IsTrue(tileLit, "a caution tile lit");
+        }
+
+        [Test]
+        public void KitDemo_SkipsPartWhileTouched()
+        {
+            int changes = 0;
+            _rotary.Changed += _ => changes++;
+            Assert.IsTrue(_rotary.BeginGrab(Hand.Right, Quaternion.identity), "a hand holds the rotary still");
+            int index = _rotary.Index;
+            for (int f = 0; f < Mathf.CeilToInt(12f / Dt); f++) Frame(Dt);
+            Assert.AreEqual(0, changes, "the demo doesn't turn a knob a hand holds");
+            Assert.AreEqual(index, _rotary.Index);
+            Assert.AreEqual(0f, _rotary.Angle, 1e-4f, "nor drag it");
+
+            // Let go: after a pause the demo takes it up again.
+            _rotary.EndGrab(Hand.Right);
+            for (int f = 0; f < Mathf.CeilToInt(12f / Dt); f++) Frame(Dt);
+            Assert.Greater(changes, 0, "the demo turns it again once the hand has gone");
+        }
+
+        [Test]
+        public void KitDemo_SkipsAToggleUnderAFingertip()
+        {
+            // A toggle's Flick has no guard of its own: only the demo's skip keeps it still.
+            Transform tip = Child(_root.transform, "Tip");
+            tip.position = _toggle.transform.TransformPoint(new Vector3(0f, 0.02f, 0f));
+            Transform away = _root.transform.Find("Away");
+            _root.GetComponent<Fingertips>().Bind(away, tip, _ => false);
+            bool start = _toggle.IsOn;
+            bool flicked = false;
+            for (int f = 0; f < Mathf.CeilToInt(12f / Dt); f++)
+            {
+                Frame(Dt);
+                flicked |= _toggle.IsOn != start;
+            }
+
+            Assert.IsTrue(_toggle.Touched, "the fingertip rests on the toggle");
+            Assert.IsFalse(flicked, "the demo doesn't flick a toggle under a fingertip");
+        }
+
+        [Test]
+        public void KitDemo_Stopped_MovesNothing()
+        {
+            _demo.Running = false;
+            int changes = 0;
+            _rotary.Changed += _ => changes++;
+            bool toggleStart = _toggle.IsOn;
+            for (int f = 0; f < Mathf.CeilToInt(6f / Dt); f++) Frame(Dt);
+            Assert.AreEqual(0, changes);
+            Assert.AreEqual(toggleStart, _toggle.IsOn);
+        }
+
+        [Test]
+        public void KitDemo_NoGC_AfterFirstLoop()
+        {
+            for (int f = 0; f < Mathf.CeilToInt(6.5f / Dt); f++) Frame(Dt);
+            // As KitLamp_NoGC_AfterFirstFrame: the profiler's "GC Allocated In Frame", a 1 KB positive
+            // control, the least of three windows.
+            using (var gc = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame"))
+            {
+                long start = gc.CurrentValue;
+                var control = new byte[1024];
+                Assert.GreaterOrEqual(gc.CurrentValue - start, 1024, "the counter must see a known 1 KB allocation");
+                System.GC.KeepAlive(control);
+                long least = long.MaxValue;
+                for (int window = 0; window < 3; window++)
+                {
+                    long before = gc.CurrentValue;
+                    for (int f = 0; f < 150; f++) _demo.Tick(Dt);
+                    least = System.Math.Min(least, gc.CurrentValue - before);
+                }
+
+                Assert.AreEqual(0, least, "bytes allocated by 150 demo frames (least of 3 windows)");
+            }
+        }
+
+        // ---- helpers -------------------------------------------------------------------------------
+
+        void Frame(float dt)
+        {
+            _demo.Tick(dt);
+            _toggle.Tick(dt);
+            _threeWay.Tick(dt);
+            _button.Tick(dt);
+            _rotary.Tick(dt);
+            _spring.Tick(dt);
+            _barrel.Tick(dt);
+            _lever.Tick(dt);
+            _pull.Step(dt);
+            _gauge.Tick(dt);
+            _caution.Tick(_t += dt);
+        }
+
+        float _t;
+
+        static Transform Child(Transform parent, string name)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            return t;
+        }
+
+        PokeSwitch Poke(string name, Fingertips tips, Vector3 at, Transform parent = null)
+        {
+            Transform part = Child(parent != null ? parent : _root.transform, name);
+            part.localPosition = at;
+            Transform lever = Child(part, "Lever");
+            var s = part.gameObject.AddComponent<PokeSwitch>();
+            void Field(string n, object v) => typeof(PokeSwitch).GetField(n, F).SetValue(s, v);
+            Field("lever", lever);
+            Field("offAngle", 25f);
+            Field("onAngle", -25f);
+            Field("fingertips", tips);
+            Field("zoneCentre", new Vector3(0f, 0.02f, 0f));
+            Field("zoneSize", new Vector3(0.03f, 0.03f, 0.03f));
+            s.Set(false, false);
+            return s;
+        }
+
+        ThreeWaySwitch MakeThreeWay(Fingertips tips)
+        {
+            Transform part = Child(_root.transform, "ThreeWay");
+            part.localPosition = new Vector3(0.1f, 1f, 0f);
+            Transform lever = Child(part, "Bat");
+            var s = part.gameObject.AddComponent<ThreeWaySwitch>();
+            void Field(string n, object v) => typeof(ThreeWaySwitch).GetField(n, F).SetValue(s, v);
+            Field("lever", lever);
+            Field("downAngle", 25f);
+            Field("upAngle", -25f);
+            Field("start", IronLiturgy.Core.ThreeWay.Centre);
+            Field("fingertips", tips);
+            Field("zoneCentre", new Vector3(0f, 0.022f, 0f));
+            Field("zoneSize", new Vector3(0.03f, 0.03f, 0.03f));
+            s.Set(IronLiturgy.Core.ThreeWay.Centre, false);
+            return s;
+        }
+
+        GuardedToggle Guarded(Fingertips tips)
+        {
+            Transform part = Child(_root.transform, "Guarded");
+            part.localPosition = new Vector3(0.2f, 1f, 0f);
+            PokeSwitch cover = Poke("Cover", tips, Vector3.zero, part);
+            PokeSwitch toggle = Poke("Toggle", tips, Vector3.zero, part);
+            var g = part.gameObject.AddComponent<GuardedToggle>();
+            typeof(GuardedToggle).GetField("cover", F).SetValue(g, cover);
+            typeof(GuardedToggle).GetField("toggle", F).SetValue(g, toggle);
+            g.Init();
+            return g;
+        }
+
+        RotaryKnob Knob(string name, int positions, float step, int springFrom)
+        {
+            Transform part = Child(_root.transform, name);
+            Transform knob = Child(part, "Knob");
+            var r = part.gameObject.AddComponent<RotaryKnob>();
+            r.Bind(knob, positions, step, start: 0, springFrom: springFrom);
+            return r;
+        }
+    }
+}

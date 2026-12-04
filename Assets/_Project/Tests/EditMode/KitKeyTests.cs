@@ -301,6 +301,44 @@ namespace IronLiturgy.Tests
             }
         }
 
+        // The key selected by `by`. XRGrabInteractable.Grab throws in EditMode (no Awake: no rigidbody),
+        // after XRI has already listed the selecting interactor, which is all these tests read.
+        void SelectKey(IXRSelectInteractor by)
+        {
+            try { ((IXRSelectInteractable)_key).OnSelectEntering(new UnityEngine.XR.Interaction.Toolkit.SelectEnterEventArgs { interactorObject = by, interactableObject = _key }); }
+            catch (System.NullReferenceException) { }
+        }
+
+        [Test]
+        public void KeySwitch_KeyHeldByItsKeyhole_NotTouched()
+        {
+            // Task 11 play smoke: the seated key is selected (and hovered) by its keyhole socket, which
+            // read as a hand on it, so the demo skipped both keys for ever.
+            var socket = new GameObject("Keyhole").AddComponent<XRSocketInteractor>();
+            try
+            {
+                _switch.Bind(_turn, _key, _seat, socket);
+                _switch.Seat();
+                ((IXRHoverInteractable)_key).OnHoverEntering(new UnityEngine.XR.Interaction.Toolkit.HoverEnterEventArgs { interactorObject = socket, interactableObject = _key });
+                SelectKey(socket);
+                Assert.IsTrue(_key.isSelected && _key.isHovered, "the keyhole holds it");
+                Assert.IsFalse(_switch.Touched, "the keyhole holding the key isn't a hand on it");
+                ((IXRHoverInteractable)_key).OnHoverEntering(new UnityEngine.XR.Interaction.Toolkit.HoverEnterEventArgs { interactorObject = _hand, interactableObject = _key });
+                Assert.IsTrue(_switch.Touched, "a hand reaching for it is");
+            }
+            finally
+            {
+                Object.DestroyImmediate(socket.gameObject);
+            }
+        }
+
+        [Test]
+        public void KeySwitch_KeySelectedByAHand_Touched()
+        {
+            SelectKey(_hand);
+            Assert.IsTrue(_switch.Touched, "a hand holding the key is on the part");
+        }
+
         [Test]
         public void KeySwitch_Hover_FollowsTheSameRules()
         {

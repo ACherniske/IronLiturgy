@@ -42,6 +42,15 @@ namespace IronLiturgy.Mech
 
         public bool IsDown => _rule != null && _rule.IsDown;
 
+        /// <summary>A fingertip is over the cap (the showcase demo leaves it alone).</summary>
+        public bool Touched => _touching >= 0;
+
+        float _driveDepth;
+
+        /// <summary>Presses the cap from code (the showcase demo) <paramref name="depth"/> metres, as a
+        /// fingertip would (the same click point and re-arm), no haptics; 0 lets go. A fingertip on the cap wins.</summary>
+        public void Drive(float depth) => _driveDepth = depth > 0f ? depth : 0f;
+
         /// <summary>Sets the parts from code (builders and tests); the cap must be at rest.</summary>
         public void Bind(Transform capTransform, Fingertips tips, bool latching, KitLamp lampToLight = null)
         {
@@ -100,7 +109,9 @@ namespace IronLiturgy.Mech
             if (hand >= 0 && _touching < 0 && haptics != null) haptics.Pulse((Hand)hand, 0.15f, 0.02f);
             _touching = hand;
 
-            PressEvent e = _rule.Step(hand >= 0 ? depth : 0f);
+            bool driven = hand < 0 && _driveDepth > 0f;
+            if (driven) depth = _driveDepth;
+            PressEvent e = _rule.Step(hand >= 0 || driven ? depth : 0f);
             if (e == PressEvent.Clicked)
             {
                 if (sound != null) sound.PlayOneShot(_click);

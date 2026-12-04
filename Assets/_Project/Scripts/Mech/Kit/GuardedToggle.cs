@@ -24,6 +24,13 @@ namespace IronLiturgy.Mech
 
         public bool CoverOpen => cover != null && cover.IsOn;
 
+        /// <summary>The cover and the switch under it (the showcase demo flicks them).</summary>
+        public PokeSwitch Cover => cover;
+        public PokeSwitch Toggle => toggle;
+
+        /// <summary>A fingertip is on the cover or the switch.</summary>
+        public bool Touched => (cover != null && cover.Touched) || (toggle != null && toggle.Touched);
+
         void Awake() => Init();
 
         // After the switches' own Awake, which sets their start states.

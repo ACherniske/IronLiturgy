@@ -74,6 +74,39 @@ namespace IronLiturgy.Mech
 
         public bool IsHeld => _holder >= 0;
 
+        /// <summary>A hand is on it: holding it, or (in play) reaching for it.</summary>
+        public bool Touched => _holder >= 0 || isHovered || isSelected;
+
+        bool _driven;
+
+        /// <summary>Moves the lever from code (the showcase demo) to <paramref name="normalized"/>, as a
+        /// hand would (held at the gate unless <paramref name="lifted"/>; same bands and clicks), no haptics.
+        /// Ignored while a hand holds it. <see cref="EndDrive"/> lets go.</summary>
+        public void Drive(float normalized, bool lifted)
+        {
+            Init();
+            if (_holder >= 0 || float.IsNaN(normalized)) return;
+            _driven = true;
+            _settleTo = float.NaN;
+            _value = _rule.Clamp(normalized, lifted);
+            _rise = lifted ? liftShown : 0f;
+            if (_rule.Update(_value, lifted)) Changed(Hand.Left, false);
+            Pose();
+        }
+
+        /// <summary>Lets go of a <see cref="Drive"/>: it settles to its stop as after a hand.</summary>
+        public void EndDrive()
+        {
+            if (!_driven) return;
+            _driven = false;
+            if (_holder >= 0) return;
+            _rise = 0f;
+            int before = _rule.Current;
+            _settleTo = _rule.Release(_value);
+            if (_rule.Current != before) Changed(Hand.Left, false);
+            Pose();
+        }
+
         GatedDetents Rule
         {
             get
@@ -144,6 +177,7 @@ namespace IronLiturgy.Mech
             Init();
             if (_holder >= 0 && _holder != (int)hand) return false;
             _holder = (int)hand;
+            _driven = false;
             Vector3 local = Local(handWorld);
             _arc.Place(_value);
             _arc.BeginGrab(local);

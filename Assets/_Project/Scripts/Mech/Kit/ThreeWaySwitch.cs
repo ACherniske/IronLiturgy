@@ -90,6 +90,18 @@ namespace IronLiturgy.Mech
 
         void Update() => Tick(Time.deltaTime);
 
+        /// <summary>A fingertip is on it (the showcase demo leaves it alone).</summary>
+        public bool Touched => _owner >= 0;
+
+        /// <summary>Flicks the bat from code (the showcase demo): as <see cref="Set"/>, with its click.</summary>
+        public void Flick(ThreeWay s)
+        {
+            Init();
+            if (s == State) return;
+            Set(s);
+            if (sound != null && _click != null) sound.PlayOneShot(_click);
+        }
+
         /// <summary>Sets the position without a flick (no click); <paramref name="notify"/> raises <see cref="onChanged"/>.</summary>
         public void Set(ThreeWay s, bool notify = true)
         {

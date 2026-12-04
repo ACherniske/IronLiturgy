@@ -47,6 +47,9 @@ namespace IronLiturgy.Mech
         }
 
         /// <summary>Sets the chain from code (builders and tests); the links and handle must be at rest.</summary>
+        /// <summary>The pull handle that moves the chain (the showcase demo pulls it).</summary>
+        public PullHandle Pull => pull;
+
         public void Bind(PullHandle pullHandle, Transform[] chainLinks, Transform chainHandle, Vector3 pivotPoint)
         {
             Unhook();
@@ -102,7 +105,7 @@ namespace IronLiturgy.Mech
 
         void LateUpdate()
         {
-            if (pull != null) Tick(Time.deltaTime, pull.isSelected, pull.Travel);
+            if (pull != null) Tick(Time.deltaTime, pull.IsHeld, pull.Travel);
         }
 
         /// <summary>One frame: the handle is <paramref name="held"/> or not, pulled <paramref name="travel"/>

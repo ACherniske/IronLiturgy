@@ -48,6 +48,36 @@ namespace IronLiturgy.Mech
         /// <summary>Latched out (a latching handle).</summary>
         public bool IsLatched => _pull != null && _pull.IsLatched;
 
+        /// <summary>Held by a hand, or pulled from code (<see cref="Drive"/>).</summary>
+        public bool IsHeld => isSelected || _driven;
+
+        /// <summary>A hand is on it: holding it, or reaching for it.</summary>
+        public bool Touched => isSelected || isHovered;
+
+        bool _driven;
+        float _driveRef;   // the travel when the drive began
+        float _driveY;
+
+        /// <summary>Pulls the handle from code (the showcase demo) to <paramref name="pull01"/> of its
+        /// travel, as a hand would (the same fire point and latch), no haptics. Ignored while a hand holds
+        /// it. <see cref="EndDrive"/> lets go.</summary>
+        public void Drive(float pull01)
+        {
+            if (isSelected || float.IsNaN(pull01)) return;
+            if (_pull == null) ResetPull();
+            if (!_driven)
+            {
+                _driven = true;
+                _driveRef = _pull.Travel;
+                _pull.BeginGrab(0f);
+            }
+
+            _driveY = _driveRef - Mathf.Clamp01(pull01) * maxTravel;
+        }
+
+        /// <summary>Lets go of a <see cref="Drive"/>: it springs back (or latches) as after a hand.</summary>
+        public void EndDrive() => _driven = false;
+
         /// <summary>The hand that last pulled the ring.</summary>
         public Hand PulledBy { get; private set; } = Hand.Left;
 
@@ -64,6 +94,7 @@ namespace IronLiturgy.Mech
         protected override void OnSelectEntered(SelectEnterEventArgs args)
         {
             base.OnSelectEntered(args);
+            _driven = false;   // a hand takes it from the demo where the demo had it
             _pull.BeginGrab(LocalHandY(args.interactorObject));
             PulledBy = args.interactorObject.handedness == InteractorHandedness.Right ? Hand.Right : Hand.Left;
         }
@@ -83,8 +114,8 @@ namespace IronLiturgy.Mech
         public void Step(float dt)
         {
             if (_pull == null) ResetPull();
-            bool held = isSelected;
-            float handY = held ? LocalHandY(interactorsSelecting[0]) : 0f;
+            bool held = isSelected || _driven;
+            float handY = isSelected ? LocalHandY(interactorsSelecting[0]) : _driven ? _driveY : 0f;
             bool fired = _pull.Update(held, handY, dt);
 
             if (handle != null)

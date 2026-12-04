@@ -53,6 +53,40 @@ namespace IronLiturgy.Mech
 
         public bool IsHeld => _holder >= 0;
 
+        /// <summary>A hand is on it: holding it, or (in play) reaching for it.</summary>
+        public bool Touched => _holder >= 0 || isHovered || isSelected;
+
+        public int Positions => positions;
+        public float StepDegrees => stepDegrees;
+        public int SpringFrom => springFrom;
+
+        bool _driven;
+
+        /// <summary>Turns the knob from code (the showcase demo, the key switch's demo) to
+        /// <paramref name="angle"/> degrees from the first position, as a hand would: the same detents,
+        /// clicks and Changed, no haptics. Ignored while a hand holds it. <see cref="EndDrive"/> lets go.</summary>
+        public void Drive(float angle)
+        {
+            Init();
+            if (_holder >= 0 || float.IsNaN(angle)) return;
+            _driven = true;
+            int before = _rule.Index;
+            _rule.Drag(angle);
+            Detents(before, Hand.Left, false);
+            Pose();
+        }
+
+        /// <summary>Lets go of a <see cref="Drive"/>: it settles (or springs back) as after a hand.</summary>
+        public void EndDrive()
+        {
+            if (!_driven) return;
+            _driven = false;
+            if (_holder >= 0) return;
+            int before = _rule.Index;
+            _rule.Release();
+            Detents(before, Hand.Left, false);
+        }
+
         /// <summary>Seconds held at the spring position (START) this time.</summary>
         public float HeldAtSpring => Rule.HeldSeconds;
 
@@ -121,6 +155,7 @@ namespace IronLiturgy.Mech
             Init();
             if (_holder >= 0 && _holder != (int)hand) return false;
             _holder = (int)hand;
+            _driven = false;   // a hand takes it from the demo where the demo had it
             _grabLocal = Local(handRotation);
             _base = _rule.Angle;
             return true;
