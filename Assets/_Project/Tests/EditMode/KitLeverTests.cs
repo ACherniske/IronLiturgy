@@ -159,6 +159,20 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void KitLever_ScaledUp_LiftIsInWorldMetres()
+        {
+            // The showcase's levers are kit parts at 2x (owner, headset 2026-12-04: the lever felt small).
+            // liftToOpen and liftShown are metres in the world, whatever the part's scale.
+            _root.transform.localScale = Vector3.one * 2f;
+            Assert.IsTrue(_kit.BeginGrab(Hand.Right, At(0f)));
+            _kit.Drag(Hand.Right, At(0.6f, Reach + 0.010f / 2f));
+            Assert.AreEqual(0, _kit.Band, "a 1 cm lift isn't enough, at any size");
+            _kit.Drag(Hand.Right, At(0.6f, Reach + 0.016f / 2f));
+            Assert.AreEqual(1, _kit.Band, "lifted 1.6 cm in the world: over the gate");
+            Assert.AreEqual(0.004f, Vector3.Distance(_lever.position, _lever.parent.TransformPoint(Pivot)), 1e-4f, "and it rises 4 mm in the world");
+        }
+
+        [Test]
         public void KitLever_BackToCutoff_NeedsNoLift_AndTheGateShutsBehindIt()
         {
             _kit.BeginGrab(Hand.Right, At(0f));

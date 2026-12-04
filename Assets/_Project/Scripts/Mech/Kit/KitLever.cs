@@ -89,7 +89,7 @@ namespace IronLiturgy.Mech
             _driven = true;
             _settleTo = float.NaN;
             _value = _rule.Clamp(normalized, lifted);
-            _rise = lifted ? liftShown : 0f;
+            _rise = lifted ? liftShown / WorldPerLocal() : 0f;
             if (_rule.Update(_value, lifted)) Changed(Hand.Left, false);
             Pose();
         }
@@ -194,10 +194,11 @@ namespace IronLiturgy.Mech
             if (!Finite(handWorld)) return;   // a lost hand position doesn't poison the lever (review finding 5)
             Vector3 local = Local(handWorld);
             _arc.Drag(local);
-            float lift = Radius(local) - _grabRadius;
+            float k = WorldPerLocal();
+            float lift = (Radius(local) - _grabRadius) * k;   // metres in the world, at any part scale
             bool lifted = lift >= liftToOpen;
             _value = _rule.Clamp(_arc.Normalized, lifted);
-            _rise = Mathf.Clamp01(lift / liftToOpen) * liftShown;
+            _rise = Mathf.Clamp01(lift / liftToOpen) * liftShown / k;   // posed in the lever's parent's units
             if (_rule.Update(_value, lifted)) Changed(hand, true);
             Pose();
         }
@@ -237,6 +238,13 @@ namespace IronLiturgy.Mech
 
         static bool Finite(Vector3 v) =>
             !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));
+
+        // World metres per unit of the lever's parent (a kit part scaled up in a scene: uniform).
+        float WorldPerLocal()
+        {
+            float k = lever != null && lever.parent != null ? Mathf.Abs(lever.parent.lossyScale.y) : 1f;
+            return k > 1e-6f ? k : 1f;
+        }
 
         static float Radius(Vector3 local) => Mathf.Sqrt(local.y * local.y + local.z * local.z);
 
