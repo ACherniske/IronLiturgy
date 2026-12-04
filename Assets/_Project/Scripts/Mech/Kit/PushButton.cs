@@ -10,10 +10,13 @@ namespace IronLiturgy.Mech
     /// don't count) drives a <see cref="PressRule"/>: one click at 3 mm with a click sound and a pulse,
     /// re-armed above 1.5 mm. With two fingertips over it, the deeper one presses it, so a second hand
     /// can't click it again while the first holds it down (review focus 1). Momentary or latching; an
-    /// optional <see cref="KitLamp"/> lights while it is down. A paused frame (dt 0) changes nothing.
+    /// optional <see cref="KitLamp"/> lights while it is down. A finger can go through the panel: one that
+    /// has (or is under the panel beside the cap) can't press it again until it's been back above the
+    /// cap's top, so it clicks once, not again on the way out. A paused frame (dt 0) changes nothing.
     /// </summary>
     public class PushButton : MonoBehaviour
     {
+        const float Travel = 0.004f;   // the cap's travel: it stands this proud of the panel
         [Tooltip("The moving cap; its origin at its rest top face, authored at rest.")]
         [SerializeField] Transform cap;
         [SerializeField] Fingertips fingertips;
@@ -38,6 +41,7 @@ namespace IronLiturgy.Mech
         Vector3 _rest;
         AudioClip _click;
         int _touching = -1;   // the hand whose fingertip is over the cap, -1 none
+        readonly bool[] _armed = { true, true };   // each hand: above the cap since it last went through the panel
         bool _ready;
 
         public bool IsDown => _rule != null && _rule.IsDown;
@@ -68,7 +72,7 @@ namespace IronLiturgy.Mech
         {
             if (_ready || cap == null) return;
             _ready = true;
-            _rule = new PressRule(latching);
+            _rule = new PressRule(latching, Travel);
             _rest = cap.localPosition;
             if (sound == null && Application.isPlaying)
             {
@@ -98,7 +102,10 @@ namespace IronLiturgy.Mech
                 Vector3 p = cap.parent != null ? cap.parent.InverseTransformPoint(world) : world;
                 p -= _rest;
                 float d = -p.y;
-                if (Mathf.Abs(p.x) > halfSize.x || Mathf.Abs(p.z) > halfSize.y || d < -hover || d > reach) continue;
+                bool over = Mathf.Abs(p.x) <= halfSize.x && Mathf.Abs(p.z) <= halfSize.y;
+                if (d <= 0f) _armed[h] = true;                          // above the cap's top
+                else if (d > reach || (!over && d > Travel)) _armed[h] = false;   // through the panel, or in it beside the cap
+                if (!_armed[h] || !over || d < -hover || d > reach) continue;
                 if (hand < 0 || d > depth)
                 {
                     depth = d;

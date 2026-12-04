@@ -75,6 +75,60 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(2, _presses, "a new press clicks");
         }
 
+        // The owner, 2026-12-04: a finger can go through the panel, so a button clicked once going
+        // in and again coming back out. A hand presses only after it's been above the cap since it
+        // last went through; under the panel, it can't press from beside or below either.
+        [Test]
+        public void PushButton_ThroughThePanelAndBack_OneClick()
+        {
+            float[] path = { -0.01f, 0.004f, 0.02f, 0.04f, 0.02f, 0.004f, 0.001f, -0.01f };
+            foreach (float d in path)
+            {
+                _right.position = At(d);
+                _button.Tick(1f / 72f);
+            }
+
+            Assert.AreEqual(1, _presses, "in and back out through the panel: one click");
+            Assert.IsFalse(_button.IsDown, "and up again");
+            _right.position = At(0.004f);
+            _button.Tick(1f / 72f);
+            Assert.AreEqual(2, _presses, "back over it, a new press clicks");
+
+            _right.position = At(0.06f);                // through the panel again
+            _button.Tick(1f / 72f);
+            _right.position = _cap.parent.TransformPoint(new Vector3(0.02f, 0.0105f - 0.008f, 0.004f));   // beside the cap, in the panel
+            _button.Tick(1f / 72f);
+            _right.position = At(0.004f);               // slid across under it
+            _button.Tick(1f / 72f);
+            Assert.AreEqual(2, _presses, "no click from under the panel");
+            Assert.IsFalse(_button.Touched, "and it isn't touching it");
+        }
+
+        [Test]
+        public void PushButton_IntoThePanelBesideIt_SlidUnder_NoClick()
+        {
+            Vector3 Beside(float depth) => _cap.parent.TransformPoint(new Vector3(0.02f, 0.0105f - depth, 0.004f));
+            _right.position = Beside(-0.01f);           // above, off to the side
+            _button.Tick(1f / 72f);
+            _right.position = Beside(0.008f);           // down into the panel beside the cap
+            _button.Tick(1f / 72f);
+            _right.position = At(0.004f);               // slid across under it
+            _button.Tick(1f / 72f);
+            Assert.AreEqual(0, _presses, "no click from inside the panel");
+        }
+
+        // The cap stands proud of the panel: a finger coming in from the side just under its top is in
+        // the air beside it, and still presses.
+        [Test]
+        public void PushButton_FromTheSide_BesideTheCapTop_StillPresses()
+        {
+            _right.position = _cap.parent.TransformPoint(new Vector3(0.02f, 0.0105f - 0.002f, 0.004f));
+            _button.Tick(1f / 72f);
+            _right.position = At(0.004f);
+            _button.Tick(1f / 72f);
+            Assert.AreEqual(1, _presses, "slid on from the side and pressed: a click");
+        }
+
         [Test]
         public void PushButton_ZeroDt_ChangesNothing()
         {
