@@ -162,14 +162,44 @@ namespace IronLiturgy.Tests
         public void KitLever_ScaledUp_LiftIsInWorldMetres()
         {
             // The showcase's levers are kit parts at 2x (owner, headset 2026-12-04: the lever felt small).
-            // liftToOpen and liftShown are metres in the world, whatever the part's scale.
+            // liftToOpen is the hand's lift in world metres, whatever the part's scale; liftShown is the
+            // model's own (its pawl must clear its gate tooth at any size).
             _root.transform.localScale = Vector3.one * 2f;
             Assert.IsTrue(_kit.BeginGrab(Hand.Right, At(0f)));
             _kit.Drag(Hand.Right, At(0.6f, Reach + 0.010f / 2f));
             Assert.AreEqual(0, _kit.Band, "a 1 cm lift isn't enough, at any size");
             _kit.Drag(Hand.Right, At(0.6f, Reach + 0.016f / 2f));
             Assert.AreEqual(1, _kit.Band, "lifted 1.6 cm in the world: over the gate");
-            Assert.AreEqual(0.004f, Vector3.Distance(_lever.position, _lever.parent.TransformPoint(Pivot)), 1e-4f, "and it rises 4 mm in the world");
+            Assert.AreEqual(0.004f, Vector3.Distance(_lever.localPosition, Pivot), 1e-4f, "and it rises the model's 4 mm (8 in the world): its pawl clears the tooth");
+        }
+
+        [Test]
+        public void KitLever_BackToCutoffUnlifted_ThePawlRidesOverTheTooth()
+        {
+            // Owner, headset 2026-12-04: pulled back unlifted, the lever went through the gate tooth. Back
+            // to CUTOFF needs no lift (the rule), so the pawl rides up over the tooth (between the gate and
+            // IDLE) and drops behind it.
+            _kit.BeginGrab(Hand.Right, At(0f));
+            _kit.Drag(Hand.Right, At(0.6f, Reach + 0.02f));
+            _kit.Drag(Hand.Right, At(0.6f));                    // past the gate, the lift let go
+            Assert.AreEqual(0f, Vector3.Distance(_lever.localPosition, Pivot), 1e-5f, "past the tooth: down");
+            _kit.Drag(Hand.Right, At(0.30f));
+            Assert.AreEqual(0f, Vector3.Distance(_lever.localPosition, Pivot), 1e-5f, "at IDLE, just past the tooth's front: down");
+            _kit.Drag(Hand.Right, At(0.225f));
+            Assert.AreEqual(0.004f, Vector3.Distance(_lever.localPosition, Pivot), 1e-4f, "on the tooth: up over it");
+            _kit.Drag(Hand.Right, At(0.15f));
+            Assert.AreEqual(0f, Vector3.Distance(_lever.localPosition, Pivot), 1e-5f, "at the gate, behind it: down again");
+            _kit.Drag(Hand.Right, At(0f));
+            Assert.AreEqual(0, _kit.Band, "and back in CUTOFF");
+        }
+
+        [Test]
+        public void KitLever_HeldAtTheGateFromCutoff_StaysDown()
+        {
+            _kit.BeginGrab(Hand.Right, At(0f));
+            _kit.Drag(Hand.Right, At(0.6f));                    // unlifted: stopped at the gate by the tooth's back
+            Assert.AreEqual(0.15f, _kit.Normalized, 1e-3f);
+            Assert.AreEqual(0f, Vector3.Distance(_lever.localPosition, Pivot), 1e-5f, "the pawl against the tooth, not over it");
         }
 
         [Test]
@@ -208,11 +238,12 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(0, _kit.Band);
             _kit.EndGrab(Hand.Right);
             Assert.AreEqual(1, _kit.Band, "reports IDLE at once");
-            Assert.AreEqual(0f, Vector3.Distance(_lever.localPosition, Pivot), 1e-5f, "and drops back on its pivot");
+            Assert.AreEqual(0.004f, Vector3.Distance(_lever.localPosition, Pivot), 1e-4f, "let go on the tooth: still up over it");
             Assert.AreEqual(1, _changes);
             for (int i = 0; i < 30; i++) _kit.Tick(1f / 72f);
             Assert.AreEqual(0.3f, _kit.Normalized, 1e-3f, "dropped on to the IDLE stop");
             Assert.AreEqual(0.3f, TopAt(), 1e-3f);
+            Assert.AreEqual(0f, Vector3.Distance(_lever.localPosition, Pivot), 1e-5f, "off the tooth: back down on its pivot");
             Assert.AreEqual(1, _changes, "once");
         }
 

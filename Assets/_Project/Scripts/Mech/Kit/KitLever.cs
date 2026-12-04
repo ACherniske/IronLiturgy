@@ -34,7 +34,7 @@ namespace IronLiturgy.Mech
         [SerializeField] float gateEdge = 0.15f;
         [Tooltip("How far the hand must lift along the lever to open the gate, metres.")]
         [SerializeField] float liftToOpen = 0.015f;
-        [Tooltip("How far the lever itself rises with the lift, metres.")]
+        [Tooltip("How far the lever itself rises with the lift, in the part's own metres (its pawl clears the gate tooth at any scale).")]
         [SerializeField] float liftShown = 0.004f;
         [Tooltip("Settling speed when let go, travel per second.")]
         [SerializeField] float settleSpeed = 2f;
@@ -89,7 +89,7 @@ namespace IronLiturgy.Mech
             _driven = true;
             _settleTo = float.NaN;
             _value = _rule.Clamp(normalized, lifted);
-            _rise = lifted ? liftShown / WorldPerLocal() : 0f;
+            _rise = lifted ? liftShown : 0f;
             if (_rule.Update(_value, lifted)) Changed(Hand.Left, false);
             Pose();
         }
@@ -198,7 +198,7 @@ namespace IronLiturgy.Mech
             float lift = (Radius(local) - _grabRadius) * k;   // metres in the world, at any part scale
             bool lifted = lift >= liftToOpen;
             _value = _rule.Clamp(_arc.Normalized, lifted);
-            _rise = Mathf.Clamp01(lift / liftToOpen) * liftShown / k;   // posed in the lever's parent's units
+            _rise = Mathf.Clamp01(lift / liftToOpen) * liftShown;   // the model's own: its pawl clears its tooth at any size
             if (_rule.Update(_value, lifted)) Changed(hand, true);
             Pose();
         }
@@ -239,6 +239,17 @@ namespace IronLiturgy.Mech
         static bool Finite(Vector3 v) =>
             !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));
 
+        // The gate tooth fills the travel between the gate and the band above it (IDLE): there the pawl
+        // must be up over it. Lifted it is; brought back unlifted (no lift needed back to CUTOFF) it rides
+        // up the tooth's front and drops behind it at the gate (owner, headset: it went through the tooth).
+        float OverTooth(float n)
+        {
+            float lo = gateEdge, hi = bandEdges.Length > 1 ? bandEdges[1] : gateEdge;
+            if (!(n > lo && n < hi)) return 0f;
+            const float Ramp = 0.02f;
+            return liftShown * Mathf.Min(Mathf.Clamp01((n - lo) / Ramp), Mathf.Clamp01((hi - n) / Ramp));
+        }
+
         // World metres per unit of the lever's parent (a kit part scaled up in a scene: uniform).
         float WorldPerLocal()
         {
@@ -257,13 +268,15 @@ namespace IronLiturgy.Mech
 
         void Pose()
         {
-            if (lever == null || (_value == _posedValue && _rise == _posedRise)) return;   // unchanged: don't make the collider re-sync
+            if (lever == null) return;
+            float rise = Mathf.Max(_rise, OverTooth(_value));
+            if (_value == _posedValue && rise == _posedRise) return;   // unchanged: don't make the collider re-sync
             _posedValue = _value;
-            _posedRise = _rise;
+            _posedRise = rise;
             float a = Mathf.Lerp(-maxAngle, maxAngle, _value);
             Quaternion r = leverRest * Quaternion.Euler(-a, 0f, 0f);
             lever.localRotation = r;
-            lever.localPosition = leverRestPosition + r * (Vector3.up * _rise);
+            lever.localPosition = leverRestPosition + r * (Vector3.up * rise);
         }
 
         // ---- XRI ---------------------------------------------------------------------------------
