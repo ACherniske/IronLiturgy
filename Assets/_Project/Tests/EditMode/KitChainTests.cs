@@ -138,6 +138,57 @@ namespace IronLiturgy.Tests
             Assert.That(Vector3.Distance(_handle.position, hand), Is.LessThan(0.001f), "the handle in the hand");
         }
 
+        // The owner, 2026-12-04, third pass: a free hand lifted up into the chain made it spasm. Resting
+        // under it, tracking jitter moved the hand away from a link now and then, which the knock took
+        // for the hand having gone past it and threw the link round the hand's side. At the showcase's
+        // 2x, a hand pushed up under the handle and held there jittering 1 mm: the chain rests on it.
+        [Test]
+        public void Chain_HandRestingUnderIt_Jittering_HangsCalm()
+        {
+            _root.transform.localScale = Vector3.one * 2f;
+            _chain.Bind(null, _links, _handle, Vector3.zero);
+            var rnd = new System.Random(5);
+            var last = new Vector3[7];
+            float most = 0f;
+            for (int t = 0; t < 360; t++)
+            {
+                Vector3 hand = t < 36
+                    ? W(Vector3.Lerp(new Vector3(0.002f, -0.092f, 0f), new Vector3(0.002f, -0.0445f, 0f), t / 36f))
+                    : W(new Vector3(0.002f, -0.0445f, 0f)) + new Vector3((float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f) * 0.002f;
+                _chain.HandAt(0, hand);
+                _chain.Tick(Dt, false, 0f);
+                for (int i = 0; i < 7; i++)
+                {
+                    Vector3 p = i < 6 ? _links[i].position : _handle.position;
+                    if (t >= 144) most = Mathf.Max(most, (p - last[i]).magnitude);
+                    last[i] = p;
+                }
+            }
+
+            Assert.That(most, Is.LessThan(0.005f), "resting on a jittering hand, no link jumps");
+        }
+
+        // ... and pulled taut and let go, the handle jiggled: the pull springing back yanked the chain up
+        // by its first link, and the handle at the end of it flopped about. It's reeled in along its line.
+        [Test]
+        public void Chain_PulledTautAndLetGo_HandleStaysInLineAsItSpringsBack()
+        {
+            _root.transform.localScale = Vector3.one * 2f;
+            _chain.Bind(null, _links, _handle, Vector3.zero);
+            Vector3 dir = Quaternion.AngleAxis(20f, Vector3.forward) * Vector3.down;
+            float travel = 0.015f;
+            for (int t = 0; t < 36; t++) _chain.Tick(Dt, true, travel, W(dir * (0.042f + travel)));
+            float most = 0f;
+            for (int t = 0; t < 216; t++)
+            {
+                travel = Mathf.Max(0f, travel - 0.25f * Dt);   // the showcase chain's spring-back
+                _chain.Tick(Dt, false, travel);
+                most = Mathf.Max(most, Bend(_links[5], _handle, 5));
+            }
+
+            Assert.That(most, Is.LessThan(40f), "the handle swings in line with the chain, not flopping on it");
+        }
+
         [Test]
         public void Chain_SteadyLetGo_NoSwing()
         {

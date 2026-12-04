@@ -17,9 +17,11 @@ namespace IronLiturgy.Mech
     /// <see cref="handle"/> holds it in the hand: the chain runs taut from the guide to the hand when the
     /// hand is as far as the chain is long, and hangs slack between them when it's nearer; the pull (on
     /// the <see cref="PullHandle"/>) is the hand's distance from the guide's mouth, so it can be pulled
-    /// aslant. Let go, the chain carries on as the hand left it. Pulled from code (the demo), it runs
-    /// straight down. <see cref="onPulled"/> passes the handle's on. The seams for the tests are the two
-    /// Ticks and <see cref="HandAt"/>; LateUpdate feeds them from the pull handle and the rig's hands.
+    /// aslant. Let go, the chain carries on as the hand left it, and as the pull springs back the chain
+    /// is reeled in through the guide along its own line (not yanked up by its first link). Pulled from
+    /// code (the demo), it runs straight down. <see cref="onPulled"/> passes the handle's on. The seams
+    /// for the tests are the two Ticks and <see cref="HandAt"/>; LateUpdate feeds them from the pull
+    /// handle and the rig's hands.
     /// </summary>
     public class ChainPull : MonoBehaviour
     {
@@ -52,7 +54,18 @@ namespace IronLiturgy.Mech
         float[] _down;          // each point's way down the chain from the guide's mouth at rest, the parent's units (<= 0: in the guide)
         float[] _span;          // each point to the next, the parent's units
         Vector3 _lastMouth;
+        float _travel;          // the last frame's pull, the parent's units
         bool _placed;
+
+        // Scratch for a sub-step: each hand's ball and its velocity, and the chain's line for reeling
+        // it in or out.
+        readonly Vector3[] _ball = new Vector3[2];
+        readonly Vector3[] _ballV = new Vector3[2];
+        readonly Vector3[] _ballFrom = new Vector3[2];   // where it was the sub-step before
+        readonly bool[] _ballOn = new bool[2];
+        float[] _arcS;
+        Vector3[] _arcP;
+        Vector3[] _reeled;
         bool _listening;
         bool _ready;
 
@@ -124,6 +137,9 @@ namespace IronLiturgy.Mech
             _old = new Vector3[count];
             _down = new float[count];
             _span = new float[count - 1];
+            _arcS = new float[count + 1];
+            _arcP = new Vector3[count + 1];
+            _reeled = new Vector3[count];
             for (int i = 0; i < n; i++) _down[i] = pivot.y - restPositions[i].y;
             float foot = n > 1 ? Mathf.Max(0.005f, restPositions[n - 2].y - restPositions[n - 1].y) : 0.01f;   // the handle as long as a link
             _down[n] = _down[n - 1] + foot;
@@ -228,8 +244,11 @@ namespace IronLiturgy.Mech
             }
             else
             {
+                Reel(travel, mouth, axis, k);
                 Simulate(dt, held, hand, mouth, axis, travel, k, frame);
             }
+
+            _travel = travel;
 
             for (int s = 0; s < 2; s++)
             {
@@ -287,42 +306,111 @@ namespace IronLiturgy.Mech
                     _p[i] += v + g * (h * h);
                 }
 
-                Knock(dt, h, step / (float)steps);
-                for (int it = 0; it < Iterations; it++) Lengths(held, hand, mouth, axis, travel, k, frame);
+                Balls(dt, step / (float)steps, (step - 1) / (float)steps);
+                Collide(held, travel);
+                for (int it = 0; it < Iterations; it++) Lengths(held, hand, mouth, axis, travel, k, frame);   // last: the chain stays joined
                 LimitSpeed(h);
             }
         }
 
-        // Each free hand a ball moving from where it was to where it is: a point inside it goes to its
-        // surface, leaving no slower than the ball's own speed that way (and no faster).
-        void Knock(float dt, float h, float along)
+        // Each free hand a ball moving from where it was to where it is, at this sub-step.
+        void Balls(float dt, float along, float from)
         {
             for (int s = 0; s < 2; s++)
             {
+                _ballOn[s] = false;
                 if (!_handFresh[s] || !_handHadLast[s]) continue;
                 Vector3 v = (_handNow[s] - _handLast[s]) / dt;
-                if (v.magnitude > MaxHandSpeed) continue;
-                Vector3 c = Vector3.Lerp(_handLast[s], _handNow[s], along);
+                if (v.magnitude > MaxHandSpeed) continue;   // a tracking jump, not a hand
+                _ballOn[s] = true;
+                _ballV[s] = v;
+                _ball[s] = Vector3.Lerp(_handLast[s], _handNow[s], along);
+                _ballFrom[s] = Vector3.Lerp(_handLast[s], _handNow[s], from);
+            }
+        }
+
+        // A free point inside a ball goes out to its surface, straight out from its centre; the length
+        // passes after it keep the chain joined (where it can't give way it rests a little in the hand).
+        void Collide(bool held, float travel)
+        {
+            for (int s = 0; s < 2; s++)
+            {
+                if (!_ballOn[s]) continue;
+                Vector3 c = _ball[s];
                 for (int i = 0; i < Count; i++)
                 {
+                    if (_down[i] + travel <= 0f || (held && i == Hand)) continue;
                     Vector3 off = _p[i] - c;
                     float d = off.magnitude;
                     if (d >= Reach) continue;
-                    Vector3 n = d > 1e-6f ? off / d : (v.sqrMagnitude > 1e-12f ? v.normalized : Vector3.right);
-                    if (v.sqrMagnitude > 1e-6f && Vector3.Dot(n, v) < 0f)
+                    Vector3 v = _ballV[s];
+                    Vector3 n;
+                    if (d > 1e-6f) n = off / d;
+                    else
                     {
-                        // Overtaken (the chain can't keep ahead of the hand): it slides round the hand's
-                        // side, never out of its back.
-                        Vector3 side = Vector3.ProjectOnPlane(off, v);
-                        n = side.sqrMagnitude > 1e-12f ? side.normalized : Vector3.down;
+                        Vector3 back = _old[i] - c;
+                        n = back.sqrMagnitude > 1e-12f ? back.normalized : Vector3.down;
                     }
 
-                    Vector3 vel = (_p[i] - _old[i]) / h;
+                    if (v.sqrMagnitude > 1e-6f && Vector3.Dot(n, v) < 0f && (d < Reach * 0.8f || Vector3.Dot(_p[i] - _ballFrom[s], v) > 0f))
+                    {
+                        // Overtaken (the hand's centre went past it this sub-step, or it's deep in the
+                        // hand: the chain couldn't keep ahead): it slides round the hand's side, never out
+                        // of its back. A point at the surface the hand is only moving away from (a hand
+                        // resting under the chain, jittering) just rests on it. Dead behind, round the
+                        // side it came from, else a fixed side.
+                        Vector3 side = Vector3.ProjectOnPlane(off, v);
+                        if (side.sqrMagnitude < 1e-10f) side = Vector3.ProjectOnPlane(_old[i] - c, v);
+                        if (side.sqrMagnitude < 1e-10f) side = Vector3.ProjectOnPlane(Vector3.Cross(v, Vector3.forward).sqrMagnitude > 1e-12f ? Vector3.Cross(v, Vector3.forward) : Vector3.right, v);
+                        n = side.normalized;
+                    }
+
                     _p[i] = c + n * Reach;
-                    float own = Vector3.Dot(vel, n), push = Vector3.Dot(v, n);
-                    if (own < push) vel += (push - own) * n;
-                    _old[i] = _p[i] - vel * h;
                 }
+            }
+        }
+
+        // The pull changed (it springs back once let go): the chain slides in or out through the guide
+        // along its own line, keeping its shape and its swing, rather than being yanked by its first link.
+        void Reel(float travel, Vector3 mouth, Vector3 axis, float k)
+        {
+            float shift = travel - _travel;
+            if (Mathf.Abs(shift) < 1e-7f) return;
+            // The line as it is: the mouth, then each point out of the guide at its way down the chain.
+            int n = 0;
+            _arcS[n] = 0f;
+            _arcP[n++] = mouth;
+            for (int i = 0; i < Count; i++)
+            {
+                float d = (_down[i] + _travel) * k;
+                if (d <= 0f) continue;
+                _arcS[n] = d;
+                _arcP[n++] = _p[i];
+            }
+
+            for (int i = 0; i < Count; i++)
+            {
+                float d = (_down[i] + travel) * k;
+                _reeled[i] = _p[i];
+                if (d <= 0f) continue;   // in the guide: Lengths holds it there
+                if (n < 2)
+                {
+                    _reeled[i] = mouth + axis * d;
+                    continue;
+                }
+
+                int j = 1;
+                while (j < n - 1 && _arcS[j] < d) j++;
+                float a = _arcS[j - 1], b = _arcS[j];
+                float t = b - a > 1e-9f ? (d - a) / (b - a) : 0f;   // past the end: on along the last link
+                _reeled[i] = _arcP[j - 1] + (_arcP[j] - _arcP[j - 1]) * t;
+            }
+
+            for (int i = 0; i < Count; i++)
+            {
+                Vector3 move = _reeled[i] - _p[i];
+                _p[i] += move;
+                _old[i] += move;
             }
         }
 
@@ -412,6 +500,7 @@ namespace IronLiturgy.Mech
             }
 
             _lastMouth = frame.TransformPoint(pivot);
+            _travel = travel;
             _placed = true;
         }
 
