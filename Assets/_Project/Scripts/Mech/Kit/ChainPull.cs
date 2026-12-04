@@ -25,6 +25,7 @@ namespace IronLiturgy.Mech
     {
         const float MaxTilt = 1.2f;         // radians from the guide: the chain stops short of swinging up into the bracket
         const float Reach = 0.035f;         // metres in the world: the hand's ball
+        const float HeldBy = 2f * Reach;    // metres: a free hand this near the holding hand is the holding hand
         const float MaxHandSpeed = 8f;      // metres a second: faster is a tracking jump, not a hand
         const float MaxSpeed = 6f;          // metres a second: no link moves faster
         const float MaxStep = 1f / 240f;    // the longest sub-step, seconds
@@ -167,6 +168,7 @@ namespace IronLiturgy.Mech
             foreach (var i in _interactors)
             {
                 if (i is XRRayInteractor || !(i is XRBaseInputInteractor hand) || !hand.isActiveAndEnabled) continue;
+                if (hand.IsSelecting(pull)) continue;   // the hand holding the handle isn't a ball knocking it
                 if (hand.handedness == InteractorHandedness.Left && !left) { left = true; HandAt(0, hand.transform.position); }
                 else if (hand.handedness == InteractorHandedness.Right && !right) { right = true; HandAt(1, hand.transform.position); }
             }
@@ -207,6 +209,14 @@ namespace IronLiturgy.Mech
             _lastMouth = mouth;
             float k = WorldPerLocal(frame);
             Vector3 axis = frame.TransformDirection(Vector3.down).normalized;
+
+            if (held && hasHand && Finite(hand))
+            {
+                // A free hand at the holding hand is that hand: its ball would shove the links beside
+                // the handle out while their lengths pull them back, every sub-step (the owner's spasm).
+                for (int s = 0; s < 2; s++)
+                    if (_handFresh[s] && (_handNow[s] - hand).sqrMagnitude < HeldBy * HeldBy) _handFresh[s] = false;
+            }
 
             if (held && (!hasHand || !Finite(hand)))
             {

@@ -111,6 +111,33 @@ namespace IronLiturgy.Tests
             Assert.That(Vector3.Distance(_handle.position, W(new Vector3(0.01f, -0.02f, 0f))), Is.LessThan(0.001f), "the handle stays in the hand");
         }
 
+        // The owner, 2026-12-04: held slack, the chain spasmed. The hand holding the handle was also
+        // fed in as a free hand, so its ball kept shoving the links beside the handle out while their
+        // lengths pulled them back. Held slack and still, at the showcase's 2x, it settles.
+        [Test]
+        public void Chain_HeldSlack_ItsOwnHandDoesNotKnockIt()
+        {
+            _root.transform.localScale = Vector3.one * 2f;
+            _chain.Bind(null, _links, _handle, Vector3.zero);
+            Vector3 hand = W(new Vector3(0.01f, -0.02f, 0f));
+            var last = new Vector3[7];
+            float most = 0f;
+            for (int t = 0; t < 150; t++)
+            {
+                _chain.HandAt(1, hand);                 // the rig feeds every hand, the holding one too
+                _chain.Tick(Dt, true, 0f, hand);
+                for (int i = 0; i < 7; i++)
+                {
+                    Vector3 p = i < 6 ? _links[i].position : _handle.position;
+                    if (t >= 120) most = Mathf.Max(most, (p - last[i]).magnitude);
+                    last[i] = p;
+                }
+            }
+
+            Assert.That(most, Is.LessThan(0.0005f), "held slack and still, the chain hangs still in the hand");
+            Assert.That(Vector3.Distance(_handle.position, hand), Is.LessThan(0.001f), "the handle in the hand");
+        }
+
         [Test]
         public void Chain_SteadyLetGo_NoSwing()
         {
