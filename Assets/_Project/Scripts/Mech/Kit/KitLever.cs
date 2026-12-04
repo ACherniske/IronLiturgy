@@ -157,6 +157,7 @@ namespace IronLiturgy.Mech
         {
             Init();
             if (_holder != (int)hand) return;
+            if (!Finite(handWorld)) return;   // a lost hand position doesn't poison the lever (review finding 5)
             Vector3 local = Local(handWorld);
             _arc.Drag(local);
             float lift = Radius(local) - _grabRadius;
@@ -199,6 +200,9 @@ namespace IronLiturgy.Mech
             p.z = -p.z;
             return p;
         }
+
+        static bool Finite(Vector3 v) =>
+            !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));
 
         static float Radius(Vector3 local) => Mathf.Sqrt(local.y * local.y + local.z * local.z);
 

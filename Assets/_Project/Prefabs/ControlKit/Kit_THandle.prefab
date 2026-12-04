@@ -115,6 +115,7 @@ MonoBehaviour:
   rearmBelow: 0.2
   latching: 1
   latchAt: 0.8
+  oneHand: 1
   onPulled:
     m_PersistentCalls:
       m_Calls: []

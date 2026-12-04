@@ -30,7 +30,13 @@ namespace IronLiturgy.Mech
         bool _ready;
 
         /// <summary>The reading the needle heads for, 0..1 (beyond that it rests on a stop).</summary>
-        public float Target { get; set; }
+        public float Target
+        {
+            get => float.IsNaN(_target) ? startTarget : _target;
+            set => _target = value;
+        }
+
+        float _target = float.NaN;   // NaN until set: the start reading (a reading set before Awake is kept)
 
         /// <summary>Where the needle points now, 0..1.</summary>
         public float Reading
@@ -67,7 +73,6 @@ namespace IronLiturgy.Mech
             if (_ready) return;
             _ready = true;
             _spring = new NeedleSpring();
-            Target = startTarget;
             _posed = float.NaN;
             if (!hasRest && needle != null)
             {

@@ -51,6 +51,7 @@ namespace IronLiturgy.Core
         /// <summary>Follow the hand while grabbed; the handle stops at rest and at full travel.</summary>
         public void Drag(float handY)
         {
+            if (float.IsNaN(handY) || float.IsInfinity(handY)) return;   // a lost hand position (review finding 5)
             Travel = Math.Min(Math.Max(_grabRef - handY, 0f), MaxTravel);
             if (IsLatched && Pull01 < LatchAt - 0.1f) IsLatched = false;   // pushed back: unlatched
         }

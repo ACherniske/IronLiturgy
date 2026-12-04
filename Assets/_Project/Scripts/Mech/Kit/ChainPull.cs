@@ -32,8 +32,7 @@ namespace IronLiturgy.Mech
         float _lastTravel;
         float _speed;
         bool _wasHeld;
-        float _posedTravel = float.NaN;
-        float _posedAngle = float.NaN;
+        float _angle;   // the swing the chain was last posed at, radians
         bool _listening;
         bool _ready;
 
@@ -83,7 +82,7 @@ namespace IronLiturgy.Mech
             _lastTravel = 0f;
             _speed = 0f;
             _wasHeld = false;
-            _posedTravel = _posedAngle = float.NaN;
+            _angle = 0f;
             if (Application.isPlaying && pull != null && !_listening)
             {
                 pull.onPulled.AddListener(Relay);
@@ -107,11 +106,17 @@ namespace IronLiturgy.Mech
         }
 
         /// <summary>One frame: the handle is <paramref name="held"/> or not, pulled <paramref name="travel"/>
-        /// metres. A paused frame (dt 0) changes nothing.</summary>
+        /// metres. A paused frame (dt 0) moves nothing on its own, but still poses the chain where it is:
+        /// the pull handle poses the handle every frame, paused or not (review finding 2).</summary>
         public void Tick(float dt, bool held, float travel)
         {
             Init();
-            if (!(dt > 0f)) return;
+            if (!(dt > 0f))
+            {
+                Pose(travel, _angle);   // the swing it had: a grab or let-go waits for time to run
+                return;
+            }
+
             if (held)
             {
                 if (!_wasHeld) _swing.Stop();
@@ -125,15 +130,14 @@ namespace IronLiturgy.Mech
 
             _wasHeld = held;
             _lastTravel = travel;
-            float angle = held ? 0f : _swing.Update(dt);
-            Pose(travel, angle);
+            _angle = held ? 0f : _swing.Update(dt);
+            Pose(travel, _angle);
         }
 
         void Pose(float travel, float angle)
         {
-            if (restPositions == null || (travel == _posedTravel && angle == _posedAngle)) return;
-            _posedTravel = travel;
-            _posedAngle = angle;
+            // Every frame, not only on a change: the pull handle writes the handle's position too.
+            if (restPositions == null) return;
             Quaternion r = Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.right);
             for (int i = 0; i < restPositions.Length; i++)
             {

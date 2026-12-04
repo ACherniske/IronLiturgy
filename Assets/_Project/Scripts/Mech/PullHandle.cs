@@ -31,6 +31,9 @@ namespace IronLiturgy.Mech
         [Tooltip("Where the latch catches, a fraction of full travel.")]
         [SerializeField] float latchAt = 0.8f;
 
+        [Tooltip("Only the hand holding it can have it: the other hand can't take it over (the kit's pulls). Off: hand to hand (the cockpit's pulls).")]
+        [SerializeField] bool oneHand;
+
         public UnityEvent onPulled = new UnityEvent();
 
         PullTrigger _pull;
@@ -69,14 +72,20 @@ namespace IronLiturgy.Mech
         {
             base.ProcessInteractable(updatePhase);
 
-            if (updatePhase != XRInteractionUpdateOrder.UpdatePhase.Dynamic)
+            if (updatePhase == XRInteractionUpdateOrder.UpdatePhase.Dynamic)
             {
-                return;
+                Step(Time.deltaTime);
             }
+        }
 
+        /// <summary>One frame: follows the holding hand or springs back, poses the handle, fires
+        /// <see cref="onPulled"/>. XRI calls it each frame; the tests call it directly.</summary>
+        public void Step(float dt)
+        {
+            if (_pull == null) ResetPull();
             bool held = isSelected;
             float handY = held ? LocalHandY(interactorsSelecting[0]) : 0f;
-            bool fired = _pull.Update(held, handY, Time.deltaTime);
+            bool fired = _pull.Update(held, handY, dt);
 
             if (handle != null)
             {
@@ -90,6 +99,10 @@ namespace IronLiturgy.Mech
         }
 
         public override Transform GetAttachTransform(IXRInteractor interactor) => handle;
+
+        /// <summary>With <c>oneHand</c>, only the hand already holding it (review finding 1).</summary>
+        public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
+            base.IsSelectableBy(interactor) && (!oneHand || !isSelected || IsSelected(interactor));
 
         /// <summary>Puts the handle back at rest at once, armed (the chain tab, shown again for the next box).</summary>
         public void ResetPull()

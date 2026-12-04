@@ -9,6 +9,7 @@ namespace IronLiturgy.Core
     {
         readonly PullSlide _slide;
         readonly ThresholdTrigger _trigger;
+        readonly float _fireAt;
 
         /// <param name="maxTravel">Full pull distance, in metres.</param>
         /// <param name="returnSpeed">Spring-back speed once released, in metres per second.</param>
@@ -18,6 +19,7 @@ namespace IronLiturgy.Core
         {
             _slide = new PullSlide(maxTravel, returnSpeed);
             _trigger = new ThresholdTrigger(fireAt, rearmBelow);
+            _fireAt = fireAt;
         }
 
         /// <summary>How far the handle is pulled down, in metres.</summary>
@@ -60,7 +62,9 @@ namespace IronLiturgy.Core
                 _slide.Spring(dt);
             }
 
-            return _trigger.Update(_slide.Pull01);
+            // Latched out counts as pulled, even with the latch short of the fire point (review finding 3).
+            float pulled = _slide.IsLatched && _slide.Pull01 < _fireAt ? _fireAt : _slide.Pull01;
+            return _trigger.Update(pulled);
         }
     }
 }
