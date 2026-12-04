@@ -153,9 +153,25 @@ namespace IronLiturgy.Mech
             return parent.InverseTransformDirection(transform.TransformDirection(Vector3.down));
         }
 
-        float LocalHandY(IXRInteractor interactor)
+        bool _reach;
+        Vector3 _reachFrom;
+
+        /// <summary>Measures the pull as the hand's distance from <paramref name="localPivot"/> (this object's
+        /// frame) instead of how far down it is: a chain pulled aslant from where it leaves its guide.</summary>
+        public void ReachFrom(Vector3 localPivot)
         {
-            return transform.InverseTransformPoint(interactor.GetAttachTransform(this).position).y;
+            _reach = true;
+            _reachFrom = localPivot;
         }
+
+        /// <summary>How far out a hand at <paramref name="worldPoint"/> is, this object's units: down its -Y,
+        /// or away from the pivot set by <see cref="ReachFrom"/>. The pull is how much this grows from the grab.</summary>
+        public float DepthOf(Vector3 worldPoint)
+        {
+            Vector3 p = transform.InverseTransformPoint(worldPoint);
+            return _reach ? Vector3.Distance(p, _reachFrom) : -p.y;
+        }
+
+        float LocalHandY(IXRInteractor interactor) => -DepthOf(interactor.GetAttachTransform(this).position);
     }
 }
