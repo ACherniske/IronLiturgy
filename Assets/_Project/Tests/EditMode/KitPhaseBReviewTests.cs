@@ -138,11 +138,15 @@ namespace IronLiturgy.Tests
             return chain;
         }
 
+        // A hand knocks it at 2 m/s.
         void Swing(ChainPull chain)
         {
-            chain.Tick(Dt, true, 0f);
-            chain.Tick(Dt, true, 1.5f * Dt);
-            chain.Tick(Dt, false, 1.5f * Dt);
+            for (int i = 0; i <= 4; i++)
+            {
+                chain.HandAt(0, _root.transform.TransformPoint(new Vector3(-0.06f + 0.03f * i, -0.02f, 0f)));
+                chain.Tick(Dt, false, 0.015f);
+            }
+
             for (int i = 0; i < 8; i++) chain.Tick(Dt, false, 0.015f);
             Assert.That(Mathf.Abs(chain.Swing), Is.GreaterThan(0.05f), "swinging");
         }

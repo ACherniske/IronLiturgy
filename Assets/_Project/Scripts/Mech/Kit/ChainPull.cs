@@ -6,69 +6,72 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 namespace IronLiturgy.Mech
 {
     /// <summary>
-    /// K10, a chain pull (control kit Task 9; reworked after the owner's headset pass 2026-12-04): the
-    /// chain hangs from where it leaves the bracket's guide (<see cref="pivot"/>) and swings any way
-    /// under gravity, as a pendulum as long as the chain is in the world (so a bigger part swings slower).
-    /// It hangs along the world's down, whatever the mount's tilt. A hand passing through it knocks it the
-    /// way the hand moved; a hand holding the <see cref="handle"/> leads it: the chain points from the guide
-    /// to the hand, and the pull (on the <see cref="PullHandle"/>) is measured along the chain, so it can be
-    /// pulled aslant. Let go, it swings on with the hand's swing, plus a kick from the pull's speed as
-    /// before. Links still inside the guide stay straight. <see cref="onPulled"/> passes the handle's on.
-    /// The seams for the tests are <see cref="Tick(float,bool,float)"/>, its holding-hand overload, and
-    /// <see cref="HandAt"/>; LateUpdate feeds them from the pull handle and the rig's hands.
+    /// K10, a chain pull (control kit Task 9; reworked after the owner's headset passes of 2026-12-04):
+    /// a real chain. Every link's top joint, the handle's and the handle's foot are points in the world,
+    /// each a link's length from the next (Verlet, several sub-steps a frame): they fall under the
+    /// world's gravity, so the chain hangs straight down whatever the mount's tilt, swings slower the
+    /// bigger it is, and bends at every joint as it swings. Links still inside the bracket's guide are
+    /// held in it; the first one out hangs from the guide's mouth (<see cref="pivot"/>), and nothing
+    /// swings up past <see cref="MaxTilt"/> from the guide. A free hand is a moving ball the chain is
+    /// knocked aside by (never flung: a hit leaves a link at most as fast as the hand). A hand holding the
+    /// <see cref="handle"/> holds it in the hand: the chain runs taut from the guide to the hand when the
+    /// hand is as far as the chain is long, and hangs slack between them when it's nearer; the pull (on
+    /// the <see cref="PullHandle"/>) is the hand's distance from the guide's mouth, so it can be pulled
+    /// aslant. Let go, the chain carries on as the hand left it. Pulled from code (the demo), it runs
+    /// straight down. <see cref="onPulled"/> passes the handle's on. The seams for the tests are the two
+    /// Ticks and <see cref="HandAt"/>; LateUpdate feeds them from the pull handle and the rig's hands.
     /// </summary>
     public class ChainPull : MonoBehaviour
     {
-        const float MaxTilt = 1.2f;         // radians from the part's down: a held or swung chain stops short of the bracket
-        const float MaxRate = 15f;          // radians a second, from a hand's throw
-        const float MaxKnock = 10f;         // radians a second, from a smack
-        const float Reach = 0.035f;         // metres in the world: how near a hand must pass to touch the chain
+        const float MaxTilt = 1.2f;         // radians from the guide: the chain stops short of swinging up into the bracket
+        const float Reach = 0.035f;         // metres in the world: the hand's ball
         const float MaxHandSpeed = 8f;      // metres a second: faster is a tracking jump, not a hand
+        const float MaxSpeed = 6f;          // metres a second: no link moves faster
+        const float MaxStep = 1f / 240f;    // the longest sub-step, seconds
+        const int MaxSteps = 12;
+        const int Iterations = 6;           // length passes a sub-step
         const float Gravity = 9.81f;
-        const float MaxStep = 0.02f;
 
         [SerializeField] PullHandle pull;
         [Tooltip("Top to bottom; each one's origin at its top joint.")]
         [SerializeField] Transform[] links;
         [SerializeField] Transform handle;
-        [Tooltip("Where the chain leaves the bracket's guide, in the links' parent's frame: the swing's pivot.")]
+        [Tooltip("Where the chain leaves the bracket's guide, in the links' parent's frame.")]
         [SerializeField] Vector3 pivot;
-        [Tooltip("Swing kicked per metre a second of the pull as it's let go, radians a second.")]
-        [SerializeField] float kickPerSpeed = 3f;
-        [Tooltip("Swing damping, per second.")]
+        [Tooltip("How fast a swing dies away, per second.")]
         [SerializeField] float damping = 1.2f;
         [SerializeField, HideInInspector] Vector3[] restPositions;      // the links', then the handle's
         [SerializeField, HideInInspector] Quaternion[] restRotations;
 
         public UnityEvent onPulled = new UnityEvent();
 
-        // The swing: a tilt from the part's own down toward (x, z) in the links' parent's frame, its
-        // length the angle in radians; and how fast it is changing.
-        Vector2 _tilt;
-        Vector2 _rate;
-        Vector2 _restTilt;     // where gravity has it hang
-        Vector2 _heldRate;     // how fast the hand was swinging it
-        float _length;         // the guide to the handle at rest, the parent's units
-        float _lastTravel;
-        float _speed;
-        bool _wasHeld;
+        // The chain's points, in the world: each link's top joint, the handle's top, the handle's foot.
+        Vector3[] _p;
+        Vector3[] _old;
+        float[] _down;          // each point's way down the chain from the guide's mouth at rest, the parent's units (<= 0: in the guide)
+        float[] _span;          // each point to the next, the parent's units
+        Vector3 _lastMouth;
+        bool _placed;
         bool _listening;
         bool _ready;
 
-        // Free hands, in the links' parent's frame: this frame's and the last.
+        // Free hands, in the world: this frame's and the last.
         readonly Vector3[] _handNow = new Vector3[2];
         readonly Vector3[] _handLast = new Vector3[2];
         readonly bool[] _handFresh = new bool[2];
         readonly bool[] _handHadLast = new bool[2];
         readonly List<IXRInteractor> _interactors = new List<IXRInteractor>();
 
-        /// <summary>The swing, radians from hanging straight down.</summary>
+        /// <summary>How far the handle swings, radians from hanging straight down from the guide.</summary>
         public float Swing
         {
             get
             {
                 Init();
-                return (_tilt - _restTilt).magnitude;
+                Transform frame = Frame;
+                if (frame == null || !_placed) return 0f;
+                Vector3 hang = _p[Hand] - frame.TransformPoint(pivot);
+                return hang.sqrMagnitude < 1e-12f ? 0f : Vector3.Angle(Vector3.down, hang) * Mathf.Deg2Rad;
             }
         }
 
@@ -76,6 +79,9 @@ namespace IronLiturgy.Mech
         public PullHandle Pull => pull;
 
         Transform Frame => links != null && links.Length > 0 && links[0] != null ? links[0].parent : handle != null ? handle.parent : null;
+
+        int Hand => links.Length;           // the handle's top: the point a hand holds
+        int Count => links.Length + 2;
 
         /// <summary>Sets the chain from code (builders and tests); the links and handle must be at rest.</summary>
         public void Bind(PullHandle pullHandle, Transform[] chainLinks, Transform chainHandle, Vector3 pivotPoint)
@@ -105,19 +111,27 @@ namespace IronLiturgy.Mech
         {
             if (_ready) return;
             _ready = true;
-            _length = restPositions != null && restPositions.Length > 0
-                ? Mathf.Max(0.02f, pivot.y - restPositions[restPositions.Length - 1].y)
-                : 0.1f;
-            _restTilt = GravityTilt();
-            _tilt = _restTilt;
-            _rate = Vector2.zero;
-            _heldRate = Vector2.zero;
-            _lastTravel = 0f;
-            _speed = 0f;
-            _wasHeld = false;
+            int n = restPositions != null ? restPositions.Length : 0;
+            if (links == null || n != links.Length + 1)
+            {
+                _p = _old = null;
+                return;
+            }
+
+            int count = Count;
+            _p = new Vector3[count];
+            _old = new Vector3[count];
+            _down = new float[count];
+            _span = new float[count - 1];
+            for (int i = 0; i < n; i++) _down[i] = pivot.y - restPositions[i].y;
+            float foot = n > 1 ? Mathf.Max(0.005f, restPositions[n - 2].y - restPositions[n - 1].y) : 0.01f;   // the handle as long as a link
+            _down[n] = _down[n - 1] + foot;
+            for (int i = 0; i < count - 1; i++) _span[i] = _down[i + 1] - _down[i];
+            _placed = false;
             for (int s = 0; s < 2; s++) _handFresh[s] = _handHadLast[s] = false;
             Transform frame = Frame;
             if (pull != null && frame != null) pull.ReachFrom(pull.transform.InverseTransformPoint(frame.TransformPoint(pivot)));
+            Place(0f);
             if (Application.isPlaying && pull != null && !_listening)
             {
                 pull.onPulled.AddListener(Relay);
@@ -159,26 +173,28 @@ namespace IronLiturgy.Mech
         }
 
         /// <summary>A free hand (<paramref name="slot"/> 0 or 1) is at <paramref name="world"/> this frame:
-        /// passing through the chain, it knocks it. Call before this frame's Tick.</summary>
+        /// the chain is knocked aside by it. Call before this frame's Tick.</summary>
         public void HandAt(int slot, Vector3 world)
         {
-            Transform frame = Frame;
-            if (slot < 0 || slot > 1 || frame == null || !Finite(world)) return;
-            _handNow[slot] = frame.InverseTransformPoint(world);
+            if (slot < 0 || slot > 1 || !Finite(world)) return;
+            _handNow[slot] = world;
             _handFresh[slot] = true;
         }
 
-        /// <summary>One frame with no hand on the handle to lead it (let go, or pulled by the demo).</summary>
+        /// <summary>One frame with no hand on the handle (let go, or pulled straight down by the demo).</summary>
         public void Tick(float dt, bool held, float travel) => Step(dt, held, travel, false, Vector3.zero);
 
         /// <summary>One frame with a hand holding the handle at <paramref name="holdingHand"/> (world).</summary>
         public void Tick(float dt, bool held, float travel, Vector3 holdingHand) => Step(dt, held, travel, held, holdingHand);
 
-        /// <summary>A paused frame (dt 0) moves nothing on its own, but still poses the chain where it is:
-        /// the pull handle poses the handle every frame, paused or not (review finding 2).</summary>
+        /// <summary>A paused frame (dt 0) moves nothing, but still poses the chain where it is: the pull
+        /// handle poses the handle every frame, paused or not (review finding 2).</summary>
         void Step(float dt, bool held, float travel, bool hasHand, Vector3 hand)
         {
             Init();
+            Transform frame = Frame;
+            if (_p == null || frame == null) return;
+            travel = Mathf.Max(0f, travel);
             if (!(dt > 0f))
             {
                 for (int s = 0; s < 2; s++) _handFresh[s] = _handHadLast[s] = false;   // no speed across a pause
@@ -186,35 +202,23 @@ namespace IronLiturgy.Mech
                 return;
             }
 
-            float k = WorldPerLocal();
-            float length = _length + Mathf.Max(0f, travel);
-            _restTilt = GravityTilt();
-            if (held)
-            {
-                if (!_wasHeld) _heldRate = Vector2.zero;
-                _speed = (travel - _lastTravel) / dt;
-                Vector2 target = _restTilt;
-                Transform frame = Frame;
-                if (hasHand && frame != null && Finite(hand))
-                {
-                    Vector3 toHand = frame.InverseTransformPoint(hand) - pivot;
-                    target = toHand.sqrMagnitude > 1e-8f ? Limit(TiltOf(toHand), MaxTilt) : _tilt;
-                }
+            Vector3 mouth = frame.TransformPoint(pivot);
+            if (!_placed || (mouth - _lastMouth).sqrMagnitude > 0.25f) Place(travel);   // the mount jumped (a teleport): start again
+            _lastMouth = mouth;
+            float k = WorldPerLocal(frame);
+            Vector3 axis = frame.TransformDirection(Vector3.down).normalized;
 
-                if (_wasHeld) _heldRate = Vector2.Lerp(_heldRate, (target - _tilt) / dt, 0.5f);
-                _tilt = target;
-                _rate = Vector2.zero;
+            if (held && (!hasHand || !Finite(hand)))
+            {
+                HoldStraight(mouth, Tilted(axis, Vector3.down), travel, k);   // the demo pulls it straight down
+            }
+            else if (held && Reaches(mouth, axis, hand, travel, k, out Vector3 dir))
+            {
+                HoldStraight(mouth, dir, travel, k);   // taut from the guide to the hand
             }
             else
             {
-                if (_wasHeld)
-                {
-                    _rate = Limit(_heldRate, MaxRate) + new Vector2(0f, -kickPerSpeed * Mathf.Abs(_speed));
-                    _speed = 0f;
-                }
-
-                Knock(dt, k, length);
-                Hang(dt, k, length);
+                Simulate(dt, held, hand, mouth, axis, travel, k, frame);
             }
 
             for (int s = 0; s < 2; s++)
@@ -224,129 +228,210 @@ namespace IronLiturgy.Mech
                 _handFresh[s] = false;
             }
 
-            _wasHeld = held;
-            _lastTravel = travel;
             Pose(travel);
         }
 
-        // A free hand passing through the chain carries it along at the hand's speed (never slows it).
-        void Knock(float dt, float k, float length)
+        // The hand as far from the mouth as the chain is long (or further): which way the chain runs.
+        bool Reaches(Vector3 mouth, Vector3 axis, Vector3 hand, float travel, float k, out Vector3 dir)
         {
-            Vector3 dir = DirOf(_tilt);
+            Vector3 toHand = hand - mouth;
+            dir = toHand.sqrMagnitude > 1e-12f ? Tilted(axis, toHand.normalized) : axis;
+            return toHand.magnitude >= (_down[Hand] + travel) * k - 1e-5f;
+        }
+
+        // Every point on the straight line from the mouth (the ones in the guide in it); the last frame's
+        // places stay as the old ones, so a chain let go carries on as the hand moved it.
+        void HoldStraight(Vector3 mouth, Vector3 dir, float travel, float k)
+        {
+            Transform frame = Frame;
+            for (int i = 0; i < Count; i++)
+            {
+                _old[i] = _p[i];
+                float d = _down[i] + travel;
+                _p[i] = d > 0f ? mouth + dir * (d * k) : frame.TransformPoint(pivot + Vector3.up * -d);
+            }
+
+            LimitSpeed(1f / 72f);
+        }
+
+        void Simulate(float dt, bool held, Vector3 hand, Vector3 mouth, Vector3 axis, float travel, float k, Transform frame)
+        {
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt / MaxStep), 1, MaxSteps);
+            // Enough sub-steps that a hand moves at most half its ball between them.
+            for (int s = 0; s < 2; s++)
+            {
+                if (!_handFresh[s] || !_handHadLast[s]) continue;
+                float moved = (_handNow[s] - _handLast[s]).magnitude;
+                if (moved / dt <= MaxHandSpeed) steps = Mathf.Clamp(Mathf.CeilToInt(moved / (Reach * 0.5f)), steps, MaxSteps);
+            }
+
+            float h = dt / steps;
+            Vector3 g = Vector3.down * Gravity;
+            float keep = Mathf.Clamp01(1f - damping * h);
+            for (int step = 1; step <= steps; step++)
+            {
+                for (int i = 0; i < Count; i++)
+                {
+                    Vector3 v = (_p[i] - _old[i]) * keep;
+                    _old[i] = _p[i];
+                    _p[i] += v + g * (h * h);
+                }
+
+                Knock(dt, h, step / (float)steps);
+                for (int it = 0; it < Iterations; it++) Lengths(held, hand, mouth, axis, travel, k, frame);
+                LimitSpeed(h);
+            }
+        }
+
+        // Each free hand a ball moving from where it was to where it is: a point inside it goes to its
+        // surface, leaving no slower than the ball's own speed that way (and no faster).
+        void Knock(float dt, float h, float along)
+        {
             for (int s = 0; s < 2; s++)
             {
                 if (!_handFresh[s] || !_handHadLast[s]) continue;
                 Vector3 v = (_handNow[s] - _handLast[s]) / dt;
-                if (v.magnitude * k > MaxHandSpeed) continue;
-                float along = Mathf.Max(Along(_handNow[s], dir, length, k), Along((_handNow[s] + _handLast[s]) * 0.5f, dir, length, k));
-                if (along < 0f) continue;
-                Vector3 across = v - Vector3.Dot(v, dir) * dir;
-                Vector2 u = Limit(new Vector2(across.x, across.z) / (Mathf.Max(along, 0.3f) * length), MaxKnock);
-                float speed = u.magnitude;
-                if (speed < 1e-6f) continue;
-                Vector2 way = u / speed;
-                float now = Vector2.Dot(_rate, way);
-                if (speed > now) _rate += (speed - now) * way;
-            }
-        }
-
-        // How far down the chain (0 guide .. 1 handle) a hand at p touches it, or -1 if it is clear.
-        float Along(Vector3 p, Vector3 dir, float length, float k)
-        {
-            float t = Mathf.Clamp01(Vector3.Dot(p - pivot, dir) / length);
-            return (p - (pivot + dir * (t * length))).magnitude * k <= Reach ? t : -1f;
-        }
-
-        // Gravity on a pendulum as long as the chain is in the world, damped; stops short of the bracket.
-        void Hang(float dt, float k, float length)
-        {
-            float stiffness = Gravity / Mathf.Max(0.01f, length * k);
-            int steps = Mathf.CeilToInt(dt / MaxStep);
-            float h = dt / steps;
-            for (int i = 0; i < steps; i++)
-            {
-                Vector2 off = _tilt - _restTilt;
-                float m = off.magnitude;
-                Vector2 pullBack = m > 1e-7f ? off * (-stiffness * Mathf.Sin(m) / m) : Vector2.zero;
-                _rate += h * (pullBack - damping * _rate);
-                _tilt += h * _rate;
-                float t = _tilt.magnitude;
-                if (t > MaxTilt)
+                if (v.magnitude > MaxHandSpeed) continue;
+                Vector3 c = Vector3.Lerp(_handLast[s], _handNow[s], along);
+                for (int i = 0; i < Count; i++)
                 {
-                    Vector2 outward = _tilt / t;
-                    _tilt = outward * MaxTilt;
-                    float o = Vector2.Dot(_rate, outward);
-                    if (o > 0f) _rate -= o * outward;
+                    Vector3 off = _p[i] - c;
+                    float d = off.magnitude;
+                    if (d >= Reach) continue;
+                    Vector3 n = d > 1e-6f ? off / d : (v.sqrMagnitude > 1e-12f ? v.normalized : Vector3.right);
+                    if (v.sqrMagnitude > 1e-6f && Vector3.Dot(n, v) < 0f)
+                    {
+                        // Overtaken (the chain can't keep ahead of the hand): it slides round the hand's
+                        // side, never out of its back.
+                        Vector3 side = Vector3.ProjectOnPlane(off, v);
+                        n = side.sqrMagnitude > 1e-12f ? side.normalized : Vector3.down;
+                    }
+
+                    Vector3 vel = (_p[i] - _old[i]) / h;
+                    _p[i] = c + n * Reach;
+                    float own = Vector3.Dot(vel, n), push = Vector3.Dot(v, n);
+                    if (own < push) vel += (push - own) * n;
+                    _old[i] = _p[i] - vel * h;
                 }
             }
+        }
+
+        // The guide's links in the guide, the first one out on a string from its mouth, each point its
+        // length from the next, nothing up past MaxTilt; held, the handle in the hand.
+        void Lengths(bool held, Vector3 hand, Vector3 mouth, Vector3 axis, float travel, float k, Transform frame)
+        {
+            int first = -1;
+            for (int i = 0; i < Count; i++)
+            {
+                float d = _down[i] + travel;
+                if (d <= 0f)
+                {
+                    _p[i] = frame.TransformPoint(pivot + Vector3.up * -d);
+                    continue;
+                }
+
+                if (first < 0)
+                {
+                    first = i;
+                    _p[i] = mouth + Cone(axis, _p[i] - mouth, d * k);
+                }
+            }
+
+            if (first < 0) return;
+            for (int i = first; i < Count - 1; i++)
+            {
+                Vector3 ab = _p[i + 1] - _p[i];
+                float len = ab.magnitude;
+                if (len < 1e-9f) continue;
+                float want = _span[i] * k;
+                Vector3 fix = ab * ((len - want) / len);
+                bool pinA = i == first || (held && i == Hand);
+                bool pinB = held && i + 1 == Hand;
+                if (pinA && pinB) continue;
+                if (pinA) _p[i + 1] -= fix;
+                else if (pinB) _p[i] += fix;
+                else
+                {
+                    _p[i] += fix * 0.5f;
+                    _p[i + 1] -= fix * 0.5f;
+                }
+            }
+
+            if (held) _p[Hand] = hand;
+            for (int i = first + 1; i < Count; i++)
+            {
+                if (held && i == Hand) continue;
+                Vector3 r = _p[i] - mouth;
+                _p[i] = mouth + Cone(axis, r, r.magnitude);
+            }
+        }
+
+        // r, given the length len, swung back inside MaxTilt of the guide's axis if it's past it.
+        static Vector3 Cone(Vector3 axis, Vector3 r, float len)
+        {
+            if (r.sqrMagnitude < 1e-12f) return axis * len;
+            Vector3 dir = r.normalized;
+            float angle = Vector3.Angle(axis, dir) * Mathf.Deg2Rad;
+            if (angle <= MaxTilt) return dir * len;
+            Vector3 across = Vector3.ProjectOnPlane(dir, axis);
+            across = across.sqrMagnitude > 1e-12f ? across.normalized : Vector3.Cross(axis, Vector3.right).normalized;
+            return (axis * Mathf.Cos(MaxTilt) + across * Mathf.Sin(MaxTilt)) * len;
+        }
+
+        static Vector3 Tilted(Vector3 axis, Vector3 dir) => Cone(axis, dir, 1f);
+
+        void LimitSpeed(float h)
+        {
+            float max = MaxSpeed * h;
+            for (int i = 0; i < Count; i++)
+            {
+                Vector3 v = _p[i] - _old[i];
+                if (v.magnitude > max) _old[i] = _p[i] - v.normalized * max;
+            }
+        }
+
+        // The chain at rest as built, pulled out by travel: hanging straight from the guide, still.
+        void Place(float travel)
+        {
+            Transform frame = Frame;
+            if (_p == null || frame == null) return;
+            for (int i = 0; i < Count; i++)
+            {
+                float d = _down[i] + travel;
+                _p[i] = _old[i] = frame.TransformPoint(pivot + Vector3.down * d);
+            }
+
+            _lastMouth = frame.TransformPoint(pivot);
+            _placed = true;
         }
 
         void Pose(float travel)
         {
-            // Every frame, not only on a change: the pull handle writes the handle's position too.
-            if (restPositions == null) return;
-            Quaternion r = RotationOf(_tilt);
-            for (int i = 0; i < restPositions.Length; i++)
+            Transform frame = Frame;
+            if (restPositions == null || _p == null || frame == null) return;
+            for (int i = 0; i <= links.Length; i++)
             {
                 Transform t = i < links.Length ? links[i] : handle;
                 if (t == null) continue;
-                Vector3 p = restPositions[i] + Vector3.down * travel;
-                if (p.y >= pivot.y)
+                if (_down[i] + travel <= 0f && _down[i + 1] + travel <= 0f)
                 {
-                    // Still in the guide: straight.
-                    t.localPosition = p;
+                    // In the guide: straight.
+                    t.localPosition = restPositions[i] + Vector3.down * travel;
                     t.localRotation = restRotations[i];
                     continue;
                 }
 
-                t.localPosition = pivot + r * (p - pivot);
-                t.localRotation = r * restRotations[i];
+                Vector3 at = frame.InverseTransformPoint(_p[i]);
+                Vector3 aim = frame.InverseTransformDirection(_p[i + 1] - _p[i]);
+                t.localPosition = at;
+                t.localRotation = aim.sqrMagnitude > 1e-14f ? Quaternion.FromToRotation(Vector3.down, aim) * restRotations[i] : restRotations[i];
             }
         }
 
-        // The world's down as a tilt from the part's down.
-        Vector2 GravityTilt()
+        static float WorldPerLocal(Transform frame)
         {
-            Transform frame = Frame;
-            return frame != null ? Limit(TiltOf(frame.InverseTransformDirection(Vector3.down)), MaxTilt) : Vector2.zero;
-        }
-
-        float WorldPerLocal()
-        {
-            Transform frame = Frame;
-            float k = frame != null ? Mathf.Abs(frame.lossyScale.y) : 1f;
+            float k = Mathf.Abs(frame.lossyScale.y);
             return k > 1e-6f ? k : 1f;
-        }
-
-        static Vector2 TiltOf(Vector3 dir)
-        {
-            Vector2 across = new Vector2(dir.x, dir.z);
-            float m = across.magnitude;
-            if (m < 1e-9f) return Vector2.zero;
-            return across / m * (Vector3.Angle(Vector3.down, dir) * Mathf.Deg2Rad);
-        }
-
-        static Vector3 DirOf(Vector2 tilt)
-        {
-            float a = tilt.magnitude;
-            if (a < 1e-7f) return Vector3.down;
-            Vector2 w = tilt / a;
-            float s = Mathf.Sin(a);
-            return new Vector3(w.x * s, -Mathf.Cos(a), w.y * s);
-        }
-
-        static Quaternion RotationOf(Vector2 tilt)
-        {
-            float a = tilt.magnitude;
-            if (a < 1e-7f) return Quaternion.identity;
-            Vector2 w = tilt / a;
-            return Quaternion.AngleAxis(a * Mathf.Rad2Deg, Vector3.Cross(Vector3.down, new Vector3(w.x, 0f, w.y)));
-        }
-
-        static Vector2 Limit(Vector2 v, float max)
-        {
-            float m = v.magnitude;
-            return m > max ? v * (max / m) : v;
         }
 
         static bool Finite(Vector3 v) => !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));

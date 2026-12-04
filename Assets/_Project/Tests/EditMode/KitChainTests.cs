@@ -64,16 +64,51 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(90f, _links[1].localEulerAngles.y, 1e-3f, "each link keeps its turn");
         }
 
-        [Test]
-        public void Chain_Release_KicksTheSwing()
+        // Each link aims at the next one's top joint, and (both out of the guide) sits a pitch above it.
+        void AssertJoined(string when)
         {
-            PullAndLetGo(1.5f);
-            for (int i = 0; i < 8; i++) _chain.Tick(Dt, false, 0.015f);
-            Assert.That(Mathf.Abs(_chain.Swing), Is.GreaterThan(0.05f), "let go at 1.5 m/s: it swings");
-            Assert.That(Mathf.Abs(_handle.localPosition.z), Is.GreaterThan(0.002f), "the handle swings out of line");
-            Vector3 fromPivot = _handle.localPosition;
-            Vector3 linkFromPivot = _links[3].localPosition;
-            Assert.AreEqual(Vector3.Angle(Vector3.down, fromPivot), Vector3.Angle(Vector3.down, linkFromPivot), 0.1f, "the chain swings as one, about where it leaves the bracket");
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 here = _links[i].localPosition;
+                Vector3 next = i < 5 ? _links[i + 1].localPosition : _handle.localPosition;
+                Quaternion rest = Quaternion.Euler(0f, i % 2 == 0 ? 0f : 90f, 0f);
+                Vector3 aim = _links[i].localRotation * Quaternion.Inverse(rest) * Vector3.down;
+                Assert.That(Vector3.Angle(aim, next - here), Is.LessThan(2f), when + ": link " + i + " hangs toward the next");
+                if (here.y < 0f && next.y < 0f)
+                    Assert.AreEqual(Pitch, Vector3.Distance(here, next), Pitch * 0.05f, when + ": link " + i + " joined to the next");
+            }
+        }
+
+        static float Bend(Transform a, Transform b, int i)
+        {
+            Quaternion ra = Quaternion.Euler(0f, i % 2 == 0 ? 0f : 90f, 0f), rb = Quaternion.Euler(0f, (i + 1) % 2 == 0 ? 0f : 90f, 0f);
+            return Quaternion.Angle(a.localRotation * Quaternion.Inverse(ra), b.localRotation * Quaternion.Inverse(rb));
+        }
+
+        [Test]
+        public void Chain_Smacked_BendsAtEveryJoint_AndStaysJoined()
+        {
+            Sweep(new Vector3(-0.06f, -0.025f, 0f), new Vector3(0.06f, -0.025f, 0f), 4);
+            float most = 0f;
+            for (int t = 0; t < 30; t++)
+            {
+                _chain.Tick(Dt, false, 0f);
+                AssertJoined("tick " + t);
+                for (int i = 2; i < 5; i++) most = Mathf.Max(most, Bend(_links[i], _links[i + 1], i));
+            }
+
+            Assert.That(most, Is.GreaterThan(3f), "links turn on each other as it swings: a chain, not a rod");
+        }
+
+        [Test]
+        public void Chain_HeldAtTheHandAndPulled_StaysJoined()
+        {
+            _chain.Tick(Dt, true, 0.012f, W(new Vector3(0.05f, -0.06f, 0f)));
+            AssertJoined("pulled aslant");
+            _chain.Tick(Dt, true, 0.012f, W(new Vector3(0.01f, -0.02f, 0f)));   // the hand comes in: the chain goes slack
+            for (int t = 0; t < 10; t++) _chain.Tick(Dt, true, 0.012f, W(new Vector3(0.01f, -0.02f, 0f)));
+            AssertJoined("slack in the hand");
+            Assert.That(Vector3.Distance(_handle.position, W(new Vector3(0.01f, -0.02f, 0f))), Is.LessThan(0.001f), "the handle stays in the hand");
         }
 
         [Test]
@@ -138,11 +173,11 @@ namespace IronLiturgy.Tests
         [Test]
         public void Chain_HandTrackingJump_NoSwing()
         {
-            _chain.HandAt(0, W(new Vector3(-0.5f, -0.025f, 0f)));
+            _chain.HandAt(0, W(new Vector3(-0.135f, -0.025f, 0f)));
             _chain.Tick(Dt, false, 0f);
-            _chain.HandAt(0, W(new Vector3(0f, -0.025f, 0f)));   // half a metre in one frame: a lost hand found again
+            _chain.HandAt(0, W(new Vector3(0.045f, -0.025f, 0f)));   // 18 cm through the chain in one frame (13 m/s): a lost hand found again
             _chain.Tick(Dt, false, 0f);
-            _chain.HandAt(0, W(new Vector3(0f, -0.025f, 0f)));
+            _chain.HandAt(0, W(new Vector3(0.045f, -0.025f, 0f)));
             _chain.Tick(Dt, false, 0f);
             Assert.AreEqual(0f, _chain.Swing, 1e-6f);
         }
@@ -156,6 +191,20 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Chain_SwingDiesAwayInAFewSeconds()
+        {
+            for (int i = 0; i < 3; i++) _chain.Tick(Dt, true, 0f, W(new Vector3(0.05f, -0.05f, 0f)));
+            float late = 0f;
+            for (int t = 1; t <= 288; t++)
+            {
+                _chain.Tick(Dt, false, 0f);
+                if (t >= 216) late = Mathf.Max(late, _chain.Swing);
+            }
+
+            Assert.That(late, Is.LessThan(0.04f), "let go from 45 degrees: under 2 degrees of swing left 3 s on");
+        }
+
+        [Test]
         public void Chain_TippedMount_HangsStraightDown()
         {
             _root.transform.rotation = Quaternion.Euler(30f, 0f, 0f);
@@ -165,18 +214,14 @@ namespace IronLiturgy.Tests
             Assert.That(_chain.Swing, Is.LessThan(0.01f), "and that is at rest");
         }
 
-        static int HalfSwingTicks(ChainPull chain, Transform handle)
+        // Held out at 45 degrees and let go: frames until the handle crosses under the guide.
+        int HalfSwingTicks()
         {
-            chain.Tick(Dt, true, 0f);
-            chain.Tick(Dt, true, 1.5f * Dt);
-            chain.Tick(Dt, false, 1.5f * Dt);
-            float first = 0f;
+            for (int i = 0; i < 3; i++) _chain.Tick(Dt, true, 0f, W(new Vector3(0.05f, -0.05f, 0f)));
             for (int i = 1; i < 200; i++)
             {
-                chain.Tick(Dt, false, 0f);
-                float z = handle.localPosition.z;
-                if (first == 0f && Mathf.Abs(z) > 1e-4f) first = Mathf.Sign(z);
-                else if (first != 0f && Mathf.Sign(z) != first) return i;
+                _chain.Tick(Dt, false, 0f);
+                if (_handle.localPosition.x < 0f) return i;
             }
 
             return 999;
@@ -185,12 +230,12 @@ namespace IronLiturgy.Tests
         [Test]
         public void Chain_SwingTime_FollowsItsLengthInTheWorld()
         {
-            int one = HalfSwingTicks(_chain, _handle);
+            int one = HalfSwingTicks();
             _root.transform.localScale = Vector3.one * 2f;
             _chain.Bind(null, _links, _handle, Vector3.zero);
-            int two = HalfSwingTicks(_chain, _handle);
-            Assert.That(one, Is.InRange(10, 20), "a 4 cm chain swings across in about 0.2 s");
-            Assert.AreEqual(Mathf.Sqrt(2f), two / (float)one, 0.2f, "twice the size: root 2 slower, as a real chain twice as long");
+            int two = HalfSwingTicks();
+            Assert.That(one, Is.InRange(5, 20), "a 4 cm chain swings down from 45 degrees in about a tenth of a second");
+            Assert.AreEqual(Mathf.Sqrt(2f), two / (float)one, 0.25f, "twice the size: root 2 slower, as a real chain twice as long");
         }
 
         [Test]
