@@ -55,6 +55,9 @@ namespace IronLiturgy.Mech
         float[] _span;          // each point to the next, the parent's units
         Vector3 _lastMouth;
         float _travel;          // the last frame's pull, the parent's units
+        float _oldSpan;         // > 0: _p - _old is this long a frame's move (held taut), not a sub-step's
+        bool _heldByHand;       // last frame a hand held the handle, at _heldAt
+        Vector3 _heldAt;
         bool _placed;
 
         // Scratch for a sub-step: each hand's ball and its velocity, and the chain's line for reeling
@@ -74,6 +77,7 @@ namespace IronLiturgy.Mech
         readonly Vector3[] _handLast = new Vector3[2];
         readonly bool[] _handFresh = new bool[2];
         readonly bool[] _handHadLast = new bool[2];
+        readonly bool[] _quiet = new bool[2];   // the hand that let go: no knocking until it's clear of the chain
         readonly List<IXRInteractor> _interactors = new List<IXRInteractor>();
 
         /// <summary>How far the handle swings, radians from hanging straight down from the guide.</summary>
@@ -145,7 +149,8 @@ namespace IronLiturgy.Mech
             _down[n] = _down[n - 1] + foot;
             for (int i = 0; i < count - 1; i++) _span[i] = _down[i + 1] - _down[i];
             _placed = false;
-            for (int s = 0; s < 2; s++) _handFresh[s] = _handHadLast[s] = false;
+            for (int s = 0; s < 2; s++) _handFresh[s] = _handHadLast[s] = _quiet[s] = false;
+            _heldByHand = false;
             Transform frame = Frame;
             if (pull != null && frame != null) pull.ReachFrom(pull.transform.InverseTransformPoint(frame.TransformPoint(pivot)));
             Place(0f);
@@ -213,9 +218,10 @@ namespace IronLiturgy.Mech
             Transform frame = Frame;
             if (_p == null || frame == null) return;
             travel = Mathf.Max(0f, travel);
-            if (!(dt > 0f))
+            if (!(dt > 0f) || (held && hasHand && !Finite(hand)))
             {
-                for (int s = 0; s < 2; s++) _handFresh[s] = _handHadLast[s] = false;   // no speed across a pause
+                // A paused frame, or a holding hand with no place (lost tracking): nothing moves.
+                for (int s = 0; s < 2; s++) _handFresh[s] = _handHadLast[s] = false;   // no speed across it
                 Pose(travel);
                 return;
             }
@@ -226,21 +232,37 @@ namespace IronLiturgy.Mech
             float k = WorldPerLocal(frame);
             Vector3 axis = frame.TransformDirection(Vector3.down).normalized;
 
-            if (held && hasHand && Finite(hand))
+            if (held && hasHand)
             {
                 // A free hand at the holding hand is that hand: its ball would shove the links beside
                 // the handle out while their lengths pull them back, every sub-step (the owner's spasm).
                 for (int s = 0; s < 2; s++)
                     if (_handFresh[s] && (_handNow[s] - hand).sqrMagnitude < HeldBy * HeldBy) _handFresh[s] = false;
+                _heldByHand = true;
+                _heldAt = hand;
+            }
+            else if (_heldByHand)
+            {
+                // Let go: that hand is still round the handle, and mustn't knock it as it leaves (review 2).
+                _heldByHand = false;
+                for (int s = 0; s < 2; s++)
+                    if (_handFresh[s] && (_handNow[s] - _heldAt).sqrMagnitude < HeldBy * HeldBy) _quiet[s] = true;
             }
 
-            if (held && (!hasHand || !Finite(hand)))
+            for (int s = 0; s < 2; s++)
             {
-                HoldStraight(mouth, Tilted(axis, Vector3.down), travel, k);   // the demo pulls it straight down
+                if (!_quiet[s] || !_handFresh[s]) continue;
+                if (ClearOfChain(_handNow[s])) _quiet[s] = false;
+                else _handFresh[s] = false;
+            }
+
+            if (held && !hasHand)
+            {
+                HoldStraight(dt, mouth, Tilted(axis, Vector3.down), travel, k);   // the demo pulls it straight down
             }
             else if (held && Reaches(mouth, axis, hand, travel, k, out Vector3 dir))
             {
-                HoldStraight(mouth, dir, travel, k);   // taut from the guide to the hand
+                HoldStraight(dt, mouth, dir, travel, k);   // taut from the guide to the hand
             }
             else
             {
@@ -268,9 +290,17 @@ namespace IronLiturgy.Mech
             return toHand.magnitude >= (_down[Hand] + travel) * k - 1e-5f;
         }
 
+        bool ClearOfChain(Vector3 world)
+        {
+            for (int i = 0; i < Count; i++)
+                if ((_p[i] - world).sqrMagnitude < Reach * Reach) return false;
+            return true;
+        }
+
         // Every point on the straight line from the mouth (the ones in the guide in it); the last frame's
-        // places stay as the old ones, so a chain let go carries on as the hand moved it.
-        void HoldStraight(Vector3 mouth, Vector3 dir, float travel, float k)
+        // places stay as the old ones, so a chain let go carries on as the hand moved it (that move is a
+        // whole frame's: the first free frame scales it to a sub-step's, review 1).
+        void HoldStraight(float dt, Vector3 mouth, Vector3 dir, float travel, float k)
         {
             Transform frame = Frame;
             for (int i = 0; i < Count; i++)
@@ -280,7 +310,8 @@ namespace IronLiturgy.Mech
                 _p[i] = d > 0f ? mouth + dir * (d * k) : frame.TransformPoint(pivot + Vector3.up * -d);
             }
 
-            LimitSpeed(1f / 72f);
+            LimitSpeed(dt);
+            _oldSpan = dt;
         }
 
         void Simulate(float dt, bool held, Vector3 hand, Vector3 mouth, Vector3 axis, float travel, float k, Transform frame)
@@ -295,6 +326,13 @@ namespace IronLiturgy.Mech
             }
 
             float h = dt / steps;
+            if (_oldSpan > 0f)
+            {
+                float r = h / _oldSpan;
+                for (int i = 0; i < Count; i++) _old[i] = _p[i] - (_p[i] - _old[i]) * r;
+                _oldSpan = 0f;
+            }
+
             Vector3 g = Vector3.down * Gravity;
             float keep = Mathf.Clamp01(1f - damping * h);
             for (int step = 1; step <= steps; step++)
@@ -501,6 +539,7 @@ namespace IronLiturgy.Mech
 
             _lastMouth = frame.TransformPoint(pivot);
             _travel = travel;
+            _oldSpan = 0f;
             _placed = true;
         }
 

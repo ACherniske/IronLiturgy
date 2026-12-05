@@ -189,6 +189,78 @@ namespace IronLiturgy.Tests
             Assert.That(most, Is.LessThan(40f), "the handle swings in line with the chain, not flopping on it");
         }
 
+        // Phase C review finding 1: held taut, the chain's last move was a whole frame's; the first
+        // free frame repeated it every sub-step, flinging it several times faster than the hand moved it.
+        [TestCase(1f / 72f)]
+        [TestCase(1f / 120f)]
+        public void Chain_SwungTautAndLetGo_LeavesAtTheHandsSpeed(float dt)
+        {
+            _root.transform.localScale = Vector3.one * 2f;
+            _chain.Bind(null, _links, _handle, Vector3.zero);
+            float rate = 1.5f;   // radians a second, swung sideways
+            Vector3 At(float angle) => W(Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.forward) * Vector3.down * 0.042f);
+            int n = Mathf.RoundToInt(0.2f / dt);
+            Vector3 before = Vector3.zero;
+            for (int t = 0; t <= n; t++)
+            {
+                before = _handle.position;
+                _chain.Tick(dt, true, 0f, At(rate * dt * t));
+            }
+
+            float held = (_handle.position - before).magnitude;
+            Vector3 last = _handle.position;
+            _chain.Tick(dt, false, 0f);
+            float free = (_handle.position - last).magnitude;
+            Assert.That(free / held, Is.InRange(0.6f, 1.4f), "let go, it carries on at the hand's speed, not flung");
+        }
+
+        // Phase C review finding 2: the hand that let go was fed in as a knocking ball again at once,
+        // still round the handle, and popped it aside. Let go slack, the hand drifting off slowly: the
+        // chain falls as if the hand weren't there.
+        [Test]
+        public void Chain_LetGo_TheReleasingHandDoesNotKnockIt()
+        {
+            _root.transform.localScale = Vector3.one * 2f;
+            Vector3[] Release(bool feed)
+            {
+                _chain.Bind(null, _links, _handle, Vector3.zero);
+                Vector3 hand = W(new Vector3(0.01f, -0.02f, 0f));
+                for (int t = 0; t < 60; t++)
+                {
+                    if (feed) _chain.HandAt(1, hand);
+                    _chain.Tick(Dt, true, 0f, hand);
+                }
+
+                var path = new Vector3[40];
+                for (int t = 0; t < 40; t++)
+                {
+                    hand += new Vector3(0.02f, 0f, 0f) * Dt;   // drifting off at 2 cm/s
+                    if (feed) _chain.HandAt(1, hand);
+                    _chain.Tick(Dt, false, 0f);
+                    path[t] = _handle.position;
+                }
+
+                return path;
+            }
+
+            Vector3[] clear = Release(false), fed = Release(true);
+            float most = 0f;
+            for (int t = 0; t < 40; t++) most = Mathf.Max(most, Vector3.Distance(clear[t], fed[t]));
+            Assert.That(most, Is.LessThan(0.003f), "the hand that let go doesn't knock the chain");
+        }
+
+        // Phase C review finding 5: one frame with no hand position (lost tracking) took the demo's
+        // straight-down branch and snapped a chain held aslant.
+        [Test]
+        public void Chain_HeldAslant_ALostHandFrame_ChangesNothing()
+        {
+            Vector3 hand = W(new Vector3(0.03f, -0.035f, 0f));
+            for (int t = 0; t < 5; t++) _chain.Tick(Dt, true, 0.004f, hand);
+            Vector3 was = _handle.position;
+            _chain.Tick(Dt, true, 0.004f, new Vector3(float.NaN, 0f, 0f));
+            Assert.That(Vector3.Distance(_handle.position, was), Is.LessThan(0.001f), "a lost frame leaves the chain where it was");
+        }
+
         [Test]
         public void Chain_SteadyLetGo_NoSwing()
         {
