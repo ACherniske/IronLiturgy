@@ -24,5 +24,8 @@ namespace IronLiturgy.Core
 
             return _clear;
         }
+
+        /// <summary>Holds the mech again until the lever next passes through Stop (a drive scheme change).</summary>
+        public void Rearm() => _clear = false;
     }
 }
