@@ -125,6 +125,18 @@ namespace IronLiturgy.Mech
 
         void Update() => Tick(Time.deltaTime);
 
+        /// <summary>A fingertip is on it (the showcase demo leaves it alone).</summary>
+        public bool Touched => _owner >= 0;
+
+        /// <summary>Flicks the switch from code (the showcase demo): as <see cref="Set"/>, with its click.</summary>
+        public void Flick(bool on)
+        {
+            Init();
+            if (on == IsOn) return;
+            Set(on);
+            if (sound != null && _click != null) sound.PlayOneShot(_click);
+        }
+
         /// <summary>Sets the switch without a flick (no click); <paramref name="notify"/> raises <see cref="onChanged"/>.</summary>
         public void Set(bool on, bool notify = true)
         {

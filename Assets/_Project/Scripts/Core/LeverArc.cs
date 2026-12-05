@@ -39,6 +39,12 @@ namespace IronLiturgy.Core
             return Mathf.Atan2(localHand.z, Mathf.Max(localHand.y, MinHeight)) * Mathf.Rad2Deg;
         }
 
+        /// <summary>Put the lever at a position (0 to 1) without a hand: a let-go settling, a gate holding it.</summary>
+        public void Place(float normalized)
+        {
+            Normalized = Mathf.Clamp01(normalized);
+        }
+
         /// <summary>Start a grab: remember where the hand is relative to the handle.</summary>
         public void BeginGrab(Vector3 localHand)
         {
