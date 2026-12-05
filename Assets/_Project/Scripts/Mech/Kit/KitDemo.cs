@@ -12,7 +12,10 @@ namespace IronLiturgy.Mech
     /// (and a latching one latches and is pushed back in), gauges sweep, caution tiles blink in turn.
     /// It moves each part through the part's own drive input (<c>Flick</c>, <c>Drive</c>), so the same
     /// rules, clicks and events run as under a hand, and never buzzes a controller.
-    /// It leaves a part alone while a hand is on it, and takes it up again a little after the hand goes.
+    /// It leaves a part alone while a hand is on it, and takes it up again a little after the hand goes,
+    /// from where the hand left it: a knob, lever or key eases back onto its loop over a second, a
+    /// switch waits for its loop's next change, a latched pull is taken up from the latch (owner ruling
+    /// D18). A chain still swinging is left to settle before it's pulled.
     /// No garbage once running (each part's player is made once).
     /// </summary>
     public class KitDemo : MonoBehaviour
@@ -98,7 +101,7 @@ namespace IronLiturgy.Mech
                 case KeySwitch k: return k.Barrel != null ? new KeyAct(k) : null;
                 case RotaryKnob r: return r.SpringFrom > 0 ? new SpringRotaryAct(r) : (Act)new RotaryAct(r);
                 case KitLever l: return new LeverAct(l);
-                case ChainPull ch: return ch.Pull != null ? new PullAct(ch.Pull) : null;
+                case ChainPull ch: return ch.Pull != null ? new PullAct(ch.Pull, ch) : null;
                 case PullHandle h: return new PullAct(h);
                 case NeedleGauge n: return new GaugeAct(n);
                 case CautionPanel cp: return new CautionAct(cp);
@@ -116,8 +119,14 @@ namespace IronLiturgy.Mech
         /// <summary>One part's loop: <see cref="Run"/> gets where it is in the loop, 0..1.</summary>
         abstract class Act
         {
+            const float EaseIn = 1f;   // seconds to ease a part from where the hand left it onto its loop
             float _phase;      // 0..1 through the loop
             float _away = -1f; // seconds since a hand left, -1 none on it
+            float _blend = 1f; // 0..1 through the ease after taking a part up again
+            float _easeFrom;   // where the part was when the ease began
+            float _dt;
+            bool _waitChange;  // a switch taken up again: nothing until its loop asks for a change
+            int _cmd;
 
             public void Start(float phase) => _phase = phase;
 
@@ -135,8 +144,15 @@ namespace IronLiturgy.Mech
                     _away += dt;
                     if (_away < resume) return;
                     _away = -1f;
-                    _phase = 0f;   // take it up from the top
+                    _phase = 0f;   // take it up from the top, from where the hand left it
+                    _blend = 0f;
+                    _easeFrom = float.NaN;
+                    _waitChange = true;
+                    _cmd = int.MinValue;
+                    Resumed();
                 }
+
+                _dt = dt;
 
                 _phase += loop > 0f ? dt / loop : 1f;
                 if (_phase >= 1f) _phase -= Mathf.Floor(_phase);
@@ -144,6 +160,34 @@ namespace IronLiturgy.Mech
             }
 
             protected abstract bool Touched { get; }
+
+            /// <summary>Taken up again after a hand: note where the part was left.</summary>
+            protected virtual void Resumed() { }
+
+            /// <summary>Where to drive a part the loop wants at target: after a hand, eased over a second
+            /// from where the part is (current) at the first drive.</summary>
+            protected float FromLeft(float current, float target)
+            {
+                if (_blend >= 1f) return target;
+                if (float.IsNaN(_easeFrom)) _easeFrom = current;
+                _blend = Mathf.Min(1f, _blend + _dt / EaseIn);
+                return Mathf.Lerp(_easeFrom, target, Ease(_blend));
+            }
+
+            /// <summary>A switch's command this frame: false while it's waiting, after being taken up
+            /// again, for its loop to ask for something new.</summary>
+            protected bool Commands(int cmd)
+            {
+                if (_waitChange)
+                {
+                    if (_cmd == int.MinValue) _cmd = cmd;
+                    if (cmd == _cmd) return false;
+                    _waitChange = false;
+                }
+
+                _cmd = cmd;
+                return true;
+            }
 
             protected abstract void Run(float u, float time);
 
@@ -155,7 +199,11 @@ namespace IronLiturgy.Mech
             readonly PokeSwitch _s;
             public ToggleAct(PokeSwitch s) => _s = s;
             protected override bool Touched => _s.Touched;
-            protected override void Run(float u, float time) => _s.Flick(u >= 0.1f && u < 0.55f);
+            protected override void Run(float u, float time)
+            {
+                bool on = u >= 0.1f && u < 0.55f;
+                if (Commands(on ? 1 : 0)) _s.Flick(on);
+            }
         }
 
         sealed class ThreeWayAct : Act
@@ -164,8 +212,11 @@ namespace IronLiturgy.Mech
             public ThreeWayAct(ThreeWaySwitch s) => _s = s;
             protected override bool Touched => _s.Touched;
 
-            protected override void Run(float u, float time) =>
-                _s.Flick(u < 0.2f ? ThreeWay.Centre : u < 0.45f ? ThreeWay.Up : u < 0.65f ? ThreeWay.Centre : ThreeWay.Down);
+            protected override void Run(float u, float time)
+            {
+                ThreeWay to = u < 0.2f ? ThreeWay.Centre : u < 0.45f ? ThreeWay.Up : u < 0.65f ? ThreeWay.Centre : ThreeWay.Down;
+                if (Commands((int)to)) _s.Flick(to);
+            }
         }
 
         sealed class GuardedAct : Act
@@ -179,6 +230,7 @@ namespace IronLiturgy.Mech
                 if (_g.Cover == null || _g.Toggle == null) return;
                 bool open = u >= 0.05f && u < 0.8f;
                 bool on = open && u >= 0.25f && u < 0.6f;
+                if (!Commands((open ? 2 : 0) + (on ? 1 : 0))) return;
                 if (!on) _g.Toggle.Flick(false);   // the switch goes off before the cover shuts on it
                 _g.Cover.Flick(open);
                 if (on) _g.Toggle.Flick(true);
@@ -212,8 +264,8 @@ namespace IronLiturgy.Mech
                 float max = (_r.Positions - 1) * _r.StepDegrees;
                 float up = Span(u, 0.05f, 0.4f);
                 float down = Span(u, 0.55f, 0.9f);
-                if (up >= 0f) _r.Drive(up * max);
-                else if (down >= 0f) _r.Drive((1f - down) * max);
+                if (up >= 0f) _r.Drive(FromLeft(_r.Angle, up * max));
+                else if (down >= 0f) _r.Drive(FromLeft(_r.Angle, (1f - down) * max));
                 else _r.EndDrive();
             }
 
@@ -232,9 +284,9 @@ namespace IronLiturgy.Mech
                 float up = Span(u, 0.1f, 0.3f);
                 float down = Span(u, 0.65f, 0.8f);
                 float below = (_r.SpringFrom - 1) * _r.StepDegrees;
-                if (up >= 0f) _r.Drive(up * spring);                              // OFF, ON, START
-                else if (u >= 0.3f && u < 0.45f) _r.Drive(spring);              // hold at START
-                else if (down >= 0f) _r.Drive((1f - down) * below);              // back from ON to OFF
+                if (up >= 0f) _r.Drive(FromLeft(_r.Angle, up * spring));                // OFF, ON, START
+                else if (u >= 0.3f && u < 0.45f) _r.Drive(FromLeft(_r.Angle, spring)); // hold at START
+                else if (down >= 0f) _r.Drive(FromLeft(_r.Angle, (1f - down) * below)); // back from ON to OFF
                 else _r.EndDrive();                                                // let go at START: springs back
             }
 
@@ -254,8 +306,8 @@ namespace IronLiturgy.Mech
                 float max = (barrel.Positions - 1) * barrel.StepDegrees;
                 float on = Span(u, 0.15f, 0.3f);
                 float off = Span(u, 0.6f, 0.75f);
-                if (on >= 0f) barrel.Drive(on * max);
-                else if (off >= 0f) barrel.Drive((1f - off) * max);
+                if (on >= 0f) barrel.Drive(FromLeft(barrel.Angle, on * max));
+                else if (off >= 0f) barrel.Drive(FromLeft(barrel.Angle, (1f - off) * max));
                 else barrel.EndDrive();
             }
 
@@ -273,8 +325,8 @@ namespace IronLiturgy.Mech
             {
                 float push = Span(u, 0.1f, 0.35f);
                 float back = Span(u, 0.6f, 0.85f);
-                if (push >= 0f) _l.Drive(push * Forward, true);              // lifted over the gate
-                else if (back >= 0f) _l.Drive((1f - back) * Forward, false); // back needs no lift
+                if (push >= 0f) _l.Drive(FromLeft(_l.Normalized, push * Forward), true);              // lifted over the gate
+                else if (back >= 0f) _l.Drive(FromLeft(_l.Normalized, (1f - back) * Forward), false); // back needs no lift
                 else _l.EndDrive();
             }
 
@@ -283,22 +335,33 @@ namespace IronLiturgy.Mech
 
         sealed class PullAct : Act
         {
+            const float Settled = 0.05f;   // radians: a chain swinging more than this is left to settle
             readonly PullHandle _p;
+            readonly ChainPull _chain;
             float _from = -1f;   // where a push back in started, 0..1; -1 not pushing
-            public PullAct(PullHandle p) => _p = p;
-            protected override bool Touched => _p.Touched;
+            float _left;         // taken up again: pulled out from where the hand left it (a latch), 0..1
+            public PullAct(PullHandle p, ChainPull chain = null)
+            {
+                _p = p;
+                _chain = chain;
+            }
+
+            // A chain still swinging (smacked) is let be till it settles: pulled, it'd snap straight.
+            protected override bool Touched => _p.Touched || (_chain != null && !_p.IsHeld && _chain.Swing > Settled);
+            protected override void Resumed() => _left = _p.Pull01;
 
             protected override void Run(float u, float time)
             {
                 float out01 = Span(u, 0.1f, 0.25f);
                 if (out01 >= 0f)
                 {
-                    _p.Drive(out01);
+                    _p.Drive(Mathf.Max(out01, _left));
                     return;
                 }
 
                 if (u >= 0.25f && u < 0.35f)
                 {
+                    _left = 0f;
                     _p.Drive(1f);   // held out
                     return;
                 }

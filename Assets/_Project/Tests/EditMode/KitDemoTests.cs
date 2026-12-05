@@ -187,6 +187,152 @@ namespace IronLiturgy.Tests
             Assert.IsFalse(flicked, "the demo doesn't flick a toggle under a fingertip");
         }
 
+        // ---- taken up again from where the hand left it (owner ruling D18, 2026-12-05; Phase C review 4) --
+
+        // Runs the demo until done says the part is where we want it (at most 12 s).
+        void RunUntil(System.Func<bool> done)
+        {
+            for (int f = 0; f < Mathf.CeilToInt(12f / Dt) && !done(); f++) Frame(Dt);
+            Assert.IsTrue(done(), "the demo got the part there");
+        }
+
+        [Test]
+        public void KitDemo_Resumed_ARotaryEasesFromItsStep_NoBurstOfClicks()
+        {
+            RunUntil(() => _rotary.Index == _rotary.Positions - 1);
+            Assert.IsTrue(_rotary.BeginGrab(Hand.Right, Quaternion.identity));
+            Frame(Dt);
+            _rotary.EndGrab(Hand.Right);   // left at its top step
+            int now = 0, most = 0;
+            _rotary.Changed += _ => now++;
+            float jump = 0f, last = _rotary.Angle;
+            for (int f = 0; f < Mathf.CeilToInt(8f / Dt); f++)
+            {
+                now = 0;
+                Frame(Dt);
+                most = Mathf.Max(most, now);
+                jump = Mathf.Max(jump, Mathf.Abs(_rotary.Angle - last));
+                last = _rotary.Angle;
+            }
+
+            Assert.LessOrEqual(most, 1, "one step at a time, never a burst of clicks in a frame");
+            Assert.That(jump, Is.LessThan(10f), "no snap back to the start");
+        }
+
+        [Test]
+        public void KitDemo_Resumed_ALeverEasesFromIdle()
+        {
+            RunUntil(() => _lever.Band == 1 && _lever.Normalized > 0.55f);
+            Assert.IsTrue(_lever.BeginGrab(Hand.Right, _lever.transform.position));
+            Frame(Dt);
+            _lever.EndGrab(Hand.Right);   // left in IDLE
+            float jump = 0f, last = _lever.Normalized;
+            for (int f = 0; f < Mathf.CeilToInt(8f / Dt); f++)
+            {
+                Frame(Dt);
+                jump = Mathf.Max(jump, Mathf.Abs(_lever.Normalized - last));
+                last = _lever.Normalized;
+            }
+
+            Assert.That(jump, Is.LessThan(0.05f), "it comes back from IDLE, not snapped to CUTOFF");
+        }
+
+        [Test]
+        public void KitDemo_Resumed_ALatchedHandleIsntSnappedIn()
+        {
+            typeof(PullHandle).GetField("latching", F).SetValue(_pull, true);
+            typeof(PullHandle).GetField("latchAt", F).SetValue(_pull, 0.8f);
+            _pull.ResetPull();
+            RunUntil(() => _pull.IsLatched && !_pull.IsHeld && Mathf.Abs(_pull.Pull01 - 0.8f) < 0.02f);
+            var hand = new GameObject("Hand").AddComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>();
+            try
+            {
+                var enter = new UnityEngine.XR.Interaction.Toolkit.HoverEnterEventArgs { interactorObject = hand, interactableObject = _pull };
+                ((UnityEngine.XR.Interaction.Toolkit.Interactables.IXRHoverInteractable)_pull).OnHoverEntering(enter);
+                Assert.IsTrue(_pull.Touched, "a hand at it");
+                Frame(Dt);
+                var exit = new UnityEngine.XR.Interaction.Toolkit.HoverExitEventArgs { interactorObject = hand, interactableObject = _pull };
+                ((UnityEngine.XR.Interaction.Toolkit.Interactables.IXRHoverInteractable)_pull).OnHoverExiting(exit);
+                Assert.IsFalse(_pull.Touched);
+            }
+            finally
+            {
+                Object.DestroyImmediate(hand.gameObject);
+            }
+
+            float drop = 0f, last = _pull.Pull01;
+            for (int f = 0; f < Mathf.CeilToInt(8f / Dt); f++)
+            {
+                Frame(Dt);
+                drop = Mathf.Max(drop, last - _pull.Pull01);
+                last = _pull.Pull01;
+            }
+
+            // Springing back onto its latch after the demo's own full pull drops ~0.12 a frame; unlatched by
+            // a drive to 0, it dropped 0.8 at once.
+            Assert.That(drop, Is.LessThan(0.2f), "taken up from the latch, not unlatched and snapped in");
+        }
+
+        [Test]
+        public void KitDemo_Resumed_ASwitchLeftOnIsntFlickedStraightBack()
+        {
+            Transform tip = Child(_root.transform, "Tip");
+            tip.position = _toggle.transform.TransformPoint(new Vector3(0f, 0.02f, 0f));
+            Transform away = _root.transform.Find("Away");
+            _root.GetComponent<Fingertips>().Bind(away, tip, _ => false);
+            Frame(Dt);
+            Assert.IsTrue(_toggle.Touched);
+            _toggle.Set(!_toggle.IsOn, false);   // the hand flicked it
+            tip.position = away.position;
+            int flicks = 0;
+            bool was = _toggle.IsOn;
+            for (int f = 0; f < Mathf.CeilToInt(7.9f / Dt); f++)   // the 2 s wait and one 6 s loop
+            {
+                Frame(Dt);
+                if (_toggle.IsOn != was) flicks++;
+                was = _toggle.IsOn;
+            }
+
+            Assert.AreEqual(1, flicks, "taken up where the hand left it: it changes once in the loop, not flicked straight back first");
+        }
+
+        [Test]
+        public void KitDemo_AChainStillSwinging_IsntPulledStraight()
+        {
+            Transform part = Child(_root.transform, "Chain");
+            part.position = new Vector3(2f, 1.8f, 0f);
+            var links = new Transform[6];
+            for (int i = 0; i < 6; i++)
+            {
+                links[i] = Child(part, "Link_" + i);
+                links[i].localPosition = new Vector3(0f, 0.030f - 0.012f * i, 0f);
+            }
+
+            Transform handle = Child(part, "Handle");
+            handle.localPosition = new Vector3(0f, 0.030f - 0.012f * 6, 0f);
+            var pull = part.gameObject.AddComponent<PullHandle>();
+            typeof(PullHandle).GetField("handle", F).SetValue(pull, handle);
+            typeof(PullHandle).GetField("maxTravel", F).SetValue(pull, 0.03f);
+            typeof(PullHandle).GetField("returnSpeed", F).SetValue(pull, 0.25f);
+            pull.ResetPull();
+            var chain = part.gameObject.AddComponent<ChainPull>();
+            chain.Bind(pull, links, handle, Vector3.zero);
+            _demo.Bind(new Component[] { chain }, 6f);
+
+            bool pulledSwinging = false;
+            for (int f = 0; f < Mathf.CeilToInt(6f / Dt); f++)
+            {
+                if (f <= 4) chain.HandAt(0, part.TransformPoint(new Vector3(-0.06f + 0.03f * f, -0.025f, 0f)));   // a smack
+                float swing = chain.Swing;   // held, the chain is pulled straight at once: look before
+                _demo.Tick(Dt);
+                pull.Step(Dt);
+                pulledSwinging |= pull.IsHeld && swing > 0.15f;
+                chain.Tick(Dt, pull.IsHeld, pull.Travel);
+            }
+
+            Assert.IsFalse(pulledSwinging, "the demo waits for a swinging chain to settle before pulling it");
+        }
+
         [Test]
         public void KitDemo_Stopped_MovesNothing()
         {
