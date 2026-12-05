@@ -94,10 +94,12 @@ namespace IronLiturgy.Core
             return StepResult.Changed;
         }
 
-        /// <summary>This one row back to its default (raises <see cref="Changed"/> only if it moved).</summary>
-        public void Reset(SettingId id)
+        /// <summary>This one row back to its default (raises <see cref="Changed"/> only if it moved); true if it moved.</summary>
+        public bool Reset(SettingId id)
         {
-            if (Set(id, Row(id).Default)) Changed?.Invoke(id);
+            if (!Set(id, Row(id).Default)) return false;
+            Changed?.Invoke(id);
+            return true;
         }
 
         /// <summary>Sets a value, clamped to the row's range; true if it changed. Raises nothing.</summary>

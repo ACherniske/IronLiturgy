@@ -91,15 +91,57 @@ namespace IronLiturgy.Core
                 if (i >= s.Length || s[i] != ':') return false;
                 i++;
                 Skip(s, ref i);
+                // A value this reader can't take (an object, an array, "70%", "70 %") is skipped alone and
+                // kept as Unreadable, so its row takes the default and the good rows are kept.
+                int valueStart = i;
                 object value;
-                if (!TryValue(s, ref i, out value)) return false;
+                bool read = TryValue(s, ref i, out value);
+                if (read) Skip(s, ref i);
+                if (!read || i >= s.Length || (s[i] != ',' && s[i] != '}'))
+                {
+                    i = valueStart;
+                    if (!SkipValue(s, ref i)) return false;
+                    value = Unreadable;
+                }
                 pairs[key] = value;
-                Skip(s, ref i);
-                if (i >= s.Length) return false;
-                if (s[i] == ',') { i++; continue; }
-                if (s[i] == '}') return End(s, i + 1);
-                return false;
+                if (s[i] == ',')
+                {
+                    i++;
+                    Skip(s, ref i);
+                    if (i < s.Length && s[i] == '}') return End(s, i + 1);   // a trailing comma
+                    continue;
+                }
+                return End(s, i + 1);   // s[i] is '}'
             }
+        }
+
+        /// <summary>The marker for a value that was there but couldn't be read.</summary>
+        static readonly object Unreadable = new object();
+
+        /// <summary>Moves past one value of any shape to the next top-level ',' or '}' (left at i). False if
+        /// the brackets don't close or the file ends first.</summary>
+        static bool SkipValue(string s, ref int i)
+        {
+            int depth = 0;
+            while (i < s.Length)
+            {
+                char c = s[i];
+                if (c == '"')
+                {
+                    string ignored;
+                    if (!TryString(s, ref i, out ignored)) return false;
+                    continue;
+                }
+                if (c == '{' || c == '[') depth++;
+                else if (c == '}' || c == ']')
+                {
+                    if (depth == 0) return c == '}';
+                    depth--;
+                }
+                else if (c == ',' && depth == 0) return true;
+                i++;
+            }
+            return false;
         }
 
         static bool End(string s, int i)

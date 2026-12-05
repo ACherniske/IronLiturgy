@@ -108,6 +108,39 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Snap_FlickedEveryOtherFrame_OneStepPerFlick_NeverPasses()
+        {
+            // Review N3 (Review Focus 3, "flicked once per frame"): full tilt, then centre, frame after frame.
+            var s = SnapPinned(90f);
+            for (int flick = 0; flick < 6; flick++)
+            {
+                s.Update(Right, 0f, Dt);
+                Assert.AreEqual(flick < 3, s.SnappedThisFrame, $"flick {flick}: a step until the stop");
+                Assert.AreEqual(Mathf.Min(30f * (flick + 1), 90f), s.Twist, 1e-4);
+                s.Update(Vector2.zero, 0f, Dt);
+                Assert.IsFalse(s.SnappedThisFrame, "centring never steps");
+            }
+            Assert.AreEqual(0f, s.LegDrag);
+        }
+
+        [Test]
+        public void Snap_LegsFollow_FlickedAtStop_EachFlickToLegs()
+        {
+            var s = SnapPinned(90f);
+            s.LegsFollowAtStop = true;
+            SetTwist(s, 90f);
+            for (int flick = 0; flick < 4; flick++)
+            {
+                s.Update(Right, 0f, Dt);
+                Assert.AreEqual(30f, s.LegDrag, 1e-4, $"flick {flick}: the whole step goes to the legs");
+                Assert.IsTrue(s.SnappedThisFrame);
+                s.Update(Vector2.zero, 0f, Dt);
+                Assert.AreEqual(0f, s.LegDrag);
+            }
+            Assert.AreEqual(90f, s.Twist, 1e-4);
+        }
+
+        [Test]
         public void Snap_LegsFollow_OverflowToLegs()
         {
             var s = SnapPinned(90f);

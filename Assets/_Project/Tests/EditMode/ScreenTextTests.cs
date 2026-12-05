@@ -58,7 +58,7 @@ namespace IronLiturgy.Tests
         {
             var m = new SettingsModel();
             var menu = new ScreenMenu(m, ScreenMenu.SettingsPages);
-            for (int p = 0; p < ScreenMenu.SettingsPages.Length; p++)
+            for (int p = 0; p < ScreenMenu.SettingsPages.Count; p++)
             {
                 var rows = ScreenMenu.SettingsPages[p].Rows;
                 for (int slot = 0; slot < rows.Length; slot++)

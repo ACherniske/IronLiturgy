@@ -20,11 +20,37 @@ namespace IronLiturgy.Tests
         public void SettingsPages_MatchDesign()
         {
             var p = ScreenMenu.SettingsPages;
-            Assert.AreEqual(3, p.Length);
+            Assert.AreEqual(3, p.Count);
             CollectionAssert.AreEqual(new[] { SettingId.Drive, SettingId.Twist, SettingId.Aim, SettingId.LockCone, SettingId.Range }, p[0].Rows);
             CollectionAssert.AreEqual(new[] { SettingId.InvertPitch, SettingId.Sway, SettingId.Shake, SettingId.Vignette, SettingId.Volume }, p[1].Rows);
             CollectionAssert.AreEqual(new[] { SettingId.Checklist, SettingId.RecenterSeat }, p[2].Rows);
             foreach (var page in p) Assert.AreEqual("SETTINGS", page.Title);
+        }
+
+        [Test]
+        public void SettingsPages_OneReadOnlyList()
+        {
+            // Review N1: a property that built a new array on every read would make garbage if read in play.
+            Assert.AreSame(ScreenMenu.SettingsPages, ScreenMenu.SettingsPages);
+            var list = ScreenMenu.SettingsPages as System.Collections.IList;
+            Assert.IsTrue(list == null || list.IsReadOnly, "shared, so nobody can swap a page out");
+        }
+
+        [Test]
+        public void Reset_NothingToDo_ReportsAtEnd()
+        {
+            // Review N2: RESET on a row already at its default (or the RECENTER action) did nothing.
+            var menu = NewMenu(out var m);
+            int changes = 0;
+            m.Changed += id => changes++;
+            menu.Press(ScreenKey.Row1);   // TWIST, at its default
+            Assert.AreEqual(MenuResult.AtEnd, menu.Press(ScreenKey.Reset));
+            menu.Press(ScreenKey.Page);
+            menu.Press(ScreenKey.Page);
+            menu.Press(ScreenKey.Row1);   // RECENTER SEAT
+            Assert.AreEqual(SettingId.RecenterSeat, menu.PickedId);
+            Assert.AreEqual(MenuResult.AtEnd, menu.Press(ScreenKey.Reset));
+            Assert.AreEqual(0, changes);
         }
 
         [Test]

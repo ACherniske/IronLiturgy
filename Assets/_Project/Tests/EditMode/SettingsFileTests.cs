@@ -113,6 +113,50 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Read_UnreadableValues_SkippedAlone_KeepsGoodOnes()
+        {
+            // Review M2: one value the reader can't parse must not throw away the whole file.
+            var m = new SettingsModel();
+            string json = SettingsFile.Write(Changed())
+                .Replace("{", "{ \"bindings\": {\"x\": [1, {\"y\": \"}]\"}]}, \"list\": [1, 2],")
+                .Replace("\"sway\": 40", "\"sway\": 70%")
+                .Replace("\"volume\": 100", "\"volume\": 70 %");
+            Assert.AreEqual(LoadResult.Partial, SettingsFile.Read(json, m));
+            Assert.AreEqual(1, m.Get(SettingId.Drive), "good values kept");
+            Assert.AreEqual(2, m.Get(SettingId.Vignette));
+            Assert.AreEqual(10, m.Get(SettingId.Sway), "the unreadable row takes its default");
+            Assert.AreEqual(10, m.Get(SettingId.Volume));
+        }
+
+        [Test]
+        public void Read_NewerVersion_UnknownObject_KeepsValues()
+        {
+            var m = new SettingsModel();
+            string json = "{ \"version\": 2, \"drive\": \"CLASSIC\", \"bindings\": {\"x\": 1} }";
+            Assert.AreEqual(LoadResult.Partial, SettingsFile.Read(json, m));
+            Assert.AreEqual(1, m.Get(SettingId.Drive));
+        }
+
+        [Test]
+        public void Read_TrailingComma_Accepted()
+        {
+            var m = new SettingsModel();
+            string json = SettingsFile.Write(Changed()).Replace("\n}\n", ",\n}\n");
+            Assert.AreEqual(LoadResult.Ok, SettingsFile.Read(json, m));
+            Assert.AreEqual(1, m.Get(SettingId.Drive));
+        }
+
+        [Test]
+        public void Read_UnclosedValue_StillBroken()
+        {
+            var m = new SettingsModel();
+            Assert.AreEqual(LoadResult.Broken, SettingsFile.Read("{ \"version\": 1, \"drive\": [1, 2", m));
+            Assert.AreEqual(LoadResult.Broken, SettingsFile.Read("{ \"version\": 1, \"drive\": \"CLASSIC\"", m));
+            Assert.AreEqual(LoadResult.Broken, SettingsFile.Read("{ \"version\": 1, \"drive\": {\"a\": 1 ]", m));
+            Assert.AreEqual(0, m.Get(SettingId.Drive));
+        }
+
+        [Test]
         public void Read_Raises_NoChangedEvents()
         {
             var m = new SettingsModel();

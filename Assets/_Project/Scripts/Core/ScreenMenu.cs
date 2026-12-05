@@ -35,13 +35,13 @@ namespace IronLiturgy.Core
     /// </summary>
     public sealed class ScreenMenu
     {
-        /// <summary>The three settings pages (design D6.1): five, five and two rows.</summary>
-        public static ScreenPage[] SettingsPages => new[]
+        /// <summary>The three settings pages (design D6.1): five, five and two rows. One shared, read-only list.</summary>
+        public static IReadOnlyList<ScreenPage> SettingsPages { get; } = Array.AsReadOnly(new[]
         {
             new ScreenPage("SETTINGS", SettingId.Drive, SettingId.Twist, SettingId.Aim, SettingId.LockCone, SettingId.Range),
             new ScreenPage("SETTINGS", SettingId.InvertPitch, SettingId.Sway, SettingId.Shake, SettingId.Vignette, SettingId.Volume),
             new ScreenPage("SETTINGS", SettingId.Checklist, SettingId.RecenterSeat),
-        };
+        });
 
         public SettingsModel Model { get; }
         public IReadOnlyList<ScreenPage> Pages { get; }
@@ -97,8 +97,8 @@ namespace IronLiturgy.Core
                 case ScreenKey.Reset:
                     var rid = PickedId;
                     if (rid == null) return MenuResult.None;
-                    Model.Reset(rid.Value);
-                    return MenuResult.ResetDone;
+                    // Already at its default (or the RECENTER action): nothing moved, so the dull click.
+                    return Model.Reset(rid.Value) ? MenuResult.ResetDone : MenuResult.AtEnd;
 
                 default:
                     return MenuResult.None;   // the spare
