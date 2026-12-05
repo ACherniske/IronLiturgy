@@ -1,0 +1,314 @@
+using System;
+using IronLiturgy.Core;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace IronLiturgy.Tests
+{
+    /// <summary>
+    /// The settings screen's swing arm (Part B, Task 4, design D7.2): one number from 0 (stowed) to 1
+    /// (deployed) poses the arm; the grabbing hand moves that number only by its motion along the path,
+    /// at a capped speed; it latches near 1, both ends need a break-out pull, and let go it stays.
+    /// The test arm is a plain arc: two 0.3 m links in line, the shoulder swinging 0 to 90 degrees, so
+    /// the handle runs a quarter circle of radius 0.6 m in the bracket's XZ plane.
+    /// </summary>
+    public class ArmPathTests
+    {
+        const float Dt = 1f / 90f;
+
+        static ArmPath Arc(float value = 0f)
+        {
+            var arm = new ArmPath(0.3f, 0.3f,
+                new[] { 0f, 0.5f, 1f },
+                new[] { new ArmPose(0f, 0f, 0f, 0f), new ArmPose(45f, 0f, 0f, 0f), new ArmPose(90f, 0f, 0f, 0f) });
+            arm.Value = value;
+            return arm;
+        }
+
+        static void Run(ArmPath arm, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Dt) arm.Tick(Dt);
+        }
+
+        /// <summary>Grab the handle where it is, move the hand to the path point <paramref name="to"/>, run.</summary>
+        static void Pull(ArmPath arm, float to, float seconds = 1f)
+        {
+            arm.BeginGrab(arm.HandleAt(arm.Value));
+            arm.Drag(arm.HandleAt(to));
+            Run(arm, seconds);
+        }
+
+        [Test]
+        public void HandleAt_ForwardKinematics()
+        {
+            var arc = Arc();
+            AssertNear(new Vector3(0f, 0f, 0.6f), arc.HandleAt(0f));
+            AssertNear(new Vector3(0.6f, 0f, 0f), arc.HandleAt(1f));
+            float h = 0.6f * Mathf.Sqrt(0.5f);
+            AssertNear(new Vector3(h, 0f, h), arc.HandleAt(0.5f));
+
+            // Shoulder 90 puts the upper link on +X; elbow -90 turns the forearm back to +Z; the screen's
+            // yaw 90 and tilt 90 carry the handle offset (0.5, 0, 0.5) to (0, -0.5, -0.5).
+            var bent = new ArmPath(1f, 1f, new[] { 0f, 1f },
+                new[] { new ArmPose(90f, -90f, 90f, 90f), new ArmPose(90f, -90f, 90f, 90f) })
+            { HandleOffset = new Vector3(0.5f, 0f, 0.5f) };
+            AssertNear(new Vector3(1f, -0.5f, 0.5f), bent.HandleAt(0.3f));
+        }
+
+        [Test]
+        public void Pose_LerpsBetweenStops()
+        {
+            var arm = new ArmPath(0.3f, 0.3f, new[] { 0f, 0.5f, 1f },
+                new[] { new ArmPose(0f, 0f, 0f, 0f), new ArmPose(40f, -20f, 10f, 4f), new ArmPose(100f, 0f, 30f, 0f) });
+            arm.Value = 0.25f;
+            var p = arm.Pose();
+            Assert.AreEqual(20f, p.ShoulderYaw, 1e-4f);
+            Assert.AreEqual(-10f, p.ElbowYaw, 1e-4f);
+            Assert.AreEqual(5f, p.ScreenYaw, 1e-4f);
+            Assert.AreEqual(2f, p.ScreenTilt, 1e-4f);
+            arm.Value = 0.75f;
+            p = arm.Pose();
+            Assert.AreEqual(70f, p.ShoulderYaw, 1e-4f);
+            Assert.AreEqual(-10f, p.ElbowYaw, 1e-4f);
+            Assert.AreEqual(20f, p.ScreenYaw, 1e-4f);
+            Assert.AreEqual(2f, p.ScreenTilt, 1e-4f);
+            arm.Value = 1f;
+            Assert.AreEqual(100f, arm.Pose().ShoulderYaw, 1e-4f);
+        }
+
+        [Test]
+        public void StartsStowed()
+        {
+            var arm = Arc();
+            Assert.AreEqual(0f, arm.Value);
+            Assert.IsTrue(arm.IsStowed);
+            Assert.IsFalse(arm.IsLatched);
+        }
+
+        [Test]
+        public void Grab_PullAlongPath_ValueFollows()
+        {
+            var arm = Arc(0.5f);
+            Pull(arm, 0.6f);
+            Assert.AreEqual(0.6f, arm.Value, 0.005f);
+            Assert.AreEqual(0.6f, arm.Goal, 0.005f);
+            arm.Drag(arm.HandleAt(0.3f));
+            Run(arm, 1f);
+            Assert.AreEqual(0.3f, arm.Value, 0.005f, "pushed back, it follows back");
+            Assert.IsFalse(arm.IsLatched);
+            Assert.IsFalse(arm.IsStowed);
+        }
+
+        [Test]
+        public void Grab_KeepsTheHandsOffset()
+        {
+            // Grabbed 5 cm off the handle: the grab itself moves nothing, and moving the hand along the
+            // path moves the arm as if it had grabbed the handle dead on.
+            var arm = Arc(0.5f);
+            var off = new Vector3(0f, 0.05f, 0f);
+            arm.BeginGrab(arm.HandleAt(0.5f) + off);
+            arm.Drag(arm.HandleAt(0.5f) + off);
+            Run(arm, 0.5f);
+            Assert.AreEqual(0.5f, arm.Value, 0.005f);
+            arm.Drag(arm.HandleAt(0.7f) + off);
+            Run(arm, 1f);
+            Assert.AreEqual(0.7f, arm.Value, 0.005f);
+        }
+
+        [Test]
+        public void Speed_Capped()
+        {
+            var arm = Arc();
+            arm.BeginGrab(arm.HandleAt(0f));
+            arm.Drag(arm.HandleAt(1f));   // the hand jumps to the end
+            arm.Tick(0.1f);
+            Assert.Greater(arm.Value, 0f);
+            Assert.LessOrEqual(arm.Value, 0.25f + 1e-5f);
+            Run(arm, 1f);
+            Assert.AreEqual(1f, arm.Value, "gets there in the end");
+        }
+
+        [Test]
+        public void Latch_At097_SnapsTo1()
+        {
+            var arm = Arc(0.9f);
+            Pull(arm, 0.96f);
+            Assert.AreEqual(0.96f, arm.Value, 0.005f);
+            Assert.IsFalse(arm.IsLatched, "short of the latch");
+            arm.Drag(arm.HandleAt(0.975f));
+            Run(arm, 0.5f);
+            Assert.AreEqual(1f, arm.Value);
+            Assert.IsTrue(arm.IsLatched);
+            Assert.AreEqual(1f, arm.Goal);
+        }
+
+        [Test]
+        public void Latched_SmallPull_Holds()
+        {
+            var arm = Arc(1f);
+            Assert.IsTrue(arm.IsLatched);
+            Pull(arm, 0.95f);   // 0.05 back, inside the 0.08 break-out
+            Assert.AreEqual(1f, arm.Value);
+            Assert.IsTrue(arm.IsLatched);
+        }
+
+        [Test]
+        public void Latched_BreakOut_Leaves()
+        {
+            var arm = Arc(1f);
+            Pull(arm, 0.85f);
+            Assert.AreEqual(0.85f, arm.Value, 0.005f);
+            Assert.IsFalse(arm.IsLatched);
+        }
+
+        [Test]
+        public void Stowed_Holds_UntilBreakOut()
+        {
+            var arm = Arc();
+            Pull(arm, 0.05f);
+            Assert.AreEqual(0f, arm.Value);
+            Assert.IsTrue(arm.IsStowed);
+            arm.Drag(arm.HandleAt(0.15f));
+            Run(arm, 1f);
+            Assert.AreEqual(0.15f, arm.Value, 0.005f);
+            Assert.IsFalse(arm.IsStowed);
+        }
+
+        [Test]
+        public void PushedHome_Stows()
+        {
+            var arm = Arc(0.3f);
+            Pull(arm, 0f);
+            Assert.AreEqual(0f, arm.Value);
+            Assert.IsTrue(arm.IsStowed);
+        }
+
+        [Test]
+        public void PushedNearHome_CatchStows()
+        {
+            var arm = Arc(0.3f);
+            Pull(arm, 0.05f);
+            Assert.AreEqual(0.05f, arm.Value, 0.005f, "short of the catch, it stays");
+            Assert.IsFalse(arm.IsStowed);
+            arm.Drag(arm.HandleAt(0.02f));
+            Run(arm, 0.5f);
+            Assert.AreEqual(0f, arm.Value, "inside the catch, it goes flush");
+            Assert.IsTrue(arm.IsStowed);
+            Assert.AreEqual(0f, arm.Goal);
+        }
+
+        [Test]
+        public void LetGo_MidWay_Stays()
+        {
+            var arm = Arc(0.5f);
+            Pull(arm, 0.6f);
+            float v = arm.Value;
+            arm.EndGrab();
+            Run(arm, 1f);
+            Assert.AreEqual(v, arm.Value);
+            Assert.AreEqual(v, arm.Goal);
+        }
+
+        [Test]
+        public void LetGo_WhileMoving_StopsWhereItIs()
+        {
+            var arm = Arc(0.2f);
+            arm.BeginGrab(arm.HandleAt(0.2f));
+            arm.Drag(arm.HandleAt(0.8f));
+            arm.Tick(0.1f);   // part way: 0.45
+            float v = arm.Value;
+            arm.EndGrab();
+            Run(arm, 1f);
+            Assert.AreEqual(v, arm.Value);
+            Assert.Less(arm.Value, 0.8f);
+        }
+
+        [Test]
+        public void Drag_NotGrabbed_ChangesNothing()
+        {
+            var arm = Arc(0.5f);
+            arm.Drag(arm.HandleAt(0.9f));
+            Run(arm, 1f);
+            Assert.AreEqual(0.5f, arm.Value);
+        }
+
+        [Test]
+        public void Arm_NaNHand_ChangesNothing()
+        {
+            var arm = Arc(0.5f);
+            arm.BeginGrab(arm.HandleAt(0.5f));
+            arm.Drag(arm.HandleAt(0.6f));
+            float goal = arm.Goal;
+            arm.Drag(new Vector3(float.NaN, 0f, 0f));
+            arm.Drag(new Vector3(0f, float.PositiveInfinity, 0f));
+            Assert.AreEqual(goal, arm.Goal);
+            Run(arm, 1f);
+            Assert.AreEqual(0.6f, arm.Value, 0.005f);
+            Assert.IsFalse(float.IsNaN(arm.Value));
+
+            var fresh = Arc(0.5f);
+            fresh.BeginGrab(new Vector3(float.NaN, 0f, 0f));   // a lost hand cannot start a grab
+            fresh.Drag(fresh.HandleAt(0.9f));
+            Run(fresh, 1f);
+            Assert.AreEqual(0.5f, fresh.Value);
+        }
+
+        [Test]
+        public void ZeroDt_ChangesNothing()
+        {
+            var arm = Arc(0.5f);
+            arm.BeginGrab(arm.HandleAt(0.5f));
+            arm.Drag(arm.HandleAt(0.9f));
+            arm.Tick(0f);
+            arm.Tick(-0.1f);
+            arm.Tick(float.NaN);
+            Assert.AreEqual(0.5f, arm.Value);
+        }
+
+        [Test]
+        public void HandOffPath_UsesMotionAlongPath()
+        {
+            var arm = Arc(0.5f);
+            var handle = arm.HandleAt(0.5f);
+            arm.BeginGrab(handle);
+            arm.Drag(handle + new Vector3(0f, 0.2f, 0f));   // straight up, out of the arc's plane
+            Run(arm, 1f);
+            Assert.AreEqual(0.5f, arm.Value, 0.005f);
+            arm.Drag(handle * 1.5f);                         // straight out from the shoulder
+            Run(arm, 1f);
+            Assert.AreEqual(0.5f, arm.Value, 0.005f);
+            arm.Drag(arm.HandleAt(0.7f) * 1.5f + new Vector3(0f, 0.2f, 0f));   // off the path, but along it too
+            Run(arm, 1f);
+            Assert.AreEqual(0.7f, arm.Value, 0.01f);
+        }
+
+        [Test]
+        public void Value_SetClampsAndSetsTheEnds()
+        {
+            var arm = Arc(2f);
+            Assert.AreEqual(1f, arm.Value);
+            Assert.IsTrue(arm.IsLatched);
+            arm.Value = -1f;
+            Assert.AreEqual(0f, arm.Value);
+            Assert.IsTrue(arm.IsStowed);
+            Assert.IsFalse(arm.IsLatched);
+            arm.Value = 0.4f;
+            Assert.AreEqual(0.4f, arm.Goal);
+            Assert.IsFalse(arm.IsStowed);
+        }
+
+        [Test]
+        public void BadPath_Throws()
+        {
+            var pose = new ArmPose(0f, 0f, 0f, 0f);
+            Assert.Throws<ArgumentException>(() => new ArmPath(0.3f, 0.3f, new[] { 0f, 1f }, new[] { pose }));
+            Assert.Throws<ArgumentException>(() => new ArmPath(0.3f, 0.3f, new float[0], new ArmPose[0]));
+            Assert.Throws<ArgumentException>(() => new ArmPath(0.3f, 0.3f, new[] { 0.6f, 0.4f }, new[] { pose, pose }));
+        }
+
+        static void AssertNear(Vector3 expected, Vector3 actual, float tol = 1e-4f)
+        {
+            Assert.Less((expected - actual).magnitude, tol, $"expected {expected}, got {actual}");
+        }
+    }
+}
