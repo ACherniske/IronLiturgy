@@ -3199,6 +3199,7 @@ GameObject:
   - component: {fileID: 3269014675953583478}
   - component: {fileID: 1979364179502181387}
   - component: {fileID: 3728545500032187476}
+  - component: {fileID: 2326127815306859694}
   m_Layer: 0
   m_Name: Kit_SwingScreen
   m_TagString: Untagged
@@ -3341,6 +3342,41 @@ MonoBehaviour:
   yokeRest: {x: -0, y: -0, z: -0, w: 1}
   screenRest: {x: -0, y: -0, z: -0, w: 1}
   hasRest: 1
+--- !u!114 &2326127815306859694
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7581549604600848952}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 248ffb983d2d3724b95d42c012c0f0c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.SettingsScreen
+  arm: {fileID: 3728545500032187476}
+  power: {fileID: 0}
+  title: {fileID: 5797764728133831287}
+  lines:
+  - {fileID: 2439837893665140479}
+  - {fileID: 3620422727257871816}
+  - {fileID: 3489935232164193423}
+  - {fileID: 4430854271543151083}
+  - {fileID: 2422968593224393859}
+  phosphor: {fileID: 4202469203522338206}
+  keys:
+  - {fileID: 6850798915115318553}
+  - {fileID: 7613292881438082009}
+  - {fileID: 1327149872000887664}
+  - {fileID: 5594552904737349790}
+  - {fileID: 8778122159939610941}
+  - {fileID: 4333590052754806613}
+  - {fileID: 2799764741838606063}
+  - {fileID: 4777723972582196435}
+  - {fileID: 4176982761137156993}
+  - {fileID: 8021579595511252906}
+  sound: {fileID: 0}
+  offColour: {r: 0.3, g: 0.36, b: 0.31, a: 1}
 --- !u!1 &7949405812184744981
 GameObject:
   m_ObjectHideFlags: 0
