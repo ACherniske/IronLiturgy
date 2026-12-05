@@ -50,6 +50,26 @@ namespace IronLiturgy.Tests
         Vector3 At(float depth) => _cap.parent.TransformPoint(new Vector3(0f, 0.0105f - depth, 0.004f));
 
         [Test]
+        public void PushButton_HandLetsGoBelowTheTop_NoClickUntilLifted()
+        {
+            // A hand holding something (the swing screen's grip beside its keys) has no fingertip; let go
+            // with the tip already down over a cap, it must come up over the top before it can press.
+            bool holding = true;
+            _root.GetComponent<Fingertips>().Bind(_left, _right, h => h == Hand.Left && holding);
+            _left.position = At(0.008f);
+            _button.Tick(1f / 72f);
+            holding = false;
+            _button.Tick(1f / 72f);
+            _button.Tick(1f / 72f);
+            Assert.AreEqual(0, _presses, "no click on letting go");
+            _left.position = At(-0.01f);
+            _button.Tick(1f / 72f);
+            _left.position = At(0.004f);
+            _button.Tick(1f / 72f);
+            Assert.AreEqual(1, _presses, "lifted and pressed: a click");
+        }
+
+        [Test]
         public void PushButton_TwoFingertips_OneOwner_OneClick()
         {
             _left.position = At(-0.01f);

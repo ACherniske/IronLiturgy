@@ -6,8 +6,9 @@ using Unity.Profiling;
 namespace IronLiturgy.Tests
 {
     /// <summary>
-    /// The settings screen's text (Part B, Task 4): a 24-character line per row (pick marker, label from
-    /// column 2, value right-aligned to the edge), the footer "SETTINGS 2/3", and no garbage per write.
+    /// The settings screen's text (Part B, Task 4; terminal look, owner 2026-12-05): a 26-character line
+    /// per row (pick marker, label from column 2, dot leaders, the value in brackets at the right edge),
+    /// the title bar "== SETTINGS ==  PG 2/3", and no garbage per write.
     /// </summary>
     public class ScreenTextTests
     {
@@ -19,14 +20,22 @@ namespace IronLiturgy.Tests
             return new string(_buf, 0, n);
         }
 
-        string Footer(ScreenMenu menu)
+        string Title(ScreenMenu menu)
         {
-            int n = ScreenText.Footer(menu, _buf);
+            int n = ScreenText.Title(menu, _buf);
             return new string(_buf, 0, n);
         }
 
-        static string Expect(char marker, string label, string value) =>
-            (marker + " " + label).PadRight(ScreenText.Width - value.Length) + value;
+        /// <summary>The line's rule, spelled out: leaders when the gap has room for " . ", else spaces.</summary>
+        static string Expect(char marker, string label, string value)
+        {
+            string head = marker + " " + label;
+            if (value.Length == 0) return head.PadRight(ScreenText.Width);
+            string tail = "[" + value + "]";
+            int gap = ScreenText.Width - head.Length - tail.Length;
+            string fill = gap >= 3 ? " " + new string('.', gap - 2) + " " : new string(' ', gap);
+            return head + fill + tail;
+        }
 
         [Test]
         public void Line_Format()
@@ -34,7 +43,8 @@ namespace IronLiturgy.Tests
             var m = new SettingsModel();
             var menu = new ScreenMenu(m, ScreenMenu.SettingsPages);
             menu.Press(ScreenKey.Row0);
-            Assert.AreEqual("> DRIVE           MODERN", Line(menu, 0));
+            Assert.AreEqual(26, ScreenText.Width);
+            Assert.AreEqual("> DRIVE ......... [MODERN]", Line(menu, 0));
             Assert.AreEqual(Expect('>', "DRIVE", "MODERN"), Line(menu, 0));
             Assert.AreEqual(ScreenText.Width, Line(menu, 0).Length);
             Assert.AreEqual(Expect(' ', "AIM", "STICK+LOCK"), Line(menu, 2));
@@ -47,8 +57,11 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(Expect(' ', "SWAY", "70 %"), Line(menu, 1));
             Assert.AreEqual(Expect(' ', "SHAKE", "0 %"), Line(menu, 2));
             Assert.AreEqual(Expect(' ', "VOLUME", "100 %"), Line(menu, 4));
+            Assert.AreEqual("  VOLUME ......... [100 %]", Line(menu, 4));
 
             menu.Press(ScreenKey.Page);   // page 3
+            m.Set(SettingId.Checklist, 1);
+            Assert.AreEqual("> CHECKLIST  [CREW ASSIST]", Line(menu, 0), "the longest pair: no room for leaders, two spaces");
             Assert.AreEqual(Expect(' ', "RECENTER SEAT", ""), Line(menu, 1), "an action shows no value");
             Assert.AreEqual(0, ScreenText.Line(menu, 2, _buf), "an empty slot writes nothing");
         }
@@ -70,6 +83,11 @@ namespace IronLiturgy.Tests
                         string line = Line(menu, slot);
                         Assert.AreEqual(ScreenText.Width, line.Length, row.Label);
                         StringAssert.StartsWith(" " + row.Label + " ", line.Substring(1), row.Label + " " + v);
+                        if (row.Kind == SettingKind.Action) continue;
+                        StringAssert.EndsWith("]", line, row.Label + " " + v);
+                        int open = line.LastIndexOf('[');
+                        Assert.AreEqual(' ', line[open - 1], row.Label + " " + v + ": a space before the value");
+                        Assert.GreaterOrEqual(open, 2 + row.Label.Length + 1, row.Label + " " + v + ": the value never covers the label");
                     }
                     m.Set(row.Id, row.Default);
                 }
@@ -78,18 +96,18 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void Footer_Format()
+        public void Title_Format()
         {
             var menu = new ScreenMenu(new SettingsModel(), ScreenMenu.SettingsPages);
-            Assert.AreEqual("SETTINGS 1/3", Footer(menu));
+            Assert.AreEqual("== SETTINGS ==  PG 1/3", Title(menu));
             menu.Press(ScreenKey.Page);
-            Assert.AreEqual("SETTINGS 2/3", Footer(menu));
+            Assert.AreEqual("== SETTINGS ==  PG 2/3", Title(menu));
             menu.Press(ScreenKey.Page);
-            Assert.AreEqual("SETTINGS 3/3", Footer(menu));
+            Assert.AreEqual("== SETTINGS ==  PG 3/3", Title(menu));
         }
 
         [Test]
-        public void Footer_CountsPagesOfItsTitle()
+        public void Title_CountsPagesOfItsTitle()
         {
             var pages = new[]
             {
@@ -98,11 +116,20 @@ namespace IronLiturgy.Tests
                 new ScreenPage("TRIALS", SettingId.Volume),
             };
             var menu = new ScreenMenu(new SettingsModel(), pages);
-            Assert.AreEqual("SETTINGS 1/2", Footer(menu));
+            Assert.AreEqual("== SETTINGS ==  PG 1/2", Title(menu));
             menu.Press(ScreenKey.Page);
-            Assert.AreEqual("SETTINGS 2/2", Footer(menu));
+            Assert.AreEqual("== SETTINGS ==  PG 2/2", Title(menu));
             menu.Press(ScreenKey.Page);
-            Assert.AreEqual("TRIALS 1/1", Footer(menu));
+            Assert.AreEqual("== TRIALS ==  PG 1/1", Title(menu));
+        }
+
+        [Test]
+        public void Title_LongTitle_CutToKeepThePage()
+        {
+            var menu = new ScreenMenu(new SettingsModel(), new[] { new ScreenPage("A VERY LONG PAGE TITLE", SettingId.Drive) });
+            string title = Title(menu);
+            Assert.LessOrEqual(title.Length, ScreenText.Width);
+            Assert.AreEqual("== A VERY LON ==  PG 1/1", title, "room kept for a two-digit \"nn/mm\"");
         }
 
         [Test]
@@ -110,7 +137,7 @@ namespace IronLiturgy.Tests
         {
             var menu = new ScreenMenu(new SettingsModel(), ScreenMenu.SettingsPages);
             Assert.Throws<ArgumentException>(() => ScreenText.Line(menu, 0, new char[ScreenText.Width - 1]));
-            Assert.Throws<ArgumentException>(() => ScreenText.Footer(menu, new char[ScreenText.Width - 1]));
+            Assert.Throws<ArgumentException>(() => ScreenText.Title(menu, new char[ScreenText.Width - 1]));
         }
 
         [Test]
@@ -121,7 +148,7 @@ namespace IronLiturgy.Tests
             menu.Press(ScreenKey.Page);   // the percent rows
             m.Set(SettingId.Sway, 7);
             for (int i = 0; i < 5; i++) ScreenText.Line(menu, i, _buf);   // warm up
-            ScreenText.Footer(menu, _buf);
+            ScreenText.Title(menu, _buf);
 
             // The profiler's running "GC Allocated In Frame" count, as RangeLabelsTests does
             // (GC.GetAllocatedBytesForCurrentThread reads 0 under Unity's Mono: this test passed with a
@@ -140,7 +167,7 @@ namespace IronLiturgy.Tests
                     for (int n = 0; n < 1000; n++)
                     {
                         for (int i = 0; i < 5; i++) ScreenText.Line(menu, i, _buf);
-                        ScreenText.Footer(menu, _buf);
+                        ScreenText.Title(menu, _buf);
                     }
                     least = Math.Min(least, gc.CurrentValue - before);
                 }

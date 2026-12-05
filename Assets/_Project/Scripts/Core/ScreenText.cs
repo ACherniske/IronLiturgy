@@ -4,14 +4,16 @@ namespace IronLiturgy.Core
 {
     /// <summary>
     /// The settings screen's text, written into a caller's char buffer so a redraw makes no garbage.
-    /// A row line is <see cref="Width"/> characters: the pick marker ('>' or ' '), a space, the label, and
-    /// the value right-aligned to the edge ("  SWAY              70 %"). An action row shows no value.
-    /// The footer is the page's title and its place among the pages of that title ("SETTINGS 2/3"),
-    /// unpadded; the screen centres it.
+    /// A terminal look (owner, 2026-12-05): a row line is <see cref="Width"/> characters, the pick marker
+    /// ('>' or ' '), a space, the label, dot leaders, and the value in brackets at the right edge
+    /// ("  SWAY ........... [70 %]"). Where the gap is under three characters (CHECKLIST [CREW ASSIST])
+    /// it is spaces. An action row shows no value and no leaders.
+    /// The title bar is the page's title and its place among the pages of that title
+    /// ("== SETTINGS ==  PG 2/3"), unpadded; the screen centres it.
     /// </summary>
     public static class ScreenText
     {
-        public const int Width = 24;
+        public const int Width = 26;
 
         /// <summary>Writes the line for <paramref name="slot"/> on the shown page; returns its length,
         /// <see cref="Width"/>, or 0 for an empty slot (nothing written).</summary>
@@ -26,26 +28,37 @@ namespace IronLiturgy.Core
             buf[0] = slot == menu.Picked ? '>' : ' ';
             Copy(row.Label, buf, 2);
 
+            int labelEnd = Math.Min(2 + row.Label.Length, Width);
             int v = menu.Model.Get(row.Id);
+            int open;   // where the value's '[' lands
             switch (row.Kind)
             {
                 case SettingKind.Choice:
                     string word = row.Choices[v];
-                    Copy(word, buf, Width - word.Length);
+                    open = Width - 2 - word.Length;
+                    Copy(word, buf, open + 1);
                     break;
                 case SettingKind.Percent:
-                    // "70 %": the digits, a space, the sign, ending at the edge.
-                    buf[Width - 1] = '%';
-                    int at = Width - 3;
+                    // "[70 %]": the digits, a space, the sign, the bracket at the edge.
+                    buf[Width - 2] = '%';
+                    int at = Width - 4;
                     int n = v * 10;
                     do { buf[at--] = (char)('0' + n % 10); n /= 10; } while (n > 0);
+                    open = at;
                     break;
+                default:
+                    return Width;   // an action: the label alone
             }
+            buf[open] = '[';
+            buf[Width - 1] = ']';
+            // Leaders with a space either side, when the gap has room for " . ".
+            if (open - labelEnd >= 3)
+                for (int i = labelEnd + 1; i < open - 1; i++) buf[i] = '.';
             return Width;
         }
 
-        /// <summary>Writes "TITLE n/m": this page's place among the pages sharing its title. Returns the length.</summary>
-        public static int Footer(ScreenMenu menu, char[] buf)
+        /// <summary>Writes "== TITLE ==  PG n/m": this page's place among the pages sharing its title. Returns the length.</summary>
+        public static int Title(ScreenMenu menu, char[] buf)
         {
             CheckBuffer(buf);
             string title = menu.CurrentPage.Title;
@@ -57,8 +70,10 @@ namespace IronLiturgy.Core
                 if (p == menu.Page) place = count;
             }
 
-            int len = Math.Min(Copy(title, buf, 0), Width - 6);   // room for " nn/mm"
-            buf[len++] = ' ';
+            const string Open = "== ", Close = " ==  PG ";
+            int len = Copy(Open, buf, 0);
+            len = Math.Min(Copy(title, buf, len), Width - Close.Length - 5);   // room for "nn/mm"
+            len = Copy(Close, buf, len);
             len = WriteNumber(place, buf, len);
             buf[len++] = '/';
             return WriteNumber(count, buf, len);
