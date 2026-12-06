@@ -3,6 +3,7 @@ using System.Reflection;
 using IronLiturgy.Core;
 using IronLiturgy.Mech;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
@@ -450,6 +451,50 @@ namespace IronLiturgy.Tests
             var r = part.gameObject.AddComponent<RotaryKnob>();
             r.Bind(knob, positions, step, start: 0, springFrom: springFrom);
             return r;
+        }
+            [Test]
+        public void KitDemo_SwingScreen_PullsOut_WorksTheKeys_Stows()
+        {
+            // Settings screen Task 8 (the showcase GIF): one loop pulls the screen out to the latch, steps TWIST
+            // up twice and back down twice on its keys while it's live, and pushes it home. No dull clicks: no key
+            // is pressed while the screen is stowed or moving.
+            var unitRoot = PrefabUtility.LoadPrefabContents("Assets/_Project/Prefabs/ControlKit/Kit_SwingScreen.prefab");
+            try
+            {
+                var arm = unitRoot.GetComponent<SwingArm>();
+                var screen = unitRoot.GetComponent<SettingsScreen>();
+                var model = new SettingsModel();
+                screen.Bind(model, arm, null);   // no MechPower: powered (the showcase stand)
+                var keys = unitRoot.GetComponentsInChildren<PushButton>(true);
+                var demo = unitRoot.AddComponent<KitDemo>();
+                demo.Bind(new Component[] { arm }, 6f);
+
+                bool latched = false, pushedHome = false;
+                int maxTwist = 0, changes = 0;
+                model.Changed += id => changes++;
+                int frames = Mathf.CeilToInt(6f / Dt) + 1;
+                for (int f = 0; f < frames; f++)
+                {
+                    demo.Tick(Dt);
+                    foreach (var k in keys) k.Tick(Dt);
+                    screen.Tick(Dt);
+                    latched |= arm.IsLatched;
+                    maxTwist = Mathf.Max(maxTwist, model.Get(SettingId.Twist));
+                    pushedHome |= changes == 4 && arm.Value > 0.2f && arm.Value < 0.8f;   // on its way home, not a snap
+                }
+
+                Assert.IsTrue(latched, "pulled out to the latch");
+                Assert.AreEqual(2, maxTwist, "TWIST stepped up twice (SNAP 45)");
+                Assert.AreEqual(0, model.Get(SettingId.Twist), "and back down to where it was");
+                Assert.AreEqual(4, changes, "four steps");
+                Assert.AreEqual(0, screen.DullClicks, "no key pressed while it wasn't live");
+                Assert.IsTrue(pushedHome, "pushed home along the path after the keys");
+                Assert.IsTrue(arm.IsStowed, "pushed home at the loop's end");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(unitRoot);
+            }
         }
     }
 }

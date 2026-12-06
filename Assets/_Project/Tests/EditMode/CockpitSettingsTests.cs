@@ -258,5 +258,61 @@ namespace IronLiturgy.Tests
             s.Model.Step(SettingId.Sway, -1);
             StringAssert.Contains("\"sway\": 70", File.ReadAllText(_path), "saved on the next change");
         }
+            [Test]
+        public void RangeButton_MovesTheRow_AndSaves()
+        {
+            // Owner ruling (Task 8, "follow"): the aim stick's own range button moves the RANGE row and saves it.
+            var s = Started(Settings());
+            int raised = 0;
+            s.Model.Changed += id => { if (id == SettingId.Range) raised++; };
+
+            _aim.Range.ToggleMode();
+            Assert.AreEqual(1, s.Model.Get(SettingId.Range), "row follows to MANUAL");
+            Assert.AreEqual(1, raised, "raised, so the screen redraws");
+            StringAssert.Contains("\"range\": \"MANUAL\"", File.ReadAllText(_path), "saved");
+
+            _aim.Range.ToggleMode();
+            Assert.AreEqual(0, s.Model.Get(SettingId.Range), "and back to AUTO");
+            StringAssert.Contains("\"range\": \"AUTO\"", File.ReadAllText(_path));
+        }
+
+        [Test]
+        public void RangeRow_TogglesTheAimOnce_NoEcho()
+        {
+            var s = Started(Settings());
+            int raised = 0;
+            s.Model.Changed += id => raised++;
+
+            s.Model.Step(SettingId.Range, 1);
+
+            Assert.AreEqual(RangeMode.Manual, _aim.Range.Mode, "the row switched the range");
+            Assert.AreEqual(1, s.Model.Get(SettingId.Range));
+            Assert.AreEqual(1, raised, "the switch's own echo raises nothing more");
+        }
+            [Test]
+        public void Screen_ShowsTheseSettings_FromTheLoad()
+        {
+            // Owner ruling (Task 7, "A"): the screen is bound to these settings at placement; it reads them
+            // once they are loaded (this Awake, at -200, before the screen's own).
+            WriteFile(",\n  \"drive\": \"CLASSIC\"");
+            var screen = Make("Screen").AddComponent<SettingsScreen>();
+            var s = Settings();
+            typeof(CockpitSettings).GetField("screen", F).SetValue(s, screen);
+            Awake(s);
+
+            Assert.AreSame(s.Model, screen.Menu.Model, "the screen reads the cockpit's settings");
+            Assert.AreEqual(1, screen.Menu.Model.Get(SettingId.Drive), "as loaded");
+        }
+
+        [Test]
+        public void Showcase_KeepsItsOwnFile()
+        {
+            var s = Make("Settings").AddComponent<CockpitSettings>();
+            typeof(CockpitSettings).GetField("showcase", F).SetValue(s, true);
+            Awake(s);
+            StringAssert.StartsWith(Application.temporaryCachePath, s.FilePath, "a scratch file");
+            Assert.AreNotEqual(Path.Combine(Application.persistentDataPath, "settings.json"), s.FilePath, "never the pilot's");
+            if (File.Exists(s.FilePath)) File.Delete(s.FilePath);
+        }
     }
 }

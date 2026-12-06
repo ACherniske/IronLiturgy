@@ -9,7 +9,7 @@ namespace IronLiturgy.Mech
     /// The cockpit's settings (settings screen, Task 7; design 2026-12-05, D6.1). Loads settings.json
     /// before any target's Awake or first Update and pushes every row in; a pilot's change (a step or
     /// a reset on the screen) applies in the same call and is saved at once. RECENTER SEAT runs the
-    /// seat and is never saved. A missing file is quiet; a broken, older or partial one gives the
+    /// seat and is never saved. The aim stick's own range button moves the RANGE row too, and is saved. A missing file is quiet; a broken, older or partial one gives the
     /// defaults for what it can't give, with one warning. A failed save warns once and is tried
     /// again on the next change. A target left empty is skipped.
     /// </summary>
@@ -24,9 +24,14 @@ namespace IronLiturgy.Mech
         [SerializeField] MechGait gait;
         [SerializeField] MechVignetteProvider vignette;
         [SerializeField] PilotSeat seat;
+        [Tooltip("The settings screen: it shows and changes these settings (fed at load, before its own Awake).")]
+        [SerializeField] SettingsScreen screen;
+        [Tooltip("A showcase copy: keeps its file in the temp folder, so it never touches the pilot's settings.")]
+        [SerializeField] bool showcase;
 
         bool _ready;
         bool _saveWarned;
+        RangeSetting _range;
 
         /// <summary>The values; the settings screen binds to this one (at placement).</summary>
         public SettingsModel Model { get; private set; }
@@ -46,16 +51,30 @@ namespace IronLiturgy.Mech
             _ready = true;
             Model = new SettingsModel();
             if (string.IsNullOrEmpty(FilePath))
-                FilePath = Path.Combine(Application.persistentDataPath, "settings.json");
+                FilePath = showcase
+                    ? Path.Combine(Application.temporaryCachePath, "settings_showcase.json")
+                    : Path.Combine(Application.persistentDataPath, "settings.json");
             Load();
             ApplyAll();
             Model.Changed += OnChanged;
+            if (screen != null) screen.UseSettings(Model);
+            if (aim != null)
+            {
+                // Owner ruling (Task 8): the aim stick's own range button moves the RANGE row and saves it.
+                aim.Init();
+                _range = aim.Range;
+                _range.ModeChanged += OnRangeToggled;
+            }
         }
 
         void OnDestroy()
         {
             if (Model != null) Model.Changed -= OnChanged;
+            if (_range != null) _range.ModeChanged -= OnRangeToggled;
         }
+
+        // A row change that switches the range echoes back here with the value it already has: no change.
+        void OnRangeToggled(RangeMode mode) => Model.Change(SettingId.Range, mode == RangeMode.Auto ? 0 : 1);
 
         /// <summary>Reads the file into the model, silently (no change events). Warns once for anything but Ok or Missing.</summary>
         public void Load()

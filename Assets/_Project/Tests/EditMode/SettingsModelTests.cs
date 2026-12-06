@@ -97,5 +97,18 @@ namespace IronLiturgy.Tests
             Assert.IsTrue(m.Set(SettingId.Twist, 7));
             Assert.AreEqual(2, m.Get(SettingId.Twist));
         }
+            [Test]
+        public void Change_FromOutside_RaisesOnlyWhenItMoves()
+        {
+            // A change made outside the screen (the aim stick's range button): set and raised, so it saves and redraws.
+            var m = new SettingsModel();
+            int count = 0;
+            m.Changed += id => count++;
+            Assert.IsTrue(m.Change(SettingId.Range, 1));
+            Assert.AreEqual(1, m.Get(SettingId.Range));
+            Assert.AreEqual(1, count, "raised once");
+            Assert.IsFalse(m.Change(SettingId.Range, 1), "same value: no change");
+            Assert.AreEqual(1, count, "and nothing raised");
+        }
     }
 }

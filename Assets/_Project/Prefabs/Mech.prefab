@@ -2527,6 +2527,7 @@ Transform:
   - {fileID: 7505276639134788018}
   - {fileID: 9048865909355519493}
   - {fileID: 3269713937317023519}
+  - {fileID: 3446841290407253364}
   m_Father: {fileID: 5293949355327929058}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2568311572262709365
@@ -4104,6 +4105,9 @@ MonoBehaviour:
   returnSpeed: 0.6
   fireAt: 0.85
   rearmBelow: 0.2
+  latching: 0
+  latchAt: 0.8
+  oneHand: 0
   onPulled:
     m_PersistentCalls:
       m_Calls: []
@@ -16160,6 +16164,9 @@ MonoBehaviour:
   returnSpeed: 0.6
   fireAt: 0.85
   rearmBelow: 0.2
+  latching: 0
+  latchAt: 0.8
+  oneHand: 0
   onPulled:
     m_PersistentCalls:
       m_Calls: []
@@ -28471,6 +28478,9 @@ MonoBehaviour:
   returnSpeed: 0.6
   fireAt: 0.9
   rearmBelow: 0.2
+  latching: 0
+  latchAt: 0.8
+  oneHand: 0
   onPulled:
     m_PersistentCalls:
       m_Calls: []
@@ -40057,6 +40067,7 @@ GameObject:
   - component: {fileID: 596553592774082559}
   - component: {fileID: 5371665764153684387}
   - component: {fileID: 1053196811755742887}
+  - component: {fileID: 3088875191711095113}
   m_Layer: 6
   m_Name: Mech
   m_TagString: Untagged
@@ -40296,6 +40307,8 @@ MonoBehaviour:
     m_VignetteColor: {r: 0, g: 0, b: 0, a: 1}
     m_VignetteColorBlend: {r: 0, g: 0, b: 0, a: 1}
     m_ApertureVerticalPosition: 0
+  highMoveAperture: 0.65
+  highDashAperture: 0.5
 --- !u!114 &5018991596952469892
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -40421,6 +40434,25 @@ MonoBehaviour:
   dustPerPlant: 0
   hopVelocity: 0.4
   flickerStrength: 0.9
+--- !u!114 &3088875191711095113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8693545272382138328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d319be7c6284d7c449259a00860f492c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitSettings
+  mover: {fileID: 40716849198718087}
+  aim: {fileID: 5018991596952469892}
+  gait: {fileID: 5371665764153684387}
+  vignette: {fileID: 9077894436370130741}
+  seat: {fileID: 8922003908331001350}
+  screen: {fileID: 868375423325056120}
+  showcase: 0
 --- !u!1 &8695206818495667116
 GameObject:
   m_ObjectHideFlags: 0
@@ -42479,6 +42511,179 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 470ed24240d891642a1577966ada002c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.LooseItem
+--- !u!1001 &3189962734883928278
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 7549874794844083446}
+    m_Modifications:
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.532
+      objectReference: {fileID: 0}
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2.693
+      objectReference: {fileID: 0}
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.042
+      objectReference: {fileID: 0}
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1327149872000887664, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1327149872000887664, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    - target: {fileID: 2799764741838606063, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2799764741838606063, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    - target: {fileID: 3728545500032187476, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3728545500032187476, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: deployedPose.w
+      value: 25
+      objectReference: {fileID: 0}
+    - target: {fileID: 3728545500032187476, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: deployedPose.x
+      value: 190
+      objectReference: {fileID: 0}
+    - target: {fileID: 3728545500032187476, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: deployedPose.y
+      value: -150
+      objectReference: {fileID: 0}
+    - target: {fileID: 3728545500032187476, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: deployedPose.z
+      value: -120
+      objectReference: {fileID: 0}
+    - target: {fileID: 4176982761137156993, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4176982761137156993, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    - target: {fileID: 4333590052754806613, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4333590052754806613, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    - target: {fileID: 4777723972582196435, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4777723972582196435, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    - target: {fileID: 5594552904737349790, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 5594552904737349790, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    - target: {fileID: 6850798915115318553, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6850798915115318553, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    - target: {fileID: 7581549604600848952, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_Name
+      value: SwingScreen
+      objectReference: {fileID: 0}
+    - target: {fileID: 7613292881438082009, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7613292881438082009, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    - target: {fileID: 8021579595511252906, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8021579595511252906, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    - target: {fileID: 8778122159939610941, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8778122159939610941, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: fingertips
+      value: 
+      objectReference: {fileID: 2321373066567949521}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+--- !u!114 &868375423325056120 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2326127815306859694, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+  m_PrefabInstance: {fileID: 3189962734883928278}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 248ffb983d2d3724b95d42c012c0f0c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.SettingsScreen
+--- !u!4 &3446841290407253364 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 256887495770434978, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+  m_PrefabInstance: {fileID: 3189962734883928278}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &3346663309871251833
 PrefabInstance:
   m_ObjectHideFlags: 0

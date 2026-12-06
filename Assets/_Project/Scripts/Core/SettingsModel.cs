@@ -95,9 +95,15 @@ namespace IronLiturgy.Core
         }
 
         /// <summary>This one row back to its default (raises <see cref="Changed"/> only if it moved); true if it moved.</summary>
-        public bool Reset(SettingId id)
+        public bool Reset(SettingId id) => Change(id, Row(id).Default);
+
+        /// <summary>
+        /// A change made outside the screen (the aim stick's range button): sets the value and raises
+        /// <see cref="Changed"/> only if it moved, so it is applied, saved and redrawn. True if it moved.
+        /// </summary>
+        public bool Change(SettingId id, int value)
         {
-            if (!Set(id, Row(id).Default)) return false;
+            if (!Set(id, value)) return false;
             Changed?.Invoke(id);
             return true;
         }

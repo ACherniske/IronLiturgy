@@ -107,6 +107,16 @@ namespace IronLiturgy.Mech
             UseModel(model ?? new SettingsModel());
         }
 
+        /// <summary>The key for <paramref name="key"/>, or null (the showcase demo presses them).</summary>
+        public PushButton Key(ScreenKey key) => keys != null && (int)key < keys.Length ? keys[(int)key] : null;
+
+        /// <summary>Shows and changes these settings (the cockpit's, fed by <see cref="CockpitSettings"/> once loaded).</summary>
+        public void UseSettings(SettingsModel model)
+        {
+            Init();
+            UseModel(model ?? new SettingsModel());
+        }
+
         /// <summary>Sets the text and the tube's face from code (builders and tests).</summary>
         public void BindView(TMP_Text titleText, TMP_Text[] lineTexts, Renderer phosphorFace)
         {
