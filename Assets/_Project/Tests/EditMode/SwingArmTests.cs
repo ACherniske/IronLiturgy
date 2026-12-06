@@ -160,6 +160,122 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(new Vector3(0f, 0f, 0.22f), _fore.localPosition, "the joints turn, they don't move");
         }
 
+        // ---- Task 9: the lift joint and the left handle ---------------------------------------------
+
+        [Test]
+        public void SwingArm_ForeOnAnElbowBlock_StillFollowsTheHand()
+        {
+            // The model's outer link now hangs off an elbow block on the lift bar (Upper/Lift/ForeMount/Fore):
+            // Fore's own local position is zero, so the arm must measure its links in the bracket's frame.
+            var root = new GameObject("ElbowBlockRig");
+            try
+            {
+                root.transform.SetPositionAndRotation(_root.transform.position, _root.transform.rotation);
+                var upper = Child("Upper", Child("Bracket", root.transform, Vector3.zero), Vector3.zero);
+                var mount = Child("ForeMount", Child("Lift", upper, Vector3.zero), new Vector3(0f, 0f, 0.22f));
+                var fore = Child("Fore", mount, Vector3.zero);
+                var yoke = Child("Yoke", fore, new Vector3(0f, 0f, 0.20f));
+                var screen = Child("Screen", yoke, new Vector3(0f, 0.05f, 0f));
+                var arm = root.AddComponent<SwingArm>();
+                arm.Bind(upper, fore, yoke, screen, Grip);
+
+                var path = new Vector3[Samples + 1];
+                for (int i = 0; i <= Samples; i++)
+                {
+                    arm.Value = i / (float)Samples;
+                    path[i] = screen.TransformPoint(Grip);
+                }
+
+                // The hand pulls to each point of the path and holds there: the arm stops under the hand.
+                foreach (int stop in new[] { 25, 50, 75 })
+                {
+                    arm.Value = 0f;
+                    Assert.IsTrue(arm.BeginGrab(Hand.Left, path[0]));
+                    for (int k = 1; k <= 90; k++)
+                    {
+                        arm.Drag(Hand.Left, path[Mathf.Min(stop, k * stop / 45)]);
+                        arm.Tick(Dt);
+                    }
+
+                    Assert.AreEqual(stop / (float)Samples, arm.Value, 0.02f, "held at path point " + stop);
+                    arm.EndGrab(Hand.Left);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void Prefab_TwoHandles_LiftJoint()
+        {
+            var root = UnityEditor.PrefabUtility.LoadPrefabContents("Assets/_Project/Prefabs/ControlKit/Kit_SwingScreen.prefab");
+            try
+            {
+                var arm = root.GetComponent<SwingArm>();
+                Transform upper = root.transform.Find("Bracket/Upper");
+                Transform lift = upper.Find("Lift"), tie = upper.Find("Tie");
+                Assert.IsNotNull(lift, "Bracket/Upper/Lift: the lift bar");
+                Assert.IsNotNull(tie, "Bracket/Upper/Tie: the parallel bar over it");
+                Transform mount = lift.Find("ForeMount");
+                Assert.IsNotNull(mount, "Lift/ForeMount: the elbow block");
+                Transform fore = mount.Find("Fore");
+                Transform screen = root.transform.Find("Bracket/Upper/Lift/ForeMount/Fore/Yoke/Screen");
+                Assert.IsNotNull(screen, "the chain on to the screen");
+
+                // Two grab volumes, one on each edge of the screen, mirrored.
+                Assert.AreEqual(2, arm.colliders.Count, "two grab volumes");
+                Collider right = null, left = null;
+                foreach (var c in arm.colliders)
+                {
+                    Assert.IsTrue(c.transform.IsChildOf(screen), c.name + " rides the screen");
+                    if (c.name == "Grip") right = c;
+                    if (c.name == "GripL") left = c;
+                }
+
+                Assert.IsNotNull(right, "Grip");
+                Assert.IsNotNull(left, "GripL");
+                Vector3 r = screen.InverseTransformPoint(right.bounds.center), l = screen.InverseTransformPoint(left.bounds.center);
+                Assert.Greater(r.x, 0.13f, "Grip on the +X edge");
+                Assert.AreEqual(-r.x, l.x, 0.002f, "GripL on the -X edge, mirrored");
+                Assert.AreEqual(r.y, l.y, 0.002f);
+                Assert.AreEqual(r.z, l.z, 0.002f);
+
+                // The tie pivots above the lift bar, in its plane (set back a little: the elbow block's
+                // bridge for the outer link's pin sits over the lift's pin).
+                Vector3 offset = tie.localPosition - lift.localPosition;
+                Assert.AreEqual(0f, offset.x, 1e-4f, "in the lift bar's plane");
+                Assert.Greater(offset.y, 0.02f, "the tie pivots above the lift bar");
+
+                // The gas spring across the parallelogram (owner, look gate): the body pinned on the lift's
+                // shoulder pin, the rod on the tie's elbow pin, both beside the bars (off the bars' plane).
+                Transform body = upper.Find("SpringBody"), rod = mount.Find("SpringRod");
+                Assert.IsNotNull(body, "Upper/SpringBody");
+                Assert.IsNotNull(rod, "ForeMount/SpringRod");
+                Assert.AreEqual(lift.localPosition.y, body.localPosition.y, 1e-4f, "the body on the lift's pin");
+                Assert.AreEqual(lift.localPosition.z, body.localPosition.z, 1e-4f, "the body on the lift's pin");
+                Assert.Greater(Mathf.Abs(body.localPosition.x), 0.015f, "beside the cheeks");
+                Assert.AreEqual(offset.y, rod.localPosition.y, 1e-4f, "the rod on the tie's elbow pin");
+                Assert.AreEqual(offset.z, rod.localPosition.z, 1e-4f, "the rod on the tie's elbow pin");
+                Assert.AreEqual(body.localPosition.x, rod.localPosition.x, 1e-4f, "body and rod in one line");
+
+                // Lift 60 deg up (about the bars' +X), the elbow block turned back as much: Fore rises ~0.19 m, level.
+                Vector3 before = fore.position;
+                Quaternion turn = fore.rotation;
+                lift.localRotation *= Quaternion.Euler(-60f, 0f, 0f);
+                tie.localRotation *= Quaternion.Euler(-60f, 0f, 0f);
+                mount.localRotation *= Quaternion.Euler(60f, 0f, 0f);
+                float rise = Vector3.Dot(fore.position - before, upper.up);
+                Assert.AreEqual(0.19f, rise, 0.02f, "the elbow rises");
+                Assert.LessOrEqual(Quaternion.Angle(turn, fore.rotation), 0.5f, "the outer link stays level");
+            }
+            finally
+            {
+                UnityEditor.PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         // ---- review fixes (Task 5 own review) ----------------------------------------------------
 
         [Test]

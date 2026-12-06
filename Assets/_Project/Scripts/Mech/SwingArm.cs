@@ -22,7 +22,7 @@ namespace IronLiturgy.Mech
     {
         [Tooltip("Swings about +Y at the shoulder hinge; its parent is the bracket (the arm's frame).")]
         [SerializeField] Transform upper;
-        [Tooltip("Swings about +Y at the elbow; its rest position is the upper link's length along +Z.")]
+        [Tooltip("Swings about +Y at the elbow, the upper link's length along +Z from the shoulder (it may hang off an elbow block: Upper/Lift/ForeMount/Fore).")]
         [SerializeField] Transform fore;
         [Tooltip("The screen's yaw about +Y at the wrist; its rest position is the forearm's length along +Z.")]
         [SerializeField] Transform yoke;
@@ -141,7 +141,8 @@ namespace IronLiturgy.Mech
                 hasRest = true;
             }
 
-            float upperLength = fore != null ? fore.localPosition.magnitude : 0.22f;
+            // Shoulder to elbow in the upper link's frame: Fore may hang off an elbow block (Upper/Lift/ForeMount/Fore).
+            float upperLength = fore != null && upper != null ? upper.InverseTransformPoint(fore.position).magnitude : 0.22f;
             float foreLength = yoke != null ? yoke.localPosition.magnitude : 0.20f;
             _path = new ArmPath(upperLength, foreLength, new[] { 0f, 1f }, new[] { ToPose(stowedPose), ToPose(deployedPose) })
             {

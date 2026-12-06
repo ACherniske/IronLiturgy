@@ -78,10 +78,11 @@ namespace IronLiturgy.Tests
         public void SwingScreen_NoMeshColliders_HandleOnly()
         {
             Assert.IsEmpty(_unit.GetComponentsInChildren<MeshCollider>(true));
-            Assert.AreEqual(1, _arm.colliders.Count, "one grab volume");
-            Assert.AreEqual("Grip", _arm.colliders[0].name, "the handle");
+            Assert.AreEqual(2, _arm.colliders.Count, "two grab volumes (Task 9: a handle on each edge)");
+            Assert.AreEqual("Grip", _arm.colliders[0].name, "the right handle");
+            Assert.AreEqual("GripL", _arm.colliders[1].name, "the left handle");
             foreach (var c in _unit.GetComponentsInChildren<Collider>(true))
-                Assert.AreSame(_arm.colliders[0], c, "no other collider: " + c.name);
+                Assert.IsTrue(_arm.colliders.Contains(c), "no other collider: " + c.name);
         }
 
         [Test]
@@ -126,7 +127,7 @@ namespace IronLiturgy.Tests
             Assert.IsTrue(_arm.IsLatched, "latched at the end");
             var eye = _cockpit.Find("PilotEyePoint").position;
             var chest = eye - new Vector3(0f, 0.35f, 0f);
-            var display = _unit.GetComponentInChildren<SettingsScreen>().transform.Find("Bracket/Upper/Fore/Yoke/Screen/Display");
+            var display = _unit.GetComponentInChildren<SettingsScreen>().transform.Find("Bracket/Upper/Lift/ForeMount/Fore/Yoke/Screen/Display");
             Assert.IsNotNull(display, "the tube's face");
             Vector3 centre = display.GetComponent<Renderer>().bounds.center;
             Assert.LessOrEqual(Vector3.Distance(centre, chest), 0.55f, "within easy reach of the chest");
