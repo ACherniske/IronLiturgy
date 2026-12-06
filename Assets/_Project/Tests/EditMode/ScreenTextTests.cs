@@ -144,12 +144,13 @@ namespace IronLiturgy.Tests
         public void Standby_Lines()
         {
             // Design 12.2 (owner, 2026-12-06): stowed, the unit's name in the title bar and PULL TO OPEN
-            // centred on the middle row; the other rows blank.
+            // on the middle row; the other rows blank. Task 12 (owner, 2026-12-06): a cursor blinks one
+            // space after it, so the words and the cursor are centred together (6 either side).
             for (int i = 0; i < 5; i++)
             {
                 int n = ScreenText.Standby(i, _buf);
                 if (i == 2)
-                    Assert.AreEqual("       PULL TO OPEN       ", new string(_buf, 0, n), "the middle row, centred in 26");
+                    Assert.AreEqual("      PULL TO OPEN        ", new string(_buf, 0, n), "the middle row, centred in 26 with its cursor");
                 else
                     Assert.AreEqual(0, n, "row " + i + " blank");
             }
@@ -162,6 +163,31 @@ namespace IronLiturgy.Tests
             Assert.LessOrEqual(t, ScreenText.Width, "a long name is cut to the line");
             StringAssert.EndsWith(" ==", new string(_buf, 0, t), "and keeps its closing bar");
             Assert.Throws<ArgumentException>(() => ScreenText.Standby(2, new char[ScreenText.Width - 1]));
+        }
+
+        [Test]
+        public void Cursor_Cell()
+        {
+            // Task 12 (owner, 2026-12-06): the cursor sits on the picked row's marker cell (column 0, the
+            // '>'); on standby, one space after PULL TO OPEN; with nothing picked, nowhere.
+            var menu = new ScreenMenu(new SettingsModel(), ScreenMenu.SettingsPages);
+            Assert.IsFalse(ScreenText.CursorCell(menu, false, out _, out _), "nothing picked: no cursor");
+
+            menu.Press(ScreenKey.Row1);
+            Assert.IsTrue(ScreenText.CursorCell(menu, false, out int row, out int col));
+            Assert.AreEqual(1, row, "the picked row");
+            Assert.AreEqual(0, col, "the marker's cell");
+            ScreenText.Line(menu, row, _buf);
+            Assert.AreEqual('>', _buf[col], "it covers the '>'");
+
+            Assert.IsTrue(ScreenText.CursorCell(menu, true, out row, out col), "standby: always a cursor");
+            Assert.AreEqual(ScreenText.StandbyRow, row);
+            int n = ScreenText.Standby(row, _buf);
+            string line = new string(_buf, 0, n);
+            int end = line.IndexOf(ScreenText.PullToOpen, StringComparison.Ordinal) + ScreenText.PullToOpen.Length;
+            Assert.AreEqual(end + 1, col, "one space after the words");
+            Assert.AreEqual(' ', _buf[col], "on a blank cell");
+            Assert.AreEqual(ScreenText.Width - 1 - col, line.IndexOf('P'), "the words and the cursor centred together");
         }
 
         [Test]

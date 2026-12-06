@@ -11,7 +11,9 @@ namespace IronLiturgy.Core
     /// The title bar is the page's title and its place among the pages of that title
     /// ("== SETTINGS ==  PG 2/3"), unpadded; the screen centres it.
     /// Stowed (design 12.2), a standby page: the unit's name in the title bar ("== SETTINGS =="), and
-    /// PULL TO OPEN centred on the middle row; the other rows blank.
+    /// PULL TO OPEN on the middle row; the other rows blank.
+    /// The cursor (Task 12, owner 2026-12-06): the picked row's marker cell, where it blinks over the '>';
+    /// on standby, one space after PULL TO OPEN, the words and the cursor centred together.
     /// </summary>
     public static class ScreenText
     {
@@ -88,13 +90,14 @@ namespace IronLiturgy.Core
         public const int StandbyRow = 2;
 
         /// <summary>Writes the standby page's line for row <paramref name="line"/>: <see cref="PullToOpen"/>
-        /// centred on <see cref="StandbyRow"/> (returns <see cref="Width"/>), else 0 (blank, nothing written).</summary>
+        /// on <see cref="StandbyRow"/>, centred with its cursor (returns <see cref="Width"/>), else 0 (blank,
+        /// nothing written).</summary>
         public static int Standby(int line, char[] buf)
         {
             CheckBuffer(buf);
             if (line != StandbyRow) return 0;
             for (int i = 0; i < Width; i++) buf[i] = ' ';
-            Copy(PullToOpen, buf, (Width - PullToOpen.Length) / 2);
+            Copy(PullToOpen, buf, StandbyStart);
             return Width;
         }
 
@@ -107,6 +110,33 @@ namespace IronLiturgy.Core
             int len = Copy(Open, buf, 0);
             len = Math.Min(Copy(name ?? string.Empty, buf, len), Width - Close.Length);
             return Copy(Close, buf, len);
+        }
+
+        /// <summary>Where the standby page's cursor sits on <see cref="StandbyRow"/>: one space after the words.</summary>
+        public const int StandbyCursorCol = StandbyStart + 12 + 1;   // 12 = PullToOpen.Length
+
+        // The words, a space and the cursor, centred in the line.
+        const int StandbyStart = (Width - (12 + 2)) / 2;
+
+        /// <summary>The cursor's cell: on standby, after PULL TO OPEN; else the picked row's marker (column
+        /// 0). False, and -1s, with nothing picked.</summary>
+        public static bool CursorCell(ScreenMenu menu, bool standby, out int row, out int col)
+        {
+            if (standby)
+            {
+                row = StandbyRow;
+                col = StandbyCursorCol;
+                return true;
+            }
+            int picked = menu != null ? menu.Picked : -1;
+            if (picked < 0 || picked >= menu.CurrentPage.Rows.Length)
+            {
+                row = col = -1;
+                return false;
+            }
+            row = picked;
+            col = 0;
+            return true;
         }
 
         static void CheckBuffer(char[] buf)

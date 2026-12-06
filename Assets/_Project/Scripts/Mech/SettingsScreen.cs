@@ -15,6 +15,12 @@ namespace IronLiturgy.Mech
     /// list flashes (0.3 s) with a dull click; RESET with nothing to reset is the dull click alone; an
     /// action row shows [DONE] for a second. The text is written from preallocated buffers, and only when
     /// something on it changed. With no <see cref="MechPower"/> (the showcase stand) it runs as powered.
+    /// A live tube (design 12.3, owner 2026-12-06): a block cursor blinks at 2 Hz over the picked row's
+    /// '>' (on standby, after PULL TO OPEN): an amber quad one cell wide, moved and shown or hidden, never
+    /// a text rewrite (the terminal face has no block glyph). A page types on, row after row, each in
+    /// <see cref="RowTypeSeconds"/>, after a power-up, a swap between the menu and standby, or a page
+    /// change: TMP's visible-character count, so the text itself is whole. A live key press finishes a
+    /// type-on at once. The roll, grain and flicker run in the tube's shader on its own clock.
     /// </summary>
     public class SettingsScreen : MonoBehaviour
     {
@@ -37,10 +43,25 @@ namespace IronLiturgy.Mech
         [SerializeField] Color offColour = new Color(0.30f, 0.36f, 0.31f);
         [Tooltip("The unit's name: the standby page's title (design 12.2), as stamped on its plate.")]
         [SerializeField] string unitName = "SETTINGS";
+        [Tooltip("The block cursor: a quad one cell wide beside the lines, placed on Line0's first cell.")]
+        [SerializeField] Renderer cursor;
+
+        /// <summary>Each row's type-on time; the rows go one after another (owner, 2026-12-06).</summary>
+        public const float RowTypeSeconds = 0.05f;
+
+        /// <summary>A whole page's type-on: its five rows.</summary>
+        public const float TypeOnSeconds = ScreenPage.MaxRows * RowTypeSeconds;
+
+        /// <summary>The cursor's on and off times: 2 Hz.</summary>
+        public const float BlinkSeconds = 0.25f;
+
+        const int AllVisible = 99999;   // TMP's own default: no limit
 
         static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly int HazeId = Shader.PropertyToID("_Haze");
         static readonly int RollId = Shader.PropertyToID("_RollStrength");
+        static readonly int GrainId = Shader.PropertyToID("_Grain");
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         SettingsModel _model;
         ScreenMenu _menu;
@@ -60,6 +81,16 @@ namespace IronLiturgy.Mech
         Action<SettingId> _onChanged;
         AudioClip _dull;
         bool _ready;
+        bool _typing;   // a page typing on
+        float _typeT;   // seconds into it
+        int _typeRun;   // counts type-on starts: a start inside Tick doesn't also advance that tick
+        float _blink;   // seconds since the cursor last came on afresh
+        int _cursorRow = -1, _cursorCol = -1;
+        bool _cursorOn;
+        Vector3 _cursorOffset;   // the quad's place from Line0, as the builder put it
+        bool _cursorOffsetTaken;
+        bool _cursorTinted;
+        MaterialPropertyBlock _cursorBlock;
 
         /// <summary>The menu the keys drive (its page and picked row).</summary>
         public ScreenMenu Menu
@@ -98,6 +129,29 @@ namespace IronLiturgy.Mech
         public int Redraws { get; private set; }
 
         bool Powered => power == null || power.Powered;
+
+        /// <summary>The cursor's block is showing (lit, a cell to sit on, not typing, the on half of a blink).</summary>
+        public bool CursorShown => _cursorOn;
+
+        /// <summary>The cursor's row (0-4), or -1 with no cell (nothing picked, dark, typing).</summary>
+        public int CursorRow => _cursorRow;
+
+        /// <summary>The cursor's column, or -1.</summary>
+        public int CursorCol => _cursorCol;
+
+        /// <summary>A page is typing on.</summary>
+        public bool TypingOn => _typing;
+
+        /// <summary>Sets the cursor's quad from code (builders and tests); where it stands now, from Line0,
+        /// is its place on a row's first cell.</summary>
+        public void BindCursor(Renderer quad)
+        {
+            cursor = quad;
+            _cursorOffsetTaken = false;
+            _cursorTinted = false;
+            TakeCursorOffset();
+            if (_ready) Show(_lit, _standby, false);
+        }
 
         // The menu shows as soon as the screen leaves the cradle (owner, 2026-12-06); the keys wait for Live.
         bool Stowed => arm != null && !arm.IsOut;
@@ -170,6 +224,9 @@ namespace IronLiturgy.Mech
             _off.SetColor(ColorId, offColour);
             _off.SetFloat(HazeId, 0.012f);
             _off.SetFloat(RollId, 0f);
+            _off.SetFloat(GrainId, 0f);   // a dead tube is still
+            _cursorBlock = new MaterialPropertyBlock();
+            if (!_cursorOffsetTaken) TakeCursorOffset();
             _onChanged = _ => _dirty = true;
             _pressers = new UnityAction[10];
             for (int i = 0; i < _pressers.Length; i++)
@@ -216,6 +273,7 @@ namespace IronLiturgy.Mech
         public MenuResult Press(ScreenKey key)
         {
             if (!Live) return MenuResult.None;
+            if (_typing) FinishTypeOn();   // no press is lost to the type-on (owner, 2026-12-06)
             var result = _menu.Press(key);
             switch (result)
             {
@@ -242,6 +300,7 @@ namespace IronLiturgy.Mech
                     break;
             }
             Show(_lit, _standby, false);
+            if (result == MenuResult.Paged) StartTypeOn();
             return result;
         }
 
@@ -249,9 +308,18 @@ namespace IronLiturgy.Mech
         public void Tick(float dt)
         {
             Init();
+            // The blink's clock first: a cursor that comes on afresh this tick (a finished type-on, a new
+            // cell) starts at 0 and shows, whatever this tick's length.
+            if (dt > 0f) _blink = Mathf.Repeat(_blink + dt, 2f * BlinkSeconds);
             bool lit = Powered;
             bool standby = lit && Stowed;
+            int run = _typeRun;
             if (lit != _lit || standby != _standby || _dirty) Show(lit, standby, false);
+            if (_typing && run == _typeRun && dt > 0f)
+            {
+                _typeT += dt;
+                TypeOn();
+            }
 
             if (_flashSlot >= 0)
             {
@@ -279,6 +347,8 @@ namespace IronLiturgy.Mech
                     DrawLine(slot);
                 }
             }
+
+            PlaceCursor();
         }
 
         void DullClick()
@@ -297,12 +367,90 @@ namespace IronLiturgy.Mech
                 _glowSet = true;
             }
             if (standby != _standby || retint) Tint(standby);
+            if (standby != _standby || retint || !_cursorTinted) TintCursor(standby);
             if (standby && !_standby) _flashSlot = _doneSlot = -1;   // a flash or DONE ends with the menu
+            bool typeOn = lit && (lit != _lit || standby != _standby);   // a power-up, or menu and standby swap
             _lit = lit;
             _standby = standby;
             _dirty = false;
             for (int i = 0; i < ScreenPage.MaxRows; i++) DrawLine(i);
             DrawTitle();
+            if (typeOn) StartTypeOn();
+            else if (!lit && _typing) FinishTypeOn();
+            PlaceCursor();
+        }
+
+        // A page types on from nothing; the title bar shows at once.
+        void StartTypeOn()
+        {
+            _typing = true;
+            _typeT = 0f;
+            _typeRun++;
+            if (title != null) title.maxVisibleCharacters = AllVisible;
+            TypeOn();
+            PlaceCursor();
+        }
+
+        // Each row shows its share: none before its turn, a character at a time through it, all after.
+        void TypeOn()
+        {
+            if (_typeT >= TypeOnSeconds)
+            {
+                FinishTypeOn();
+                return;
+            }
+            for (int k = 0; lines != null && k < lines.Length; k++)
+            {
+                if (lines[k] == null) continue;
+                float into = _typeT - k * RowTypeSeconds;
+                int v = into <= 0f ? 0 : into >= RowTypeSeconds ? AllVisible : (int)(into / RowTypeSeconds * ScreenText.Width);
+                if (lines[k].maxVisibleCharacters != v) lines[k].maxVisibleCharacters = v;
+            }
+        }
+
+        void FinishTypeOn()
+        {
+            _typing = false;
+            for (int k = 0; lines != null && k < lines.Length; k++)
+                if (lines[k] != null && lines[k].maxVisibleCharacters != AllVisible) lines[k].maxVisibleCharacters = AllVisible;
+            PlaceCursor();
+        }
+
+        void TakeCursorOffset()
+        {
+            if (cursor == null || lines == null || lines.Length == 0 || lines[0] == null) return;
+            _cursorOffset = cursor.transform.localPosition - lines[0].transform.localPosition;
+            _cursorOffsetTaken = true;
+        }
+
+        // The cursor's cell (none while dark or typing); a new cell starts it on; shown on the blink's first half.
+        void PlaceCursor()
+        {
+            int row = -1, col = -1;
+            bool has = _lit && !_typing && ScreenText.CursorCell(_menu, _standby, out row, out col);
+            if (!has) row = col = -1;
+            if (row != _cursorRow || col != _cursorCol)
+            {
+                _cursorRow = row;
+                _cursorCol = col;
+                _blink = 0f;
+                if (has && cursor != null && _cursorOffsetTaken && lines != null && row < lines.Length && lines[row] != null)
+                {
+                    Transform q = cursor.transform;
+                    q.localPosition = lines[row].transform.localPosition + _cursorOffset + new Vector3(col * q.localScale.x, 0f, 0f);
+                }
+            }
+            _cursorOn = has && _blink < BlinkSeconds;
+            if (cursor != null && cursor.enabled != _cursorOn) cursor.enabled = _cursorOn;
+        }
+
+        // The cursor in the lines' own colour, dimmed with the standby page. Only on a change: SetPropertyBlock allocates.
+        void TintCursor(bool dim)
+        {
+            if (cursor == null || _cursorBlock == null || _bright == null || _bright.Length == 0) return;
+            _cursorBlock.SetColor(BaseColorId, dim ? Dimmed(_bright[0]) : _bright[0]);
+            cursor.SetPropertyBlock(_cursorBlock);
+            _cursorTinted = true;
         }
 
         void DrawTitle()

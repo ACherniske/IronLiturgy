@@ -31,6 +31,7 @@ namespace IronLiturgy.Tests
         TextMeshPro _title;
         TextMeshPro[] _lines;
         MeshRenderer _phosphor;
+        MeshRenderer _cursor;
         PushButton[] _keys;
 
         [SetUp]
@@ -46,10 +47,15 @@ namespace IronLiturgy.Tests
 
             _title = Child("Title", _screenJoint, Vector3.zero).gameObject.AddComponent<TextMeshPro>();
             _lines = new TextMeshPro[5];
-            for (int i = 0; i < 5; i++) _lines[i] = Child("Line" + i, _screenJoint, Vector3.zero).gameObject.AddComponent<TextMeshPro>();
+            for (int i = 0; i < 5; i++) _lines[i] = Child("Line" + i, _screenJoint, new Vector3(0f, -0.02f * i, 0f)).gameObject.AddComponent<TextMeshPro>();
             var display = Child("Display", _screenJoint, Vector3.zero).gameObject;
             display.AddComponent<MeshFilter>();
             _phosphor = display.AddComponent<MeshRenderer>();
+            // The cursor: a quad one cell wide, placed by the builder on Line0's first cell.
+            var cursor = Child("Cursor", _screenJoint, CursorAtLine0);
+            cursor.localScale = new Vector3(CursorCell, 0.006f, 1f);
+            cursor.gameObject.AddComponent<MeshFilter>();
+            _cursor = cursor.gameObject.AddComponent<MeshRenderer>();
             _keys = new PushButton[10];
             for (int i = 0; i < 10; i++) _keys[i] = Child("Key" + (ScreenKey)i, _screenJoint, Vector3.zero).gameObject.AddComponent<PushButton>();
 
@@ -61,8 +67,12 @@ namespace IronLiturgy.Tests
             _unit = _root.AddComponent<SettingsScreen>();
             _unit.BindView(_title, _lines, _phosphor);
             _unit.BindKeys(_keys);
+            _unit.BindCursor(_cursor);
             _unit.Bind(_model, _arm, _power);
         }
+
+        const float CursorCell = 0.004f;
+        static readonly Vector3 CursorAtLine0 = new Vector3(-0.05f, 0.001f, 0.0002f);
 
         [TearDown]
         public void TearDown()
@@ -320,7 +330,7 @@ namespace IronLiturgy.Tests
             Assert.IsTrue(_unit.Standby, state + ": standby");
             Assert.AreEqual("== SETTINGS ==", _title.text, state + ": the unit's name");
             for (int i = 0; i < 5; i++)
-                Assert.AreEqual(i == 2 ? "       PULL TO OPEN       " : "", _lines[i].text, state + ": line " + i);
+                Assert.AreEqual(i == 2 ? "      PULL TO OPEN        " : "", _lines[i].text, state + ": line " + i);
             AssertColour(Dimmed(bright), _lines[2].color, state + ": the line dimmed");
             AssertColour(Dimmed(bright), _title.color, state + ": the title dimmed");
         }
@@ -422,6 +432,12 @@ namespace IronLiturgy.Tests
             Assert.AreEqual("", _title.text, "stowed: title dark");
             for (int i = 0; i < 5; i++) Assert.AreEqual("", _lines[i].text, "stowed: line " + i + " dark");
             Assert.IsTrue(_phosphor.HasPropertyBlock(), "stowed: the glow down");
+            var off = new MaterialPropertyBlock();
+            _phosphor.GetPropertyBlock(off);
+            // HasFloat: an unset property also reads 0 (a mutant that never set the grain passed).
+            Assert.IsTrue(off.HasFloat("_Grain") && off.GetFloat("_Grain") == 0f, "a dead tube is still: grain set to 0");
+            Assert.IsTrue(off.HasFloat("_RollStrength") && off.GetFloat("_RollStrength") == 0f, "no band");
+            AssertCursor(false, "no cursor");
 
             _arm.Value = 1f;
             Settle(_arm);
@@ -439,17 +455,20 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void Tick_NoGarbage()
+        public void Tick_NoGarbage_OutsideRewrites()
         {
             MakeLive();
             _unit.Press(ScreenKey.Row0);
             _unit.Press(ScreenKey.Down);   // warm up: a flash
+            _unit.Press(ScreenKey.Page);   // and a type-on
             Ticks(0.5f);
 
             // The profiler's "GC Allocated In Frame" (as ScreenTextTests), a 1 KB positive control, the
             // least of three runs. Each run: 1,000 ticks with a key press every 100 (UP, UP, DOWN, DOWN on
-            // DRIVE: a step, then an end of list that flashes inside Tick) and a step from outside the keys
-            // every 100 (the whole screen redrawn inside Tick). Only ticks that write no text are counted:
+            // row 0: a step, then an end of list that flashes inside Tick), a step from outside the keys
+            // every 100 (the whole screen redrawn inside Tick), and (Task 12) a page change every 100 (a
+            // type-on run inside Tick); the cursor blinks on row 0 throughout. The type-on and blink ticks
+            // write no text (TMP's visible count, the quad's enabled), so they are counted. Only ticks that write no text are counted:
             // in the Editor TMP's SetText mirrors the text into a string for the Inspector (#if UNITY_EDITOR,
             // ~150 B a call; 0 B in a player build, Plan 2 Task 13). The writes are counted instead: the
             // change frames only, never an idle one.
@@ -461,29 +480,239 @@ namespace IronLiturgy.Tests
                 GC.KeepAlive(control);
 
                 long least = long.MaxValue;
-                int writeTicks = 0;
+                int writeTicks = 0, typeTicks = 0, blinkEdges = 0;
                 for (int run = 0; run < 3; run++)
                 {
                     long bytes = 0;
-                    writeTicks = 0;
+                    writeTicks = typeTicks = blinkEdges = 0;
                     for (int n = 0; n < 1000; n++)
                     {
                         if (n % 100 == 0) _unit.Press((n / 100) % 4 < 2 ? ScreenKey.Up : ScreenKey.Down);
                         if (n % 100 == 50) _model.Step(SettingId.Twist, (n / 100) % 2 == 0 ? +1 : -1);
+                        if (n % 100 == 75) _unit.Press(ScreenKey.Page);
                         int redraws = _unit.Redraws;
+                        bool typing = _unit.TypingOn, shown = _unit.CursorShown;
                         long before = gc.CurrentValue;
                         _unit.Tick(Dt);
                         long after = gc.CurrentValue;
                         if (_unit.Redraws != redraws) writeTicks++;
-                        else bytes += after - before;
+                        else
+                        {
+                            bytes += after - before;
+                            if (typing) typeTicks++;
+                            if (_unit.CursorShown != shown) blinkEdges++;
+                        }
                     }
                     least = Math.Min(least, bytes);
                 }
+                Assert.GreaterOrEqual(typeTicks, 100, "type-on ticks measured (10 page changes, ~15 ticks each)");
+                Assert.GreaterOrEqual(blinkEdges, 40, "blink edges measured");
                 Assert.AreEqual(0, least, "bytes allocated by the ticks that write no text (least of 3 runs)");
                 // 10 outside steps, and five or six flashes of 3 changes each inside Tick (lit, dark, lit).
-                Assert.LessOrEqual(writeTicks, 28, "text written only on the change frames");
+                Assert.LessOrEqual(writeTicks, 40, "text written only on the change frames");
                 Assert.GreaterOrEqual(writeTicks, 10, "the outside steps redraw in Tick");
             }
+        }
+
+        // Task 12 (design 12.3; owner 2026-12-06 'A, A, A, A'): a live tube.
+
+        // Where the cursor's quad should be for a cell: the builder's place on Line0, moved to the row's
+        // line and along it a cell per column.
+        void AssertCursorAt(int row, int col, string what)
+        {
+            Assert.AreEqual(row, _unit.CursorRow, what + ": row");
+            Assert.AreEqual(col, _unit.CursorCol, what + ": column");
+            Vector3 want = _lines[row].transform.localPosition + CursorAtLine0 + new Vector3(col * CursorCell, 0f, 0f);
+            Assert.Less(Vector3.Distance(want, _cursor.transform.localPosition), 1e-5f, what + ": the quad on the cell");
+        }
+
+        void AssertCursor(bool shown, string what)
+        {
+            Assert.AreEqual(shown, _unit.CursorShown, what);
+            Assert.AreEqual(shown, _cursor.enabled, what + " (the quad)");
+        }
+
+        Color CursorColour()
+        {
+            var block = new MaterialPropertyBlock();
+            _cursor.GetPropertyBlock(block);
+            return block.GetColor("_BaseColor");
+        }
+
+        [Test]
+        public void Cursor_BlinksOnPickedRow()
+        {
+            // The pick marker is the cursor: a solid block over the '>' cell, then the '>', at 2 Hz (on
+            // 0.25 s, off 0.25 s). A pick shows it at once. Blinking rewrites no text.
+            Color bright = _lines[0].color;
+            MakeLive();
+            Ticks(0.3f);   // the power-up's type-on done
+            AssertCursor(false, "nothing picked: no cursor");
+
+            _unit.Press(ScreenKey.Row1);
+            int written = _unit.Redraws;
+            AssertCursor(true, "a pick: on at once");
+            AssertCursorAt(1, 0, "the picked row's marker");
+            AssertColour(bright, CursorColour(), "the text's own colour");
+            _unit.Tick(0.2f);
+            AssertCursor(true, "0.2 s: on");
+            _unit.Tick(0.1f);
+            AssertCursor(false, "0.3 s: off");
+            _unit.Tick(0.1f);
+            AssertCursor(false, "0.4 s: off");
+            _unit.Tick(0.15f);
+            AssertCursor(true, "0.55 s: on again");
+            _unit.Tick(0.25f);
+            AssertCursor(false, "0.8 s: off");
+            Assert.AreEqual(written, _unit.Redraws, "blinking rewrites no text");
+
+            _unit.Press(ScreenKey.Row3);
+            AssertCursor(true, "a new pick: on at once");
+            AssertCursorAt(3, 0, "moved to the new row");
+            _unit.Press(ScreenKey.Up);
+            AssertCursorAt(3, 0, "a value change leaves it");
+
+            _power.ColdStart();
+            _unit.Tick(Dt);
+            AssertCursor(false, "dark: no cursor");
+            Ticks(0.6f);
+            AssertCursor(false, "and it stays off");
+        }
+
+        [Test]
+        public void Cursor_OnStandby_AfterPullToOpen()
+        {
+            // Owner ruling 2: standby has a cursor too, one space after PULL TO OPEN, dimmed with the page.
+            Color bright = _lines[0].color;
+            PowerUp(_power);
+            _arm.Value = 0f;
+            _unit.Tick(Dt);
+            Assert.IsTrue(_unit.Standby);
+            Assert.IsTrue(_unit.TypingOn, "the standby page types on");
+            AssertCursor(false, "no cursor while typing");
+            Ticks(0.3f);
+            Assert.IsFalse(_unit.TypingOn);
+            Assert.IsTrue(ScreenText.CursorCell(_unit.Menu, true, out int row, out int col));
+            AssertCursor(true, "typed: the cursor on");
+            AssertCursorAt(row, col, "after PULL TO OPEN");
+            AssertColour(Dimmed(bright), CursorColour(), "dimmed with the page");
+
+            int edges = 0, written = _unit.Redraws;
+            bool was = _unit.CursorShown;
+            for (int k = 0; k < 60; k++)
+            {
+                _unit.Tick(Dt);
+                if (_unit.CursorShown != was) edges++;
+                was = _unit.CursorShown;
+            }
+            Assert.AreEqual(4, edges, "1 s at 2 Hz: four edges");
+            Assert.AreEqual(written, _unit.Redraws, "no text rewritten");
+
+            // Out: the menu types on, nothing picked, no cursor; a pick brings it back at full brightness.
+            _arm.Value = 1f;
+            Settle(_arm);
+            _unit.Tick(Dt);
+            Assert.IsFalse(_unit.Standby);
+            Assert.IsTrue(_unit.TypingOn, "standby to menu types on");
+            Ticks(0.3f);
+            AssertCursor(false, "the menu, nothing picked");
+            _unit.Press(ScreenKey.Row2);
+            AssertCursor(true, "picked");
+            AssertColour(bright, CursorColour(), "full brightness");
+        }
+
+        // Rows type on one after another, each over RowTypeSeconds, character by character; the title at once.
+        void AssertTypedAt(float t, string what)
+        {
+            for (int k = 0; k < 5; k++)
+            {
+                float start = k * SettingsScreen.RowTypeSeconds, end = start + SettingsScreen.RowTypeSeconds;
+                int v = _lines[k].maxVisibleCharacters;
+                if (t <= start - 1e-3f) Assert.AreEqual(0, v, what + " t=" + t + ": row " + k + " not begun");
+                else if (t >= end + 1e-3f) Assert.GreaterOrEqual(v, ScreenText.Width, what + " t=" + t + ": row " + k + " complete");
+                else if (t > start + 0.01f && t < end - 0.01f)
+                {
+                    Assert.Greater(v, 0, what + " t=" + t + ": row " + k + " part typed");
+                    Assert.Less(v, ScreenText.Width, what + " t=" + t + ": row " + k + " part typed");
+                }
+            }
+            Assert.GreaterOrEqual(_title.maxVisibleCharacters, ScreenText.Width, what + ": the title at once");
+        }
+
+        void AssertAllShown(string what)
+        {
+            Assert.IsFalse(_unit.TypingOn, what + ": done");
+            for (int k = 0; k < 5; k++) Assert.GreaterOrEqual(_lines[k].maxVisibleCharacters, ScreenText.Width, what + ": row " + k);
+            Assert.GreaterOrEqual(_title.maxVisibleCharacters, ScreenText.Width, what + ": the title");
+        }
+
+        [Test]
+        public void PageChange_TypesOn()
+        {
+            Assert.AreEqual(5 * SettingsScreen.RowTypeSeconds, SettingsScreen.TypeOnSeconds, 1e-6f, "five rows in the page's time");
+            MakeLive();
+            Assert.IsTrue(_unit.TypingOn, "power-up types the page on");
+            Ticks(0.3f);
+            AssertAllShown("after power-up");
+
+            _unit.Press(ScreenKey.Row0);
+            _unit.Press(ScreenKey.Up);
+            Assert.IsFalse(_unit.TypingOn, "a pick or a value change does not type on");
+
+            _unit.Press(ScreenKey.Page);
+            Assert.IsTrue(_unit.TypingOn, "a page change types on");
+            StringAssert.StartsWith("> INVERT PITCH", _lines[0].text, "the text is whole; only its showing is held back");
+            AssertTypedAt(0f, "page 2");
+            AssertCursor(false, "no cursor while typing");
+            const float step = 0.005f;
+            float t = 0f;
+            for (int n = 0; n < 56; n++)
+            {
+                _unit.Tick(step);
+                t += step;
+                AssertTypedAt(t, "page 2");
+            }
+            AssertAllShown("page 2 after 0.28 s");
+            AssertCursor(true, "typed: the cursor on the picked row");
+
+            // A type-on that ends inside one long tick (a hitch) still shows the cursor on at once.
+            _unit.Press(ScreenKey.Page);
+            _unit.Tick(0.3f);
+            AssertAllShown("one 0.3 s tick");
+            AssertCursor(true, "on at once after a long tick");
+
+            // A key during type-on finishes it at once, and still does its job.
+            _unit.Press(ScreenKey.Page);
+            _unit.Tick(0.06f);
+            Assert.IsTrue(_unit.TypingOn);
+            Assert.AreEqual(MenuResult.Picked, _unit.Press(ScreenKey.Row1));
+            AssertAllShown("a key mid-type");
+            Assert.AreEqual(1, _unit.Menu.Picked, "the press still picked");
+        }
+
+        [Test]
+        public void Material_HasLiveInputs()
+        {
+            // The shader's own clock drives the roll, the grain and the flicker: no script per frame.
+            var face = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/ControlKit/Kit_ScreenPhosphor.mat");
+            var sheet = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/ControlKit/Kit_ScreenScan.mat");
+            Assert.IsNotNull(face);
+            Assert.IsNotNull(sheet);
+            foreach (string p in new[] { "_RollSpeed", "_RollStrength", "_Grain", "_GrainRate", "_Flicker" })
+            {
+                Assert.IsTrue(face.HasProperty(p), "the face's shader has " + p);
+                Assert.IsTrue(sheet.HasProperty(p), "the sheet's shader has " + p);
+            }
+            // Owner ruling 4: a band about every 8 s at about 7 %; grain re-drawn about 20 times a second;
+            // flicker about 3 %, on the sheet over the text so the letters flicker with the glass; faint.
+            Assert.AreEqual(0.12f, face.GetFloat("_RollSpeed"), 0.03f, "one pass about every 8 s");
+            Assert.AreEqual(0.07f, face.GetFloat("_RollStrength"), 0.02f, "the band about 7 %");
+            Assert.Greater(face.GetFloat("_Grain"), 0f, "grain");
+            Assert.AreEqual(20f, face.GetFloat("_GrainRate"), 5f, "the grain moves, about 20 times a second");
+            Assert.AreEqual(1f, sheet.GetFloat("_Mode"), "the sheet is the overlay");
+            Assert.Greater(sheet.GetFloat("_Flicker"), 0f, "the sheet flickers");
+            Assert.LessOrEqual(sheet.GetFloat("_Flicker"), 0.04f, "faintly: no strobe");
+            Assert.AreEqual(0f, face.GetFloat("_Flicker"), "the face doesn't flicker twice under the sheet");
         }
 
         [Test]
@@ -588,6 +817,67 @@ namespace IronLiturgy.Tests
 
                 Assert.AreEqual("== SETTINGS ==  PG 2/3", Text("Title").GetComponent<TextMeshPro>().text);
                 StringAssert.StartsWith("> INVERT PITCH", Text("Line0").GetComponent<TextMeshPro>().text);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        [Test]
+        public void Prefab_CursorWired()
+        {
+            // The builder's cursor: a quad beside the text on the face, one cell wide, no collider, and on a
+            // pick it covers the picked row's '>' as TMP lays it out.
+            var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            try
+            {
+                Transform Find(string name)
+                {
+                    foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+                    Assert.Fail("no " + name);
+                    return null;
+                }
+                Transform cursor = Find("Cursor");
+                var line0 = Find("Line0").GetComponent<TextMeshPro>();
+                var line1 = Find("Line1").GetComponent<TextMeshPro>();
+                var quad = cursor.GetComponent<MeshRenderer>();
+                Assert.IsNotNull(quad, "a quad you can see");
+                Assert.IsNotNull(quad.sharedMaterial, "with a material");
+                Assert.IsNull(cursor.GetComponent<Collider>(), "no collider");
+                Assert.AreEqual(line0.transform.parent, cursor.parent, "beside the lines on the face");
+                float cell = line0.rectTransform.rect.width / ScreenText.Width;
+                Assert.AreEqual(cell, cursor.localScale.x, cell * 0.1f, "one cell wide");
+                float dz = cursor.localPosition.z - line0.transform.localPosition.z;
+                Assert.Greater(dz, 0f, "behind the text (the pilot is on -Z): the '>' draws over it");
+                Assert.Less(dz, 0.0004f, "and in front of the face");
+
+                var unit = root.GetComponent<SettingsScreen>();
+                var arm = root.GetComponent<SwingArm>();
+                PowerUp(_power);
+                unit.Bind(new SettingsModel(), arm, _power);
+                arm.Value = 1f;
+                Settle(arm);
+                for (int k = 0; k < 30; k++) unit.Tick(Dt);
+                unit.Press(ScreenKey.Row1);
+                Assert.IsTrue(unit.CursorShown);
+                Assert.IsTrue(quad.enabled, "shown");
+
+                line1.ForceMeshUpdate();
+                var ch = line1.textInfo.characterInfo[0];
+                Assert.AreEqual('>', ch.character);
+                Vector3 mid = line1.transform.TransformPoint((ch.bottomLeft + ch.topRight) * 0.5f);
+                Vector3 off = cursor.parent.InverseTransformVector(mid - cursor.position);
+                Assert.Less(Mathf.Abs(off.x), cell * 0.35f, "over the '>' across: " + off.x);
+                Assert.Less(Mathf.Abs(off.y), cursor.localScale.y * 0.35f, "and up and down: " + off.y);
+                // A block the size of the letter's box: covers the '>' top to bottom, no taller (not a bar).
+                float h = ch.topRight.y - ch.bottomLeft.y;
+                float bottom = cursor.localPosition.y - cursor.localScale.y * 0.5f - line1.transform.localPosition.y;
+                float top = bottom + cursor.localScale.y;
+                Assert.LessOrEqual(bottom, ch.bottomLeft.y + 0.05f * h, "covers the '>' at the bottom");
+                Assert.GreaterOrEqual(top, ch.topRight.y - 0.05f * h, "and at the top");
+                Assert.LessOrEqual(cursor.localScale.y, 1.25f * h, "a block, not a bar: " + cursor.localScale.y * 1000f + " mm for a " + h * 1000f + " mm letter");
+                Assert.Less(cursor.localScale.y / cursor.localScale.x, 2.2f, "block proportions");
             }
             finally
             {

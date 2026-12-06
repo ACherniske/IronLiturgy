@@ -1,9 +1,11 @@
 // The settings screen's CRT look (owner's look ruling 2026-12-05: gothic CRT terminals, amber).
 // One shader, two uses, chosen by _Mode:
 //   0 Phosphor: the tube's face behind the text (opaque). A dark base with a faint phosphor haze, darker
-//     toward the corners, fine scanlines, a still grain, and a soft bright band rolling slowly up.
+//     toward the corners, fine scanlines, a grain re-drawn _GrainRate times a second, and a soft bright
+//     band rolling slowly up.
 //   1 Overlay: a transparent sheet just in front of the text: dark scanlines and dark corners, so the
-//     lines cut through the text as on a tube.
+//     lines cut through the text as on a tube, and a faint, slow, uneven flicker (_Flicker: the most it
+//     darkens), so the letters flicker with the glass. Task 12 (owner 2026-12-06): faint, never a strobe.
 // The face is found from object-space position (_Rect: centre x, y and width, height in the mesh's own
 // metres), so the mesh's UVs (the kit's mask atlas) are not needed. No per-frame script: the roll runs
 // on _Time. Works with single-pass instanced stereo.
@@ -20,6 +22,8 @@ Shader "IronLiturgy/CrtScreen"
         _ScanPeriod ("Scanline period (metres)", Float) = 0.0016
         _ScanDepth ("Scanline depth", Range(0, 1)) = 0.35
         _Grain ("Grain", Range(0, 0.1)) = 0.025
+        _GrainRate ("Grain re-draws per second", Float) = 20
+        _Flicker ("Flicker (most darkening)", Range(0, 0.1)) = 0
         _RollSpeed ("Roll speed (faces per second)", Float) = 0.06
         _RollStrength ("Roll band strength", Range(0, 0.2)) = 0.05
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src Blend", Float) = 1
@@ -54,6 +58,8 @@ Shader "IronLiturgy/CrtScreen"
                 float _ScanPeriod;
                 half _ScanDepth;
                 half _Grain;
+                float _GrainRate;
+                half _Flicker;
                 float _RollSpeed;
                 half _RollStrength;
                 float _SrcBlend;
@@ -91,6 +97,13 @@ Shader "IronLiturgy/CrtScreen"
                 return frac(p.x * p.y);
             }
 
+            // A slow, uneven wobble in 0..1: three unrelated sines (about 0.8, 2.2 and 3.9 Hz).
+            half Flicker(float t)
+            {
+                half n = 0.5 + 0.3 * sin(t * 5.1) + 0.15 * sin(t * 13.7 + 1.3) + 0.05 * sin(t * 24.3 + 4.1);
+                return saturate(n);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -107,14 +120,16 @@ Shader "IronLiturgy/CrtScreen"
 
                 if (_Mode > 0.5)
                 {
-                    half a = saturate(_ScanDepth * stripe + _Vignette * corner * 0.8);
+                    half a = saturate(_ScanDepth * stripe + _Vignette * corner * 0.8 + _Flicker * Flicker(_Time.y));
                     return half4(0, 0, 0, a);
                 }
 
-                half grain = (Hash(floor(input.face / 0.0007)) - 0.5) * _Grain;
+                float seed = floor(_Time.y * _GrainRate);
+                float2 jump = frac(seed * float2(0.1373, 0.7311)) * 97.0;
+                half grain = (Hash(floor(input.face / 0.0007) + jump) - 0.5) * _Grain;
                 float band = frac(uv.y - _Time.y * _RollSpeed) - 0.5;
                 half roll = _RollStrength * exp(-band * band * 60.0);
-                half glow = (_Haze + roll + grain) * (1.0 - _Vignette * corner);
+                half glow = (_Haze + roll + grain) * (1.0 - _Vignette * corner) * (1.0 - _Flicker * Flicker(_Time.y));
                 half3 col = _Base.rgb + _Color.rgb * max(glow, 0) * (1.0 - _ScanDepth * 0.5 * stripe);
                 return half4(col, 1);
             }

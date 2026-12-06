@@ -27,7 +27,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _DstBlend: 10
+    - _Flicker: 0.03
     - _Grain: 0.025
+    - _GrainRate: 20
     - _Haze: 0.07
     - _Mode: 1
     - _RollSpeed: 0.06
