@@ -10554,6 +10554,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4627960540791724752, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2965300851648247808, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
 --- !u!114 &959149430 stripped
 MonoBehaviour:

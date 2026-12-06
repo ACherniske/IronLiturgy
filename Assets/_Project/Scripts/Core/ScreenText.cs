@@ -10,6 +10,8 @@ namespace IronLiturgy.Core
     /// it is spaces. An action row shows no value and no leaders.
     /// The title bar is the page's title and its place among the pages of that title
     /// ("== SETTINGS ==  PG 2/3"), unpadded; the screen centres it.
+    /// Stowed (design 12.2), a standby page: the unit's name in the title bar ("== SETTINGS =="), and
+    /// PULL TO OPEN centred on the middle row; the other rows blank.
     /// </summary>
     public static class ScreenText
     {
@@ -77,6 +79,34 @@ namespace IronLiturgy.Core
             len = WriteNumber(place, buf, len);
             buf[len++] = '/';
             return WriteNumber(count, buf, len);
+        }
+
+        /// <summary>The standby page's one line.</summary>
+        public const string PullToOpen = "PULL TO OPEN";
+
+        /// <summary>The row it is on: the middle of five.</summary>
+        public const int StandbyRow = 2;
+
+        /// <summary>Writes the standby page's line for row <paramref name="line"/>: <see cref="PullToOpen"/>
+        /// centred on <see cref="StandbyRow"/> (returns <see cref="Width"/>), else 0 (blank, nothing written).</summary>
+        public static int Standby(int line, char[] buf)
+        {
+            CheckBuffer(buf);
+            if (line != StandbyRow) return 0;
+            for (int i = 0; i < Width; i++) buf[i] = ' ';
+            Copy(PullToOpen, buf, (Width - PullToOpen.Length) / 2);
+            return Width;
+        }
+
+        /// <summary>Writes the standby title bar, "== NAME ==" (a long name cut to keep the closing bar),
+        /// unpadded. Returns the length.</summary>
+        public static int StandbyTitle(string name, char[] buf)
+        {
+            CheckBuffer(buf);
+            const string Open = "== ", Close = " ==";
+            int len = Copy(Open, buf, 0);
+            len = Math.Min(Copy(name ?? string.Empty, buf, len), Width - Close.Length);
+            return Copy(Close, buf, len);
         }
 
         static void CheckBuffer(char[] buf)

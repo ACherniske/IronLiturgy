@@ -35,6 +35,8 @@ namespace IronLiturgy.Mech
         [SerializeField] AudioSource sound;
         [Tooltip("The unpowered tube's faint colour.")]
         [SerializeField] Color offColour = new Color(0.30f, 0.36f, 0.31f);
+        [Tooltip("The unit's name: the standby page's title (design 12.2), as stamped on its plate.")]
+        [SerializeField] string unitName = "SETTINGS";
 
         static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly int HazeId = Shader.PropertyToID("_Haze");
@@ -48,6 +50,8 @@ namespace IronLiturgy.Mech
         int _doneSlot = -1;
         float _doneLeft;
         bool _lit;
+        bool _standby;   // lit and showing the standby page (stowed or going home)
+        Color[] _bright;   // each line's own colour, then the title's: the menu's brightness
         bool _glowSet;   // the phosphor's block set for _lit
         bool _dirty;   // the model changed outside a key press (a load, another screen)
         MaterialPropertyBlock _off;
@@ -80,6 +84,13 @@ namespace IronLiturgy.Mech
         /// <summary>The tube is on (powered); as of the last <see cref="Tick"/> or bind.</summary>
         public bool Lit => _lit;
 
+        /// <summary>The standby page's text brightness, a share of the menu's (owner, 2026-12-06).</summary>
+        public const float StandbyDim = 0.45f;
+
+        /// <summary>Lit and showing the standby page (design 12.2): stowed or on its way home. As of the last
+        /// <see cref="Tick"/> or bind.</summary>
+        public bool Standby => _lit && _standby;
+
         /// <summary>Dull clicks played (an end of a list, a RESET with nothing to do). For tests.</summary>
         public int DullClicks { get; private set; }
 
@@ -87,6 +98,9 @@ namespace IronLiturgy.Mech
         public int Redraws { get; private set; }
 
         bool Powered => power == null || power.Powered;
+
+        // The menu shows as soon as the screen leaves the cradle (owner, 2026-12-06); the keys wait for Live.
+        bool Stowed => arm != null && !arm.IsOut;
 
         void Awake() => Init();
 
@@ -120,11 +134,13 @@ namespace IronLiturgy.Mech
         /// <summary>Sets the text and the tube's face from code (builders and tests).</summary>
         public void BindView(TMP_Text titleText, TMP_Text[] lineTexts, Renderer phosphorFace)
         {
+            if (_ready) Tint(false);   // the old texts back to their own colour
             title = titleText;
             lines = lineTexts;
             phosphor = phosphorFace;
             _glowSet = false;
-            if (_ready) Show(_lit);
+            TakeColours();
+            if (_ready) Show(_lit, _standby, true);
         }
 
         /// <summary>Sets the ten keys from code (builders and tests), in <see cref="ScreenKey"/> order.</summary>
@@ -139,6 +155,7 @@ namespace IronLiturgy.Mech
             if (_ready) return;
             _ready = true;
             for (int i = 0; i < _buf.Length; i++) _buf[i] = new char[ScreenText.Width];
+            if (_bright == null) TakeColours();
             if (arm == null) arm = GetComponent<SwingArm>();
             if (power == null) power = GetComponentInParent<MechPower>();
             if (sound == null)
@@ -174,7 +191,8 @@ namespace IronLiturgy.Mech
                 _menu = new ScreenMenu(_model, ScreenMenu.SettingsPages);
                 _flashSlot = _doneSlot = -1;
             }
-            Show(Powered);
+            bool lit = Powered;
+            Show(lit, lit && Stowed, false);
         }
 
         void Wire()
@@ -223,7 +241,7 @@ namespace IronLiturgy.Mech
                     if (_flashSlot == _menu.Picked) _flashSlot = -1;
                     break;
             }
-            Show(_lit);
+            Show(_lit, _standby, false);
             return result;
         }
 
@@ -232,7 +250,8 @@ namespace IronLiturgy.Mech
         {
             Init();
             bool lit = Powered;
-            if (lit != _lit || _dirty) Show(lit);
+            bool standby = lit && Stowed;
+            if (lit != _lit || standby != _standby || _dirty) Show(lit, standby, false);
 
             if (_flashSlot >= 0)
             {
@@ -268,16 +287,19 @@ namespace IronLiturgy.Mech
             if (sound != null && _dull != null) sound.PlayOneShot(_dull, 0.6f);
         }
 
-        // Lights or darkens the tube and rewrites every text.
-        void Show(bool lit)
+        // Lights or darkens the tube, picks the menu or the standby page, and rewrites every text.
+        void Show(bool lit, bool standby, bool retint)
         {
-            // The tube's glow only when the power flips: SetPropertyBlock allocates.
+            // The tube's glow only when the power flips: SetPropertyBlock allocates. Standby keeps it on.
             if (phosphor != null && (lit != _lit || !_glowSet))
             {
                 phosphor.SetPropertyBlock(lit ? null : _off);
                 _glowSet = true;
             }
+            if (standby != _standby || retint) Tint(standby);
+            if (standby && !_standby) _flashSlot = _doneSlot = -1;   // a flash or DONE ends with the menu
             _lit = lit;
+            _standby = standby;
             _dirty = false;
             for (int i = 0; i < ScreenPage.MaxRows; i++) DrawLine(i);
             DrawTitle();
@@ -293,7 +315,7 @@ namespace IronLiturgy.Mech
                 return;
             }
             var buf = _buf[ScreenPage.MaxRows];
-            title.SetText(buf, 0, ScreenText.Title(_menu, buf));
+            title.SetText(buf, 0, _standby ? ScreenText.StandbyTitle(unitName, buf) : ScreenText.Title(_menu, buf));
         }
 
         void DrawLine(int slot)
@@ -302,10 +324,15 @@ namespace IronLiturgy.Mech
             Redraws++;
             var text = lines[slot];
             var buf = _buf[slot];
-            int n = _lit ? ScreenText.Line(_menu, slot, buf) : 0;
+            int n = !_lit ? 0 : _standby ? ScreenText.Standby(slot, buf) : ScreenText.Line(_menu, slot, buf);
             if (n == 0)
             {
                 text.text = string.Empty;
+                return;
+            }
+            if (_standby)
+            {
+                text.SetText(buf, 0, n);
                 return;
             }
 
@@ -319,6 +346,28 @@ namespace IronLiturgy.Mech
             }
             text.SetText(buf, 0, n);   // copies the characters: no garbage
         }
+
+        // Each text's own colour (the menu's), the lines then the title, as bound.
+        void TakeColours()
+        {
+            int n = lines != null ? lines.Length : 0;
+            _bright = new Color[n + 1];
+            for (int i = 0; i < n; i++) _bright[i] = lines[i] != null ? lines[i].color : Color.white;
+            _bright[n] = title != null ? title.color : Color.white;
+        }
+
+        // The standby page dimmed to StandbyDim of the menu's brightness; else each text's own colour.
+        // Only on a change: TMP rebuilds the text's colours.
+        void Tint(bool dim)
+        {
+            if (_bright == null) return;
+            int n = _bright.Length - 1;
+            for (int i = 0; i < n && lines != null && i < lines.Length; i++)
+                if (lines[i] != null) lines[i].color = dim ? Dimmed(_bright[i]) : _bright[i];
+            if (title != null) title.color = dim ? Dimmed(_bright[n]) : _bright[n];
+        }
+
+        static Color Dimmed(Color c) => new Color(c.r * StandbyDim, c.g * StandbyDim, c.b * StandbyDim, c.a);
 
         // An action row's line is its label alone: put "[DONE]" at the right edge, with leaders.
         void WriteDone(int slot, char[] buf)

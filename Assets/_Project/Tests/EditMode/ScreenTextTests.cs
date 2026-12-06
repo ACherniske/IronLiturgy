@@ -141,6 +141,30 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Standby_Lines()
+        {
+            // Design 12.2 (owner, 2026-12-06): stowed, the unit's name in the title bar and PULL TO OPEN
+            // centred on the middle row; the other rows blank.
+            for (int i = 0; i < 5; i++)
+            {
+                int n = ScreenText.Standby(i, _buf);
+                if (i == 2)
+                    Assert.AreEqual("       PULL TO OPEN       ", new string(_buf, 0, n), "the middle row, centred in 26");
+                else
+                    Assert.AreEqual(0, n, "row " + i + " blank");
+            }
+            Assert.AreEqual(0, ScreenText.Standby(-1, _buf));
+            Assert.AreEqual(0, ScreenText.Standby(5, _buf));
+
+            int t = ScreenText.StandbyTitle("SETTINGS", _buf);
+            Assert.AreEqual("== SETTINGS ==", new string(_buf, 0, t));
+            t = ScreenText.StandbyTitle("A NAME FAR TOO LONG FOR THE BAR", _buf);
+            Assert.LessOrEqual(t, ScreenText.Width, "a long name is cut to the line");
+            StringAssert.EndsWith(" ==", new string(_buf, 0, t), "and keeps its closing bar");
+            Assert.Throws<ArgumentException>(() => ScreenText.Standby(2, new char[ScreenText.Width - 1]));
+        }
+
+        [Test]
         public void Write_NoAllocation()
         {
             var m = new SettingsModel();
@@ -149,6 +173,8 @@ namespace IronLiturgy.Tests
             m.Set(SettingId.Sway, 7);
             for (int i = 0; i < 5; i++) ScreenText.Line(menu, i, _buf);   // warm up
             ScreenText.Title(menu, _buf);
+            ScreenText.Standby(2, _buf);
+            ScreenText.StandbyTitle("SETTINGS", _buf);
 
             // The profiler's running "GC Allocated In Frame" count, as RangeLabelsTests does
             // (GC.GetAllocatedBytesForCurrentThread reads 0 under Unity's Mono: this test passed with a
@@ -168,6 +194,8 @@ namespace IronLiturgy.Tests
                     {
                         for (int i = 0; i < 5; i++) ScreenText.Line(menu, i, _buf);
                         ScreenText.Title(menu, _buf);
+                        for (int i = 0; i < 5; i++) ScreenText.Standby(i, _buf);
+                        ScreenText.StandbyTitle("SETTINGS", _buf);
                     }
                     least = Math.Min(least, gc.CurrentValue - before);
                 }
