@@ -96,8 +96,13 @@ namespace IronLiturgy.Mech
         public float MaxJointSpeed = 360f;
         /// <summary>The longest frame the arm moves for, seconds: a hitch moves it no further than this.</summary>
         public float MaxStepSeconds = 1f / 30f;
+        /// <summary>The shortest step the arm takes, seconds: at a faster frame rate it saves the time up (above 240 Hz the
+        /// joints' cap is a turn too small to come out of the fold).</summary>
+        public float MinStepSeconds = 1f / 240f;
         /// <summary>Going home and blocked this long (seconds), it gives up and stays out.</summary>
         public float HomeWaitSeconds = 1f;
+        /// <summary>The most a big give may take, seconds (a 60 deg give at the joints' cap takes 0.17 s).</summary>
+        public float GiveSeconds = 0.4f;
 
         /// <summary>Gone home flat.</summary>
         public event Action Stowed;
@@ -118,9 +123,11 @@ namespace IronLiturgy.Mech
         bool _sprung;          // the yoke gave: it springs back toward the eye, even under a still hand
         Vector3 _giveGrip;
         float _giveYaw, _giveTilt;   // the screen's aim the give turns to: yaw in the bracket's frame, tilt
-        int _giveFrames;       // frames the give may still take
+        float _giveLeft;       // seconds the give may still take
+        float _owed;           // frame time saved up toward the next step (MinStepSeconds)
         bool _hit;             // this frame a try went into a box (not just over the joints' cap)
         static readonly float[] BigGives = { 10f, -10f, 20f, -20f, 30f, -30f, 40f, -40f, 50f, -50f, 60f, -60f };
+        const int DemoHolder = 2;   // the showcase demo's hand (past the two Hand values)
         int _holder = -1;
         int _lastHolder = -1;
         bool _pending;         // held, but the hand was lost at the grab: the first good point takes hold
@@ -187,6 +194,9 @@ namespace IronLiturgy.Mech
         public bool IsStill => Ready && _stillFor >= StillSeconds;
 
         public bool IsHeld => _holder >= 0;
+
+        /// <summary>Held by a hand (not the demo's).</summary>
+        public bool IsHandHeld => _holder == (int)Hand.Left || _holder == (int)Hand.Right;
 
         /// <summary>Steps refused (or cut back) by a keep-out box so far. For tests.</summary>
         public int Refused { get; private set; }
@@ -363,7 +373,7 @@ namespace IronLiturgy.Mech
         public bool BeginGrab(Hand hand, Vector3 handWorld)
         {
             Init();
-            if (_holder >= 0 && _holder != (int)hand) return false;
+            if (_holder >= 0 && _holder != (int)hand && _holder != DemoHolder) return false;   // the demo gives way
             _holder = (int)hand;
             _lastHolder = _holder;
             _pending = true;
@@ -373,10 +383,12 @@ namespace IronLiturgy.Mech
         }
 
         /// <summary>The holding hand is at <paramref name="handWorld"/> this frame; any other hand is ignored.</summary>
-        public void Drag(Hand hand, Vector3 handWorld)
+        public void Drag(Hand hand, Vector3 handWorld) => DragBy((int)hand, handWorld);
+
+        void DragBy(int holder, Vector3 handWorld)
         {
             Init();
-            if (_holder != (int)hand) return;
+            if (_holder != holder) return;
             Vector3 local = Local(handWorld);
             if (_pending)
             {
@@ -407,14 +419,71 @@ namespace IronLiturgy.Mech
             return Quaternion.Inverse(FreeArm.ScreenTurn(_j)) * (local - hinge);
         }
 
+        // ---- the demo's hand ---------------------------------------------------------------------
+
+        /// <summary>
+        /// The showcase demo takes the right handle where it is, as a hand would (Task 13): the arm follows
+        /// <see cref="DemoDrag"/> under the same speed, joint cap and keep-out, and let go near home it goes home.
+        /// False while a hand holds it; a hand's grab takes it from the demo at once. No controller buzzes for it.
+        /// </summary>
+        public bool DemoGrab()
+        {
+            Init();
+            if (_holder >= 0) return _holder == DemoHolder;
+            _holder = DemoHolder;
+            _lastHolder = -1;   // no hand to kick when it lands home
+            _pending = true;
+            _homeBound = false;
+            TakeHold(HandleNow());
+            return true;
+        }
+
+        /// <summary>Where the demo's hand is this frame (ignored unless the demo holds it).</summary>
+        public void DemoDrag(Vector3 handWorld)
+        {
+            if (_holder == DemoHolder) DragBy(DemoHolder, handWorld);
+        }
+
+        /// <summary>The demo lets go (ignored unless the demo holds it).</summary>
+        public void DemoRelease()
+        {
+            if (_holder == DemoHolder) EndBy(DemoHolder);
+        }
+
+        /// <summary>
+        /// Where the right handle is at <paramref name="value"/> along the way out (as <see cref="Value"/> would put
+        /// it), in the world, without moving the arm: the demo's route.
+        /// </summary>
+        public Vector3 GripWorld(float value)
+        {
+            Init();
+            Vector3 offset = _free.HandleOffset;
+            _free.HandleOffset = handle;
+            Vector3 local = _free.GripAt(ArmJoints.Lerp(_stowedJ, _deployedJ, Mathf.Clamp01(value)));
+            _free.HandleOffset = offset;
+            return World(local);
+        }
+
+        // The right handle as the arm stands, in the bracket's frame.
+        Vector3 HandleNow()
+        {
+            Vector3 offset = _free.HandleOffset;
+            _free.HandleOffset = handle;
+            Vector3 local = _free.GripAt(_j);
+            _free.HandleOffset = offset;
+            return local;
+        }
+
         static bool Finite(Vector3 v) =>
             !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));
 
         /// <summary>The holding hand lets go: the arm stays where it is, or near home goes home. Any other hand is ignored.</summary>
-        public void EndGrab(Hand hand)
+        public void EndGrab(Hand hand) => EndBy((int)hand);
+
+        void EndBy(int holder)
         {
             Init();
-            if (_holder != (int)hand) return;
+            if (_holder != holder) return;
             _holder = -1;
             _pending = false;
             _giving = false;
@@ -435,12 +504,17 @@ namespace IronLiturgy.Mech
 
         /// <summary>
         /// One frame: follows the hand, or eases home. A paused frame (dt 0) moves nothing; a long one (a hitch)
-        /// moves no more than <see cref="MaxStepSeconds"/>' worth, so a step is never too big to check.
+        /// moves no more than <see cref="MaxStepSeconds"/>' worth, so a step is never too big to check; a frame
+        /// shorter than <see cref="MinStepSeconds"/> is saved up, and the arm steps when it has that much.
         /// </summary>
         public void Tick(float dt)
         {
             Init();
             if (!(dt > 0f) || float.IsInfinity(dt)) return;
+            _owed += dt;
+            if (_owed < MinStepSeconds) return;
+            dt = _owed;
+            _owed = 0f;
             float step = Mathf.Min(dt, MaxStepSeconds);
             var before = _j;
             if (_holder >= 0 && !_pending) Follow(step);
@@ -479,7 +553,7 @@ namespace IronLiturgy.Mech
             UpdateBoxes();
             float now = Penetration();
             _hit = false;
-            if (_giving && GiveOn(ref now)) return;
+            if (_giving && GiveOn(dt, ref now)) return;
             if (TryStep(grip, step, eye, aim, ref now)) return;
             Refused++;
             if (TryStep(grip, step, eye, 0f, ref now)) return;   // the turn of the face was what hit: keep the aim
@@ -492,7 +566,7 @@ namespace IronLiturgy.Mech
             // up to 60 deg with the grip held and the links round it, to a pose from which the step (or half of
             // it) is clear; it turns there over the next frames at the joints' cap, each frame checked, and then
             // the step goes on. Turn first, then move: as a hand would work it free.
-            if (_hit && PlanGive(grip, step, ref now) && GiveOn(ref now)) return;
+            if (_hit && PlanGive(grip, step, ref now) && GiveOn(dt, ref now)) return;
 
             // Slide along the box: one axis at a time (an axis that would go in is left out).
             Vector3 was = grip;
@@ -520,15 +594,21 @@ namespace IronLiturgy.Mech
             Apply(_j);   // as far as it got (a refused try leaves the parts where it tried)
         }
 
-        // A step toward the hand, halved while it would turn a joint faster than its cap (near the fold the
-        // links swing far for a small move of the grip).
+        // A step toward the hand, cut while it would turn a joint faster than its cap (near the fold the links
+        // swing far for a small move of the grip: up to ~7 deg a mm). Each cut is by the overshoot (at least half),
+        // not a fixed halving: the step is capped by speed, not by the joints, and at a high frame rate the cap is
+        // a small turn, so a fixed 1/8 of the step could overshoot every frame and the arm stall for good (Task 13:
+        // 600 Hz, 0.6 deg a frame). The aim's turn is cut with it.
         bool TryStep(Vector3 grip, Vector3 step, Vector3 eye, float aim, ref float pen)
         {
-            for (int i = 0; i < 4; i++, step *= 0.5f, aim *= 0.5f)   // the aim's turn halves with it
+            for (int i = 0; i < 6; i++)
             {
                 var j = _free.Solve(grip + step, eye, _j, aim);
-                if (Turn(_frameStart, j) > _jointStep + 1e-3f) continue;   // the whole frame's turn: tries stack
-                return Keep(j, ref pen);
+                float turn = Turn(_frameStart, j);   // the whole frame's turn: tries stack
+                if (turn <= _jointStep + 1e-3f) return Keep(j, ref pen);
+                float cut = Mathf.Min(0.5f, 0.9f * _jointStep / turn);
+                step *= cut;
+                aim *= cut;
             }
 
             return false;
@@ -586,7 +666,7 @@ namespace IronLiturgy.Mech
                 _giveGrip = grip;
                 _giveYaw = there.Shoulder + there.Elbow + there.ScreenYaw;
                 _giveTilt = there.Tilt;
-                _giveFrames = 30;
+                _giveLeft = GiveSeconds;
                 Apply(at);
                 return true;
             }
@@ -598,12 +678,13 @@ namespace IronLiturgy.Mech
         // One frame of the give under way: the yoke turns toward the planned aim, no further than the cap (less
         // where the links round the held grip would outrun theirs), each pose a held one, kept only if clear.
         // False when it's there (the step goes on this frame) or blocked (it stops trying).
-        bool GiveOn(ref float pen)
+        bool GiveOn(float seconds, ref float pen)
         {
             var lost = new Vector3(float.NaN, 0f, 0f);
             float dy = Mathf.DeltaAngle(_j.Shoulder + _j.Elbow + _j.ScreenYaw, _giveYaw), dt = _giveTilt - _j.Tilt;
             float left = Mathf.Abs(dy) + Mathf.Abs(dt);
-            if (left < SprungDoneDeg || --_giveFrames < 0)
+            _giveLeft -= seconds;
+            if (left < SprungDoneDeg || _giveLeft < 0f)
             {
                 _giving = false;
                 return false;
@@ -794,6 +875,13 @@ namespace IronLiturgy.Mech
         }
 
         // ---- posing ------------------------------------------------------------------------------
+
+        // A bracket-frame point in the world (Local's inverse).
+        Vector3 World(Vector3 local)
+        {
+            Vector3 p = upperRest * local + upperRestPosition;
+            return upper != null && upper.parent != null ? upper.parent.TransformPoint(p) : p;
+        }
 
         // A world point in the bracket's frame: from the shoulder hinge, in the upper link's rest axes.
         Vector3 Local(Vector3 world)

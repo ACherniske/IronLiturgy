@@ -386,8 +386,11 @@ namespace IronLiturgy.Mech
             }
         }
 
-        /// <summary>The settings screen (settings screen, Task 8): pulled out to the latch, TWIST stepped up twice
-        /// and back down twice on its keys while it's live, pushed home. Ends where it began.</summary>
+        /// <summary>The settings screen (settings screen, Tasks 8 and 13): its handle taken as a hand would and the
+        /// screen carried out to the deployed spot, let go; TWIST stepped up twice and back down twice on its keys
+        /// while it's live; taken again and carried back to the wall, let go near home: the return assist stows
+        /// it. The route is the grip's along <see cref="SwingArm.GripWorld"/>; the arm follows it under its own
+        /// speed, joint cap and keep-out. A hand's grab takes it from the demo at once.</summary>
         sealed class SwingScreenAct : Act
         {
             const float Depth = 0.0045f;   // past the 3 mm click
@@ -411,7 +414,7 @@ namespace IronLiturgy.Mech
             {
                 get
                 {
-                    if (_arm.IsHeld) return true;
+                    if (_arm.IsHandHeld) return true;
                     foreach (var k in _keys) if (k != null && k.Touched) return true;
                     return false;
                 }
@@ -419,11 +422,12 @@ namespace IronLiturgy.Mech
 
             protected override void Run(float u, float time)
             {
-                float out01 = Span(u, 0.05f, 0.25f);
-                float back = Span(u, 0.76f, 0.95f);
-                if (out01 >= 0f) _arm.Value = FromLeft(_arm.Value, out01);
-                else if (back >= 0f) _arm.Value = 1f - back;
-                else _arm.Value = u >= 0.25f && u < 0.76f ? 1f : 0f;
+                // Out along the way out, held there a moment to arrive; back along it to home, held there, let go.
+                float out01 = Span(u, 0.05f, 0.21f);
+                float back = Span(u, 0.74f, 0.86f);
+                if (out01 >= 0f || (u >= 0.21f && u < 0.25f)) Carry(out01 >= 0f ? out01 : 1f);
+                else if (back >= 0f || (u >= 0.86f && u < 0.90f)) Carry(back >= 0f ? 1f - back : 0f);
+                else _arm.DemoRelease();
 
                 // A key can be in the script twice (UP, UP): let every key up, then press the ones due now.
                 foreach (var k in _keys) if (k != null) k.Drive(0f);
@@ -431,8 +435,16 @@ namespace IronLiturgy.Mech
                     if (_keys[i] != null && u >= Script[i].Item1 && u < Script[i].Item2) _keys[i].Drive(Depth);
             }
 
+            // The demo's hand at the grip's spot `along` the way out (taking the handle first if it has let go).
+            void Carry(float along)
+            {
+                if (!_arm.IsHeld) _arm.DemoGrab();
+                _arm.DemoDrag(_arm.GripWorld(along));
+            }
+
             public override void Stop()
             {
+                _arm.DemoRelease();
                 foreach (var k in _keys) if (k != null) k.Drive(0f);
             }
         }

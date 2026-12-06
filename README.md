@@ -35,7 +35,7 @@ The GIFs below show demo mode running.
 | ![K10 chain pull](docs/media/control-kit/chain.gif) | **K10 chain pull.** A swinging chain: knock it with a hand, or grab the handle and pull. |
 | ![K12 gauge](docs/media/control-kit/gauge.gif) | **K12 needle gauge.** The needle springs to its reading and settles in about half a second. |
 | ![K13 caution panel](docs/media/control-kit/caution.gif) | **K13 caution panel.** A 4 × 2 grid of lit tiles. Each tile is off, on, dim or blinking. |
-| ![Settings screen](docs/media/control-kit/swing-screen.gif) | **Settings screen.** Grab the handle and pull the screen off the wall until it latches, then press a row key and the up or down key to change that setting. It's saved at once. Push it back to stow. |
+| ![Settings screen](docs/media/control-kit/swing-screen.gif) | **Settings screen.** Grab either handle and put the screen where you want it: it stays there and keeps clear of the sticks and your knees. Press a row key, then the up or down key, to change that setting. It's saved at once. Bring it back near the wall and let go: it goes home and shows its standby page. |
 
 ### The panels
 

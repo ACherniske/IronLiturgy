@@ -735,5 +735,89 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(1, kicks, "one kick, as it lands home");
             Assert.AreEqual(Hand.Right, kicked);
         }
+
+        [Test]
+        public void Demo_CarriesItLikeAHand_AHandTakesItAway()
+        {
+            // Task 13: the showcase demo carries the screen by its handle, through the same follow as a hand.
+            Assert.IsTrue(_arm.DemoGrab(), "the demo takes it");
+            Assert.IsTrue(_arm.IsHeld, "held: the screen isn't live under it");
+            Assert.IsFalse(_arm.IsHandHeld, "but not by a hand");
+            for (int k = 0; k < 120; k++)
+            {
+                Vector3 was = GripNow;
+                _arm.DemoDrag(OutThere);
+                _arm.Tick(Dt);
+                Assert.LessOrEqual(Vector3.Distance(was, GripNow), _arm.MaxSpeed * Dt + 1e-4f, $"frame {k}: no faster than a hand moves it");
+            }
+
+            Assert.LessOrEqual(Vector3.Distance(OutThere, GripNow), 0.003f, "the handle where the demo's hand is");
+
+            // A hand reaches for it: the demo gives it up at once.
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, _screen.TransformPoint(GripL)), "a hand takes it from the demo");
+            Assert.IsTrue(_arm.IsHandHeld);
+            Assert.IsFalse(_arm.DemoGrab(), "the demo can't take it back");
+            var pose = Pose();
+            for (int k = 0; k < 30; k++)
+            {
+                _arm.DemoDrag(OutThere + Dir(-0.15f, 0f, 0f));
+                _arm.Tick(Dt);
+            }
+
+            AssertSamePose(pose, Pose(), "the demo moves nothing under a hand");
+            _arm.DemoRelease();
+            Assert.IsTrue(_arm.IsHandHeld, "nor lets it go");
+        }
+
+        [Test]
+        public void Demo_LetGoNearHome_GoesHome_NoKick()
+        {
+            var haptics = _root.AddComponent<MechHaptics>();
+            var so = new UnityEditor.SerializedObject(_arm);
+            so.FindProperty("haptics").objectReferenceValue = haptics;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            int kicks = 0;
+            haptics.Pulsed += (h, a, d) => kicks++;
+
+            // A hand pulled it out and let it go there: it stays, and the hand is still the last one on it.
+            Assert.IsTrue(_arm.BeginGrab(Hand.Right, GripNow));
+            Hold(Hand.Right, OutThere, 1.5f);
+            _arm.EndGrab(Hand.Right);
+
+            Vector3 home = _arm.GripWorld(0f);
+            Assert.IsTrue(_arm.DemoGrab());
+            for (int k = 0; k < 90; k++)
+            {
+                _arm.DemoDrag(Vector3.Lerp(OutThere, home, Mathf.Min(1f, k / 60f)));
+                _arm.Tick(Dt);
+            }
+
+            _arm.DemoRelease();
+            Assert.IsFalse(_arm.IsHeld, "let go");
+            Assert.IsTrue(_arm.IsHomeBound, "near home: it goes home");
+            for (int k = 0; k < 60; k++) _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsStowed);
+            Assert.AreEqual(1, _stowed, "stowed once");
+            Assert.AreEqual(0, kicks, "no buzz for the demo, nor for the hand that let go long before");
+        }
+
+        [Test]
+        public void GripWorld_IsWhereValuePutsTheHandle()
+        {
+            // Held by the left handle first, so a grab's held point can't leak into it.
+            _arm.Value = 1f;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, _screen.TransformPoint(GripL)));
+            Hold(Hand.Left, OutThere + Dir(-0.2f, 0f, 0f), 1f);
+            _arm.EndGrab(Hand.Left);
+            var pose = Pose();
+            Vector3[] at = { _arm.GripWorld(0f), _arm.GripWorld(0.5f), _arm.GripWorld(1f) };
+            AssertSamePose(pose, Pose(), "it moves nothing");
+            float[] values = { 0f, 0.5f, 1f };
+            for (int i = 0; i < 3; i++)
+            {
+                _arm.Value = values[i];
+                Assert.LessOrEqual(Vector3.Distance(at[i], GripNow), 1e-4f, "at " + values[i]);
+            }
+        }
     }
 }
