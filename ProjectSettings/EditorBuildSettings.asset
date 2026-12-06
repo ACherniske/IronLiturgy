@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/ProvingGround.unity
     guid: 4d4aa59f7ae74a948a2530fd868ced58
   - enabled: 1
+    path: Assets/_Project/Scenes/Cockpit_Fitting.unity
+    guid: 9e07c02c08ef4934aa15d5e4c0f00c6c
+  - enabled: 1
     path: Assets/_Project/Scenes/ControlKit_Showcase.unity
     guid: d213fbaa62c1ee0408f3c3da1de39edc
   - enabled: 0
