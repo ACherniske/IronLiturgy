@@ -569,7 +569,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1586498370330853865}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0.0215, y: 0.024, z: -0.016000003}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -1294,7 +1294,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2420937277683938424}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0.006, z: -0.016}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -1830,7 +1830,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3173025426784662395}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0.22}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -3121,7 +3121,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6698407248759213240}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0.0215, y: -0.018, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -3272,7 +3272,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6718802781958832896}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: -0.018, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -3934,9 +3934,18 @@ MonoBehaviour:
   yoke: {fileID: 5736853171190063408}
   screen: {fileID: 4896282074316569858}
   handle: {x: 0.152, y: 0.113, z: -0.019}
+  faceCentre: {x: 0, y: 0.113, z: -0.0195}
   stowedPose: {x: 180, y: -180, z: -90, w: 0}
-  deployedPose: {x: 54, y: -36, z: -52, w: 15}
+  deployedPose: {x: 180, y: -170, z: -60, w: 10}
+  deployedLift: 60
+  maxLift: 60
+  screenYawLimits: {x: -170, y: 10}
+  tiltLimits: {x: 0, y: 45}
   start: 0
+  head: {fileID: 0}
+  eyePoint: {fileID: 0}
+  keepOut: []
+  seat: {fileID: 0}
   sound: {fileID: 0}
   haptics: {fileID: 0}
   upperRest: {x: -0, y: -0, z: -0, w: 1}
@@ -3945,6 +3954,26 @@ MonoBehaviour:
   yokeRest: {x: -0, y: -0, z: -0, w: 1}
   screenRest: {x: -0, y: -0, z: -0, w: 1}
   hasRest: 1
+  lift: {fileID: 6309828298801512113}
+  tie: {fileID: 9174364494409203275}
+  foreMount: {fileID: 6719035377155883580}
+  springBody: {fileID: 5292991654479478474}
+  springRod: {fileID: 8222788881785655038}
+  liftRest: {x: -0, y: -0, z: -0, w: 1}
+  tieRest: {x: -0, y: -0, z: -0, w: 1}
+  mountRest: {x: -0, y: -0, z: -0, w: 1}
+  bodyRest: {x: -0, y: -0, z: -0, w: 1}
+  rodRest: {x: -0, y: -0, z: -0, w: 1}
+  springRestPitch: 6.709837
+  MaxSpeed: 1.5
+  AimSpeed: 240
+  HomeRadius: 0.12
+  BreakOut: 0.04
+  HomeSeconds: 0.4
+  StillSeconds: 0.2
+  MaxJointSpeed: 360
+  MaxStepSeconds: 0.033333335
+  HomeWaitSeconds: 1
 --- !u!114 &2326127815306859694
 MonoBehaviour:
   m_ObjectHideFlags: 0

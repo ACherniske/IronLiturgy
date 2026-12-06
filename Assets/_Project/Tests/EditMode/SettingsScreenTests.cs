@@ -86,13 +86,20 @@ namespace IronLiturgy.Tests
             power.Refresh();
         }
 
-        // Powered and latched open: the keys are live.
+        // Powered, out and still: the keys are live.
         void MakeLive()
         {
             PowerUp(_power);
             _arm.Value = 1f;
+            Settle(_arm);
             _unit.Tick(Dt);
-            Assert.IsTrue(_unit.Live, "powered and latched: live");
+            Assert.IsTrue(_unit.Live, "powered, out and still: live");
+        }
+
+        // Put somewhere (a move): still once 0.2 s have passed.
+        static void Settle(SwingArm arm)
+        {
+            for (int k = 0; k < 15; k++) arm.Tick(Dt);
         }
 
         void Ticks(float seconds)
@@ -112,8 +119,13 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(0, _unit.DullClicks, state + ": no screen sound (the key's own click only)");
         }
 
+        void ArmTicks(float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Dt) _arm.Tick(Dt);
+        }
+
         [Test]
-        public void Keys_DeadUnlessLatchedAndPowered()
+        public void Keys_DeadWhileMovingHeldOrStowed()
         {
             // Stowed and powered.
             PowerUp(_power);
@@ -121,26 +133,42 @@ namespace IronLiturgy.Tests
             _unit.Tick(Dt);
             AssertPressesChangeNothing("stowed + powered");
 
-            // Moving and powered: a hand pulling it off the latch (as pushing it home over the keys).
-            _arm.Value = 0.6f;
-            Vector3 inward = _screenJoint.TransformPoint(Grip);
+            // Out and held still: a hand on the handle (it may be about to push it home over the keys).
             _arm.Value = 1f;
-            Vector3 home = _screenJoint.TransformPoint(Grip);
-            Assert.IsTrue(_arm.BeginGrab(Hand.Left, home));
-            for (int k = 1; k <= 10; k++)
-            {
-                _arm.Drag(Hand.Left, Vector3.Lerp(home, inward, k / 10f));
-                _arm.Tick(Dt);
-            }
-            Assert.IsTrue(_arm.IsMoving && !_arm.IsLatched, "the rig: moving, off the latch");
-            AssertPressesChangeNothing("moving + powered");
-            _arm.EndGrab(Hand.Left);
+            Vector3 grip = _screenJoint.TransformPoint(Grip);
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, grip));
+            for (int k = 0; k < 30; k++) { _arm.Drag(Hand.Left, grip); _arm.Tick(Dt); }
+            AssertPressesChangeNothing("held + powered");
 
-            // Latched and unpowered.
+            // Just let go after moving it: not still yet.
+            Vector3 moved = grip + _root.transform.TransformDirection(0.06f, 0.03f, 0f);
+            for (int k = 0; k < 2; k++) { _arm.Drag(Hand.Left, moved); _arm.Tick(Dt); }
+            Assert.IsTrue(_arm.IsMoving, "the rig: let go mid-move");
+            _arm.EndGrab(Hand.Left);
+            AssertPressesChangeNothing("moving + powered");
+
+            // Still for 0.2 s: live (the screen is fine where it was left).
+            ArmTicks(0.25f);
+            _unit.Tick(Dt);
+            Assert.IsTrue(_unit.Live, "out, let go, still, powered: live");
+
+            // Going home: let go near home.
+            _arm.Value = 0f;
+            grip = _screenJoint.TransformPoint(Grip);
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, grip));
+            Vector3 out8 = grip + _root.transform.TransformDirection(0.08f, 0.02f, 0f);
+            for (int k = 0; k < 40; k++) { _arm.Drag(Hand.Left, out8); _arm.Tick(Dt); }
+            _arm.EndGrab(Hand.Left);
+            ArmTicks(0.25f);
+            Assert.IsTrue(_arm.IsHomeBound, "the rig: on its way home");
+            AssertPressesChangeNothing("going home + powered");
+
+            // Out, still and unpowered.
             _arm.Value = 1f;
+            Settle(_arm);
             _power.ColdStart();
             _unit.Tick(Dt);
-            AssertPressesChangeNothing("latched + unpowered");
+            AssertPressesChangeNothing("out + unpowered");
         }
 
         [Test]
@@ -351,6 +379,7 @@ namespace IronLiturgy.Tests
             // The showcase stand has no mech: a unit with no MechPower runs as powered.
             _unit.Bind(_model, _arm, null);
             _arm.Value = 1f;
+            Settle(_arm);
             _unit.Tick(Dt);
             Assert.IsTrue(_unit.Live && _unit.Lit);
         }
@@ -368,6 +397,7 @@ namespace IronLiturgy.Tests
                 var model = new SettingsModel();
                 unit.Bind(model, arm, _power);
                 arm.Value = 1f;
+                Settle(arm);
                 unit.Tick(Dt);
                 Assert.IsTrue(unit.Live);
 

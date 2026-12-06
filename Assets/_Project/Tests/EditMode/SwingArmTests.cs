@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using IronLiturgy.Core;
 using IronLiturgy.Mech;
 using NUnit.Framework;
 using UnityEngine;
@@ -5,48 +7,48 @@ using UnityEngine;
 namespace IronLiturgy.Tests
 {
     /// <summary>
-    /// The settings screen's swing arm (plan 2026-12-05 settings screen, Task 5) through its grab seam.
-    /// A rig with the model's joints (KitSwingScreen.fbx: links 22 and 20 cm, the tilt hinge 5 cm over
-    /// the wrist, the grip at the screen's edge) on a tilted, moved mech. The handle's path is sampled
-    /// from where the posed joints actually put the grip, so the tests don't lean on the arm's own maths.
+    /// The settings screen's free swing arm (settings screen plan, Task 10) through its grab seam. A rig with
+    /// the model's joints (KitSwingScreen.fbx after Task 9: the lift bar's pin 18 mm under the shoulder, the
+    /// elbow block 22 cm out, the forearm 20 cm, the screen's hinge 5 cm over the yoke, the parallelogram's
+    /// tie and the gas spring's two halves) on a tilted, moved mech, the pilot's eye where the cockpit has it.
+    /// What the tests check is read off the posed transforms, not the arm's own maths.
     /// </summary>
     public class SwingArmTests
     {
-        const int Samples = 100;
         const float Dt = 1f / 60f;
-        static readonly Vector3 Grip = new Vector3(0.152f, 0.113f, -0.019f);   // in the screen's frame
+        static readonly Vector3 Grip = new Vector3(0.152f, 0.113f, -0.019f);    // in the screen's frame
+        static readonly Vector3 GripL = new Vector3(-0.152f, 0.113f, -0.019f);
+        static readonly Vector3 Face = new Vector3(0f, 0.113f, -0.0195f);
 
         GameObject _root;
-        Transform _bracket, _upper, _fore, _yoke, _screen;
+        Transform _bracket, _upper, _lift, _tie, _mount, _fore, _yoke, _screen, _body, _rod, _eye;
         SwingArm _arm;
-        Vector3[] _path;   // the grip's world point at path number i / Samples (root where it starts)
-        int _latched, _unlatched, _stowed;
+        int _stowed;
 
         [SetUp]
-        public void SetUp()
+        public void SetUp() => Build(Quaternion.Euler(4f, 90f, -3f));   // on a cabin wall, the mech leaning
+
+        void Build(Quaternion turn)
         {
+            if (_root != null) Object.DestroyImmediate(_root);
             _root = new GameObject("SwingArmTest");
-            _root.transform.localPosition = new Vector3(-0.6f, 1.2f, 0.4f);
-            _root.transform.localRotation = Quaternion.Euler(4f, 90f, -3f);   // on a cabin wall, the mech leaning
+            _root.transform.SetPositionAndRotation(new Vector3(-0.6f, 1.2f, 0.4f), turn);
             _bracket = Child("Bracket", _root.transform, Vector3.zero);
             _upper = Child("Upper", _bracket, Vector3.zero);
-            _fore = Child("Fore", _upper, new Vector3(0f, 0f, 0.22f));
+            _lift = Child("Lift", _upper, new Vector3(0f, -0.018f, 0f));
+            _tie = Child("Tie", _upper, new Vector3(0f, 0.006f, -0.016f));
+            _body = Child("SpringBody", _upper, new Vector3(-0.0215f, -0.018f, 0f));
+            _mount = Child("ForeMount", _lift, new Vector3(0f, 0f, 0.22f));
+            _rod = Child("SpringRod", _mount, new Vector3(-0.0215f, 0.024f, -0.016f));
+            _fore = Child("Fore", _mount, new Vector3(0f, 0.018f, 0f));
             _yoke = Child("Yoke", _fore, new Vector3(0f, 0f, 0.20f));
             _screen = Child("Screen", _yoke, new Vector3(0f, 0.05f, 0f));
+            _eye = Child("Eye", _bracket, new Vector3(0.532f, 0.507f, -0.292f));
             _arm = _root.AddComponent<SwingArm>();
             _arm.Bind(_upper, _fore, _yoke, _screen, Grip);
-
-            _path = new Vector3[Samples + 1];
-            for (int i = 0; i <= Samples; i++)
-            {
-                _arm.Value = i / (float)Samples;
-                _path[i] = _screen.TransformPoint(Grip);
-            }
-
+            _arm.BindSurroundings(_eye, null, null);
             _arm.Value = 0f;
-            _latched = _unlatched = _stowed = 0;
-            _arm.Latched += () => _latched++;
-            _arm.Unlatched += () => _unlatched++;
+            _stowed = 0;
             _arm.Stowed += () => _stowed++;
         }
 
@@ -61,149 +63,536 @@ namespace IronLiturgy.Tests
             return t;
         }
 
-        // The grip's world point at path number t (between samples, a straight line).
-        Vector3 HandleAt(float t)
-        {
-            float f = Mathf.Clamp01(t) * Samples;
-            int i = Mathf.Min((int)f, Samples - 1);
-            return Vector3.Lerp(_path[i], _path[i + 1], f - i);
-        }
+        Vector3 B(float x, float y, float z) => _bracket.TransformPoint(new Vector3(x, y, z));
+        Vector3 Dir(float x, float y, float z) => _bracket.TransformDirection(new Vector3(x, y, z));
+        Vector3 GripNow => _screen.TransformPoint(Grip);
 
-        // Moves a hand from path number a to b over `frames`, then holds it there for `hold` more frames.
-        void Sweep(Hand hand, float a, float b, int frames, int hold = 30)
+        // The arm out where the cockpit wants it, and a nearby spot it can reach facing the eye.
+        Vector3 OutThere => B(0.12f, 0.33f, 0.18f);
+
+        void Hold(Hand hand, Vector3 at, float seconds)
         {
-            for (int k = 1; k <= frames + hold; k++)
+            for (float t = 0f; t < seconds; t += Dt)
             {
-                _arm.Drag(hand, HandleAt(Mathf.Lerp(a, b, Mathf.Min(1f, k / (float)frames))));
+                _arm.Drag(hand, at);
                 _arm.Tick(Dt);
             }
         }
 
-        [Test]
-        public void SwingArm_PullOut_Latches()
+        // Every joint's turn, to see that nothing moved.
+        Quaternion[] Pose() => new[]
         {
-            Assert.IsTrue(_arm.IsStowed, "starts stowed");
-            Assert.IsTrue(_arm.BeginGrab(Hand.Left, HandleAt(0f)));
-            _arm.Drag(Hand.Left, HandleAt(0.3f));
-            _arm.Tick(Dt);
-            Assert.IsTrue(_arm.IsMoving, "moving while it follows the hand");
-            Sweep(Hand.Left, 0.3f, 1f, 45);
-            Assert.IsTrue(_arm.IsLatched, "latched out");
-            Assert.AreEqual(1f, _arm.Value, 1e-5f);
-            Assert.IsFalse(_arm.IsMoving, "still once latched");
-            Assert.AreEqual(1, _latched, "Latched raised once");
-            Assert.AreEqual(0, _stowed);
-            _arm.EndGrab(Hand.Left);
-            Assert.IsFalse(_arm.IsHeld);
-            Assert.AreEqual(1f, _arm.Value, 1e-5f, "let go, it stays");
+            _upper.localRotation, _lift.localRotation, _tie.localRotation, _mount.localRotation,
+            _fore.localRotation, _yoke.localRotation, _screen.localRotation, _body.localRotation, _rod.localRotation,
+        };
+
+        static void AssertSamePose(Quaternion[] a, Quaternion[] b, string what)
+        {
+            for (int i = 0; i < a.Length; i++) Assert.Less(Quaternion.Angle(a[i], b[i]), 0.05f, what + ": joint " + i);
         }
 
         [Test]
-        public void SwingArm_PushHome_Stows()
+        public void Held_FollowsTheHand_CappedSpeed()
         {
             _arm.Value = 1f;
-            Assert.IsTrue(_arm.IsLatched, "set out: latched");
-            Assert.IsTrue(_arm.BeginGrab(Hand.Right, HandleAt(1f)));
-            Sweep(Hand.Right, 1f, 0f, 45);
-            Assert.IsTrue(_arm.IsStowed, "stowed home");
-            Assert.AreEqual(0f, _arm.Value, 1e-5f);
-            Assert.AreEqual(1, _unlatched, "Unlatched raised once, leaving the latch");
+            Vector3 start = GripNow;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Right, start));
+            _arm.Drag(Hand.Right, OutThere);
+            _arm.Tick(Dt);
+            float moved = Vector3.Distance(start, GripNow);
+            Assert.Greater(moved, 0.002f, "it moves toward the hand (deployed sits near the fold: the joint cap holds the first frame back)");
+            Assert.LessOrEqual(moved, _arm.MaxSpeed * Dt + 1e-4f, "no faster than its speed: it has weight");
+            Assert.IsTrue(_arm.IsMoving);
+
+            // Every frame of the pull, not just the first (near the fold the joints' cap is what holds the first
+            // frames back; out in the open, the speed is).
+            for (int k = 0; k < 90; k++)
+            {
+                Vector3 was = GripNow;
+                _arm.Drag(Hand.Right, OutThere);
+                _arm.Tick(Dt);
+                Assert.LessOrEqual(Vector3.Distance(was, GripNow), _arm.MaxSpeed * Dt + 1e-4f, $"frame {k}: no faster than its speed");
+            }
+
+            Assert.LessOrEqual(Vector3.Distance(OutThere, GripNow), 0.003f, "the grip under the hand");
+            Vector3 centre = _screen.TransformPoint(Face);
+            Assert.LessOrEqual(Vector3.Angle(-_screen.forward, _eye.position - centre), 2f, "the face toward the eye");
+        }
+
+        [Test]
+        public void LetGo_StaysPut()
+        {
+            _arm.Value = 1f;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, GripNow));
+            Hold(Hand.Left, OutThere, 1.5f);
+            _arm.EndGrab(Hand.Left);
+            var pose = Pose();
+            for (int k = 0; k < 120; k++) _arm.Tick(Dt);
+            AssertSamePose(pose, Pose(), "let go, it stays");
+            Assert.IsTrue(_arm.IsOut);
+            Assert.IsFalse(_arm.IsHomeBound);
+            Assert.IsFalse(_arm.IsMoving);
+            Assert.AreEqual(0, _stowed);
+        }
+
+        [Test]
+        public void LetGo_NearHome_GoesHome_StowedOnce()
+        {
+            Assert.IsTrue(_arm.IsStowed, "starts stowed");
+            var home = Pose();
+            Vector3 h = GripNow;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, h));
+            Hold(Hand.Left, h + Dir(0.08f, 0.02f, 0f), 0.6f);
+            Assert.IsFalse(_arm.IsStowed, "pulled out");
+            float off = Vector3.Distance(h, GripNow);
+            Assert.Greater(off, 0.05f);
+            Assert.Less(off, 0.12f, "but near home");
+
+            _arm.EndGrab(Hand.Left);
+            _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsHomeBound, "near home: it goes home by itself");
+            Assert.IsFalse(_arm.IsOut, "going home isn't out");
+            for (int k = 0; k < 60; k++) _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsStowed, "home");
+            AssertSamePose(home, Pose(), "lying flat where it started");
             Assert.AreEqual(1, _stowed, "Stowed raised once");
-            Assert.AreEqual(0, _latched);
+            for (int k = 0; k < 60; k++) _arm.Tick(Dt);
+            Assert.AreEqual(1, _stowed, "and only once");
         }
 
         [Test]
-        public void SwingArm_SecondHand_Ignored()
+        public void LetGo_FarFromHome_Stays()
         {
-            Assert.IsTrue(_arm.BeginGrab(Hand.Left, HandleAt(0f)));
-            Assert.IsFalse(_arm.BeginGrab(Hand.Right, HandleAt(0f)), "one holder");
-            Sweep(Hand.Right, 0f, 1f, 45);
-            Assert.AreEqual(0f, _arm.Value, 1e-5f, "the other hand moves nothing");
-            _arm.EndGrab(Hand.Right);
-            Assert.IsTrue(_arm.IsHeld, "nor lets it go");
-            Sweep(Hand.Left, 0f, 1f, 45);
-            Assert.IsTrue(_arm.IsLatched, "the holder still can");
+            Vector3 h = GripNow;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, h));
+            Hold(Hand.Left, h + Dir(0.10f, 0.12f, 0.08f), 1f);
+            Assert.Greater(Vector3.Distance(h, GripNow), 0.13f, "well out");
+            _arm.EndGrab(Hand.Left);
+            for (int k = 0; k < 60; k++) _arm.Tick(Dt);
+            Assert.IsFalse(_arm.IsHomeBound);
+            Assert.IsFalse(_arm.IsStowed);
+            Assert.AreEqual(0, _stowed);
         }
 
         [Test]
-        public void SwingArm_TorsoMoves_StillHand_NoCreep()
+        public void Stowed_NeedsBreakOut()
         {
-            _arm.Value = 0.5f;
-            Vector3 hand = HandleAt(0.5f);
+            var home = Pose();
+            Vector3 h = GripNow;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, h));
+            Hold(Hand.Left, h + Dir(0.02f, 0f, 0f), 0.5f);
+            Assert.IsTrue(_arm.IsStowed, "a small pull (a jolt) doesn't shake it loose");
+            AssertSamePose(home, Pose(), "nothing moved");
+            Hold(Hand.Left, h + Dir(0.07f, 0f, 0f), 0.5f);
+            Assert.IsFalse(_arm.IsStowed, "a real pull brings it out");
+            Assert.Greater(Vector3.Distance(h, GripNow), 0.04f);
+        }
+
+        [Test]
+        public void TorsoMoves_StillHand_NoCreep()
+        {
+            _arm.Value = 1f;
+            Vector3 hand = GripNow;
             Assert.IsTrue(_arm.BeginGrab(Hand.Left, hand));
+            Hold(Hand.Left, hand, 0.5f);   // the aim settles under a still hand
+            var pose = Pose();
             Vector3 handOnMech = _root.transform.InverseTransformPoint(hand);
             Vector3 start = _root.transform.position;
             Quaternion turn = _root.transform.rotation;
             for (int k = 1; k <= 60; k++)
             {
-                // The hip sways the mech 5 cm and a few degrees; the hand rides with it.
+                // The hip sways the mech 5 cm and a few degrees; the hand (and the eye) ride with it.
                 float s = Mathf.Sin(k / 60f * Mathf.PI);
                 _root.transform.SetPositionAndRotation(start + new Vector3(0.05f, 0.02f, -0.03f) * s, turn * Quaternion.Euler(2f * s, -3f * s, 1f * s));
                 _arm.Drag(Hand.Left, _root.transform.TransformPoint(handOnMech));
                 _arm.Tick(Dt);
-                Assert.AreEqual(0.5f, _arm.Value, 1e-3f, "frame " + k);
             }
+
+            AssertSamePose(pose, Pose(), "the mech's sway moves nothing");
         }
 
         [Test]
-        public void SwingArm_PosesJoints()
+        public void EitherHandle_Grabs_OneHandAtATime()
         {
-            // Half-way between the stowed (180, -180, -90, 0) and deployed (54, -36, -52, 15) poses.
-            _arm.Value = 0.5f;
-            AssertTurn(Quaternion.Euler(0f, 117f, 0f), _upper, "shoulder");
-            AssertTurn(Quaternion.Euler(0f, -108f, 0f), _fore, "elbow");
-            AssertTurn(Quaternion.Euler(0f, -71f, 0f), _yoke, "screen yaw");
-            AssertTurn(Quaternion.Euler(7.5f, 0f, 0f), _screen, "screen tilt");
             _arm.Value = 1f;
-            AssertTurn(Quaternion.Euler(0f, 54f, 0f), _upper, "shoulder, deployed");
-            AssertTurn(Quaternion.Euler(15f, 0f, 0f), _screen, "screen tilt, deployed");
-            Assert.AreEqual(new Vector3(0f, 0f, 0.22f), _fore.localPosition, "the joints turn, they don't move");
+            Vector3 left = _screen.TransformPoint(GripL);
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, left), "the left handle");
+            Assert.IsFalse(_arm.BeginGrab(Hand.Right, GripNow), "one hand at a time");
+            var pose = Pose();
+            Hold(Hand.Right, GripNow + Dir(0.1f, 0f, 0f), 0.5f);
+            AssertSamePose(pose, Pose(), "the other hand moves nothing");
+            _arm.EndGrab(Hand.Right);
+            Assert.IsTrue(_arm.IsHeld, "nor lets it go");
+
+            Vector3 to = OutThere + Dir(-0.2f, 0f, 0f);
+            Hold(Hand.Left, to, 1.5f);
+            Assert.LessOrEqual(Vector3.Distance(to, _screen.TransformPoint(GripL)), 0.003f, "the left handle under the left hand");
         }
 
-        // ---- Task 9: the lift joint and the left handle ---------------------------------------------
+        [Test]
+        public void Dt0_MovesNothing()
+        {
+            _arm.Value = 1f;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, GripNow));
+            var pose = Pose();
+            _arm.Drag(Hand.Left, OutThere);
+            _arm.Tick(0f);
+            _arm.Tick(-Dt);
+            _arm.Tick(float.NaN);
+            _arm.Tick(float.PositiveInfinity);
+            AssertSamePose(pose, Pose(), "a paused frame moves nothing");
+            Assert.IsFalse(_arm.IsMoving);
+        }
 
         [Test]
-        public void SwingArm_ForeOnAnElbowBlock_StillFollowsTheHand()
+        public void Tick_NoGarbage()
         {
-            // The model's outer link now hangs off an elbow block on the lift bar (Upper/Lift/ForeMount/Fore):
-            // Fore's own local position is zero, so the arm must measure its links in the bracket's frame.
-            var root = new GameObject("ElbowBlockRig");
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
             try
             {
-                root.transform.SetPositionAndRotation(_root.transform.position, _root.transform.rotation);
-                var upper = Child("Upper", Child("Bracket", root.transform, Vector3.zero), Vector3.zero);
-                var mount = Child("ForeMount", Child("Lift", upper, Vector3.zero), new Vector3(0f, 0f, 0.22f));
-                var fore = Child("Fore", mount, Vector3.zero);
-                var yoke = Child("Yoke", fore, new Vector3(0f, 0f, 0.20f));
-                var screen = Child("Screen", yoke, new Vector3(0f, 0.05f, 0f));
-                var arm = root.AddComponent<SwingArm>();
-                arm.Bind(upper, fore, yoke, screen, Grip);
+                Object.DestroyImmediate(box.GetComponent<Collider>());
+                Vector3 home = GripNow;
+                Vector3 c = OutThere;
+                box.transform.SetParent(_root.transform, false);
+                box.transform.position = c + Dir(0.05f, 0f, 0f);   // on the hand's circle: the grip runs into it
+                box.transform.localScale = Vector3.one * 0.04f;
+                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.DestroyImmediate(part.GetComponent<Collider>());
+                part.transform.SetParent(_screen, false);
+                part.transform.localPosition = Grip;
+                part.transform.localScale = Vector3.one * 0.1f;
+                _arm.Bind(_upper, _fore, _yoke, _screen, Grip);
+                _arm.BindSurroundings(_eye, new[] { box.transform }, null);
+                _arm.Value = 1f;
+                Assert.IsTrue(_arm.BeginGrab(Hand.Left, GripNow));
+                for (int k = 0; k < 30; k++) { _arm.Drag(Hand.Left, c + Dir(0.05f * Mathf.Sin(k * 0.2f), 0f, 0.05f * Mathf.Cos(k * 0.2f))); _arm.Tick(Dt); }
 
-                var path = new Vector3[Samples + 1];
-                for (int i = 0; i <= Samples; i++)
-                {
-                    arm.Value = i / (float)Samples;
-                    path[i] = screen.TransformPoint(Grip);
-                }
-
-                // The hand pulls to each point of the path and holds there: the arm stops under the hand.
-                foreach (int stop in new[] { 25, 50, 75 })
-                {
-                    arm.Value = 0f;
-                    Assert.IsTrue(arm.BeginGrab(Hand.Left, path[0]));
-                    for (int k = 1; k <= 90; k++)
-                    {
-                        arm.Drag(Hand.Left, path[Mathf.Min(stop, k * stop / 45)]);
-                        arm.Tick(Dt);
-                    }
-
-                    Assert.AreEqual(stop / (float)Samples, arm.Value, 0.02f, "held at path point " + stop);
-                    arm.EndGrab(Hand.Left);
-                }
+                int refused = _arm.Refused;
+                long before = System.GC.GetAllocatedBytesForCurrentThread();
+                for (int k = 30; k < 150; k++) { _arm.Drag(Hand.Left, c + Dir(0.05f * Mathf.Sin(k * 0.2f), 0f, 0.05f * Mathf.Cos(k * 0.2f))); _arm.Tick(Dt); }
+                box.transform.position += Dir(0f, -1f, 0f);   // out of the way home
+                for (int k = 0; k < 60; k++) { _arm.Drag(Hand.Left, home + Dir(0.06f, 0f, 0f)); _arm.Tick(Dt); }
+                _arm.EndGrab(Hand.Left);
+                for (int k = 0; k < 60; k++) _arm.Tick(Dt);
+                long after = System.GC.GetAllocatedBytesForCurrentThread();
+                Assert.Greater(_arm.Refused, refused, "the rig: the box was in the way (the blocked-step paths ran)");
+                Assert.IsTrue(_arm.IsStowed, "the rig: and it went home");
+                Assert.AreEqual(0, after - before, "held, moving, blocked, sliding, going home: no garbage");
             }
             finally
             {
-                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(box);
+            }
+        }
+
+        [Test]
+        public void Lift_PosesTheParallelogram_SpringInLine()
+        {
+            // Task 9 plan fix: the arm lifts the lift bar and the tie together, turns the elbow block back as
+            // much (the forearm stays level), and the gas spring's two halves stay aimed at each other.
+            Vector3 bodyToRod = _body.InverseTransformPoint(_rod.position).normalized;
+            Vector3 rodToBody = _rod.InverseTransformPoint(_body.position).normalized;
+            foreach (float v in new[] { 0.5f, 1f })
+            {
+                _arm.Value = v;
+                Assert.Less(Quaternion.Angle(_lift.localRotation, _tie.localRotation), 0.01f, "the tie turns with the lift bar");
+                float up = Vector3.Dot(_mount.position - _lift.position, _upper.up);
+                Assert.Greater(up, 0.05f, $"value {v}: the elbow is lifted");
+                Assert.Less(Vector3.Angle(_fore.up, _upper.up), 0.05f, "the forearm stays level");
+                Assert.Less(Vector3.Angle(bodyToRod, _body.InverseTransformPoint(_rod.position)), 0.1f, $"value {v}: the body points at the rod");
+                Assert.Less(Vector3.Angle(rodToBody, _rod.InverseTransformPoint(_body.position)), 0.1f, $"value {v}: the rod points at the body");
+            }
+
+            Assert.AreEqual(0.22f * Mathf.Sin(60f * Mathf.Deg2Rad), Vector3.Dot(_mount.position - _lift.position, _upper.up), 0.002f, "deployed: lifted 60 deg");
+        }
+
+        [Test]
+        public void Value_PlacesItOnTheWayOut()
+        {
+            _arm.Value = 1f;
+            Assert.IsTrue(_arm.IsOut, "out");
+            Assert.IsFalse(_arm.IsStowed);
+            Assert.IsFalse(_arm.IsStill, "put there: a move");
+            // Spot A (owner, Task 9 look gate): shoulder 180, lift 60, elbow -170, screen yaw -60, tilt 10.
+            AssertTurn(Quaternion.Euler(0f, 180f, 0f), _upper, "shoulder");
+            AssertTurn(Quaternion.Euler(-60f, 0f, 0f), _lift, "lift");
+            AssertTurn(Quaternion.Euler(0f, -170f, 0f), _fore, "elbow");
+            AssertTurn(Quaternion.Euler(0f, -60f, 0f), _yoke, "screen yaw");
+            AssertTurn(Quaternion.Euler(10f, 0f, 0f), _screen, "tilt");
+            Vector3 centre = _screen.TransformPoint(Face);
+            Assert.LessOrEqual(Vector3.Angle(-_screen.forward, _eye.position - centre), 6f, "spot A faces the eye");
+            for (int k = 0; k < 15; k++) _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsStill, "still 0.2 s later");
+
+            _arm.Value = 0f;
+            Assert.IsTrue(_arm.IsStowed, "set home: stowed");
+            Assert.AreEqual(0, _stowed, "a placed arm raises nothing");
+            Assert.IsFalse(_arm.IsStill, "put home from still: a move again (the keys wait for it to settle)");
+            for (int k = 0; k < 15; k++) _arm.Tick(Dt);
+            _arm.Value = 0f;
+            Assert.IsTrue(_arm.IsStill, "set where it already is: no move");
+        }
+
+        static void AssertTurn(Quaternion expected, Transform joint, string what) =>
+            Assert.Less(Quaternion.Angle(expected, joint.localRotation), 0.05f, what);
+
+        // The most any joint turned between two poses, degrees.
+        static float Turn(ArmJoints a, ArmJoints b) =>
+            Mathf.Max(Mathf.Max(Mathf.Abs(Mathf.DeltaAngle(a.Shoulder, b.Shoulder)), Mathf.Abs(a.Lift - b.Lift)),
+                Mathf.Max(Mathf.Max(Mathf.Abs(Mathf.DeltaAngle(a.Elbow, b.Elbow)), Mathf.Abs(Mathf.DeltaAngle(a.ScreenYaw, b.ScreenYaw))),
+                    Mathf.Abs(a.Tilt - b.Tilt)));
+
+        // ---- Task 10 own review ----------------------------------------------------------------------
+
+        [Test]
+        public void NearTheFold_NoJointJumps()
+        {
+            // Stowed, the wrist sits 2 cm off the shoulder's axis: a small move of the grip swings the links far.
+            // Pulled every way from there, no joint turns faster than its cap in any frame.
+            Vector3 h = GripNow;
+            foreach (var dir in new[] { Dir(0.08f, 0f, 0.10f), Dir(0.08f, 0f, -0.10f), Dir(0.06f, 0.10f, 0.05f), Dir(0.10f, 0f, 0f) })
+            {
+                _arm.Value = 0f;
+                Assert.IsTrue(_arm.BeginGrab(Hand.Left, h));
+                for (int k = 1; k <= 90; k++)
+                {
+                    var was = _arm.Joints;
+                    _arm.Drag(Hand.Left, h + dir * Mathf.Min(1f, k / 10f));
+                    _arm.Tick(Dt);
+                    float turn = Turn(was, _arm.Joints);
+                    Assert.LessOrEqual(turn, _arm.MaxJointSpeed * Dt + 0.01f, $"toward {dir:F2}, frame {k}: {was} -> {_arm.Joints}");
+                }
+
+                Assert.IsFalse(_arm.IsStowed, "it did come out");
+                _arm.EndGrab(Hand.Left);
+            }
+        }
+
+        [Test]
+        public void Hitch_MovesNoFurtherThanAShortFrame()
+        {
+            _arm.Value = 1f;
+            Vector3 start = GripNow;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Right, start));
+            var was = _arm.Joints;
+            _arm.Drag(Hand.Right, OutThere);
+            _arm.Tick(0.3f);   // the headset hitched (or the app came back into focus)
+            Assert.LessOrEqual(Vector3.Distance(start, GripNow), _arm.MaxSpeed * _arm.MaxStepSeconds + 1e-4f, "no further than a short frame's worth");
+            Assert.LessOrEqual(Turn(was, _arm.Joints), _arm.MaxJointSpeed * _arm.MaxStepSeconds + 0.01f, "and no joint jumps");
+        }
+
+        // A small cube at the grip (the arm's part) and a cube where the grip lies stowed
+        // (in the way home), kept away till it's wanted.
+        (GameObject part, GameObject block) BlockHome()
+        {
+            var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(part.GetComponent<Collider>());
+            part.transform.SetParent(_screen, false);
+            part.transform.localPosition = Grip;
+            part.transform.localScale = Vector3.one * 0.04f;
+            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(block.GetComponent<Collider>());
+            block.transform.SetParent(_bracket, false);
+            block.transform.position = _screen.TransformPoint(Grip) + Dir(0f, -1f, 0f);
+            block.transform.localScale = Vector3.one * 0.04f;
+            _arm.Bind(_upper, _fore, _yoke, _screen, Grip);
+            _arm.BindSurroundings(_eye, new[] { block.transform }, null);
+            return (part, block);
+        }
+
+        [Test]
+        public void GoingHome_Blocked_WaitsThenGoesOn()
+        {
+            // The cabin jolts a wall or the console into the way for a moment: it waits, then goes home.
+            var (part, block) = BlockHome();
+            try
+            {
+                Vector3 h = GripNow;
+                var r = part.GetComponent<Renderer>();
+                Bounds home = r.bounds;
+                Assert.IsTrue(_arm.BeginGrab(Hand.Left, h));
+                Hold(Hand.Left, h + Dir(0.08f, 0.02f, 0f), 0.6f);
+                Bounds outB = r.bounds;
+                Vector3 inTheWay = home.center;   // where the grip lies stowed: on the way home, a fresh hit
+                Assert.IsFalse(new Bounds(inTheWay, Vector3.one * 0.04f).Intersects(outB), $"the rig: clear of the pulled-out screen ({home.center:F3} vs {outB.center:F3})");
+                _arm.EndGrab(Hand.Left);
+                block.transform.position = inTheWay;                     // the jolt
+                for (int k = 0; k < 30; k++) _arm.Tick(Dt);
+                Assert.IsTrue(_arm.IsHomeBound, "blocked: it waits, still on its way home");
+                Assert.IsFalse(_arm.IsStowed);
+                block.transform.position = inTheWay + Dir(0f, -1f, 0f);   // the jolt passes
+                for (int k = 0; k < 60; k++) _arm.Tick(Dt);
+                Assert.IsTrue(_arm.IsStowed, "and goes on home");
+                Assert.AreEqual(1, _stowed);
+
+                // Blocked for good: after a second it gives up and stays out.
+                Assert.IsTrue(_arm.BeginGrab(Hand.Left, GripNow));
+                Hold(Hand.Left, h + Dir(0.08f, 0.02f, 0f), 0.6f);
+                _arm.EndGrab(Hand.Left);
+                block.transform.position = inTheWay;
+                for (int k = 0; k < 90; k++) _arm.Tick(Dt);
+                Assert.IsFalse(_arm.IsHomeBound, "given up");
+                Assert.IsTrue(_arm.IsOut, "it stays out");
+            }
+            finally
+            {
+                Object.DestroyImmediate(part);
+                Object.DestroyImmediate(block);
+            }
+        }
+
+        [Test]
+        public void GrabbedOnTheWayHome_FollowsTheHand()
+        {
+            Vector3 h = GripNow;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, h));
+            Hold(Hand.Left, h + Dir(0.08f, 0.02f, 0f), 0.6f);
+            _arm.EndGrab(Hand.Left);
+            _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsHomeBound);
+            Vector3 caught = GripNow;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Right, caught), "the other hand catches it");
+            Assert.IsFalse(_arm.IsHomeBound, "caught: it stops going home");
+            Vector3 to = caught + Dir(0.06f, 0.06f, 0.04f);
+            Hold(Hand.Right, to, 1f);
+            Assert.LessOrEqual(Vector3.Distance(to, GripNow), 0.003f, "and follows the hand");
+            Assert.AreEqual(0, _stowed);
+        }
+
+        [Test]
+        public void KeepOutVolume_KeptOut()
+        {
+            // A control's whole travel, as a box with nothing to render: kept out as a part's own bounds are.
+            Build(Quaternion.Euler(0f, 90f, 0f));
+            var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(part.GetComponent<Collider>());
+            part.transform.SetParent(_screen, false);
+            part.transform.localPosition = new Vector3(0f, 0.11f, 0f);
+            part.transform.localScale = new Vector3(0.3f, 0.2f, 0.03f);
+            var stick = new GameObject("Stick").transform;
+            stick.SetParent(_bracket, false);
+            stick.localPosition = new Vector3(0.2f, 0.25f, 0.2f);
+            stick.gameObject.AddComponent<KeepOutVolume>().Set(new Bounds(Vector3.zero, new Vector3(0.08f, 0.3f, 0.08f)));
+            _arm.Bind(_upper, _fore, _yoke, _screen, Grip);
+            _arm.BindSurroundings(_eye, new[] { stick }, null);
+            var box = new Bounds(stick.position, new Vector3(0.08f, 0.3f, 0.08f));   // square on the world: the same box
+            var r = part.GetComponent<Renderer>();
+            Vector3 h = GripNow;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, h));
+            bool slack(Bounds a) =>
+                a.min.x < box.max.x - 0.002f && a.max.x > box.min.x + 0.002f && a.min.y < box.max.y - 0.002f &&
+                a.max.y > box.min.y + 0.002f && a.min.z < box.max.z - 0.002f && a.max.z > box.min.z + 0.002f;
+            for (int k = 1; k <= 240; k++)
+            {
+                // The hand sweeps right through the volume and out the far side.
+                _arm.Drag(Hand.Left, B(Mathf.Lerp(0.02f, 0.45f, (k % 120) / 120f), 0.28f, Mathf.Lerp(-0.1f, 0.45f, (k % 120) / 120f)));
+                _arm.Tick(Dt);
+                Assert.IsFalse(slack(r.bounds), $"frame {k}: the screen went into the volume");
+            }
+
+            Assert.Greater(_arm.Refused, 0, "the volume was in the way");
+        }
+
+        [Test]
+        public void KeepOut_DenseGrid_NeverOverlaps()
+        {
+            // Square on the world (a 90 deg turn): the test's world boxes are then the arm's own boxes.
+            Build(Quaternion.Euler(0f, 90f, 0f));
+            var made = new List<GameObject>();
+            GameObject Box(Transform parent, Vector3 at, Vector3 size)
+            {
+                var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.DestroyImmediate(g.GetComponent<Collider>());
+                g.transform.SetParent(parent, false);
+                g.transform.localPosition = at;
+                g.transform.localScale = size;
+                made.Add(g);
+                return g;
+            }
+
+            // The arm's parts: the bars, the elbow block, the forearm, the yoke and the screen's housing.
+            Box(_lift, new Vector3(0f, 0f, 0.11f), new Vector3(0.016f, 0.016f, 0.24f));
+            Box(_tie, new Vector3(0f, 0f, 0.11f), new Vector3(0.012f, 0.012f, 0.24f));
+            Box(_mount, new Vector3(0f, 0.01f, 0f), new Vector3(0.04f, 0.05f, 0.04f));
+            Box(_fore, new Vector3(0f, 0f, 0.10f), new Vector3(0.03f, 0.02f, 0.22f));
+            Box(_yoke, new Vector3(0f, 0.025f, 0f), new Vector3(0.03f, 0.05f, 0.03f));
+            Box(_screen, new Vector3(0f, 0.113f, 0.01f), new Vector3(0.34f, 0.26f, 0.07f));
+
+            // A stick and a panel in the arm's reach, and a seat whose knees are too.
+            var stick = Box(_bracket, new Vector3(0.30f, -0.05f, 0.25f), new Vector3(0.10f, 0.30f, 0.10f));
+            var panel = Box(_bracket, new Vector3(0.15f, 0.10f, 0.50f), new Vector3(0.40f, 0.30f, 0.06f));
+            var cabin = Child("Cabin", _bracket, Vector3.zero);
+            var seat = Box(cabin, new Vector3(0.45f, -0.30f, -0.30f), new Vector3(0.45f, 0.10f, 0.45f));
+            _arm.Bind(_upper, _fore, _yoke, _screen, Grip);
+            _arm.BindSurroundings(_eye, new[] { stick.transform, panel.transform }, seat.transform);
+            _arm.Value = 1f;
+
+            var parts = new List<Renderer>();
+            foreach (var r in _upper.GetComponentsInChildren<MeshRenderer>()) parts.Add(r);
+            float seatTop = seat.GetComponent<Renderer>().bounds.max.y;
+            Vector3 seatAt = seat.transform.position, knee = new Vector3(0.35f, 0.25f, 0.35f);
+            var boxes = new[]
+            {
+                ("stick", stick.GetComponent<Renderer>().bounds), ("panel", panel.GetComponent<Renderer>().bounds),
+                ("left knee", new Bounds(seatAt + Dir(-0.15f, 0f, 0.45f) + Vector3.up * (seatTop - 0.1f - seatAt.y), knee)),
+                ("right knee", new Bounds(seatAt + Dir(0.15f, 0f, 0.45f) + Vector3.up * (seatTop - 0.1f - seatAt.y), knee)),
+            };
+
+            const float slack = 0.002f;
+            bool Overlap(Bounds a, Bounds b) =>
+                a.min.x < b.max.x - slack && a.max.x > b.min.x + slack &&
+                a.min.y < b.max.y - slack && a.max.y > b.min.y + slack &&
+                a.min.z < b.max.z - slack && a.max.z > b.min.z + slack;
+
+            foreach (var r in parts)
+            foreach (var (name, b) in boxes)
+                Assert.IsFalse(Overlap(r.bounds, b), $"the rig: {r.transform.parent.name} starts clear of the {name}");
+
+            try
+            {
+                Assert.IsTrue(_arm.BeginGrab(Hand.Right, GripNow));
+                int ticks = 0, near = 0;
+                float travelled = 0f;
+                Vector3 last = GripNow;
+                bool flipY = false, flipZ = false;
+                // The hand sweeps the reach every 3 cm, row by row (back and forth, so each point is next to the last).
+                for (float x = -0.05f; x <= 0.56f; x += 0.03f)
+                {
+                    flipY = !flipY;
+                    for (int iy = 0; iy <= 16; iy++)
+                    {
+                        float y = flipY ? -0.10f + iy * 0.03f : 0.38f - iy * 0.03f;
+                        flipZ = !flipZ;
+                        for (int iz = 0; iz <= 32; iz++)
+                        {
+                            float z = flipZ ? -0.46f + iz * 0.03f : 0.50f - iz * 0.03f;
+                            Vector3 hand = B(x, y, z);
+                            var was = _arm.Joints;
+                            _arm.Drag(Hand.Right, hand);
+                            _arm.Tick(Dt);
+                            ticks++;
+                            float turn = Turn(was, _arm.Joints);
+                            if (turn > _arm.MaxJointSpeed * Dt + 0.01f)
+                                Assert.Fail($"tick {ticks}, hand ({x:F2}, {y:F2}, {z:F2}): a joint jumped {turn:F1} deg ({was} -> {_arm.Joints})");
+                            foreach (var r in parts)
+                            foreach (var (name, b) in boxes)
+                                if (Overlap(r.bounds, b))
+                                    Assert.Fail($"tick {ticks}, hand ({x:F2}, {y:F2}, {z:F2}): {r.transform.parent.name} runs into the {name}");
+                            if (Vector3.Distance(hand, GripNow) < 0.03f) near++;
+                            travelled += Vector3.Distance(last, GripNow);
+                            last = GripNow;
+                        }
+                    }
+                }
+
+                Assert.Greater(ticks, 10000, "a dense sweep");
+                Assert.Greater(travelled, 50f, "the arm went all over");
+                Assert.Greater(near, 250, "and kept up with the hand where it could (the sweep's 1.8 m/s outruns its 1.5, and near the shoulder's axis the joint cap holds it back)");
+                Assert.Greater(_arm.Refused, 100, "the boxes were in its way");
+            }
+            finally
+            {
+                foreach (var g in made) Object.DestroyImmediate(g);
             }
         }
 
@@ -276,66 +665,60 @@ namespace IronLiturgy.Tests
             }
         }
 
-        // ---- review fixes (Task 5 own review) ----------------------------------------------------
+        // ---- carried over from Task 5's own review -------------------------------------------------
 
         [Test]
-        public void SwingArm_LostHandAtTheGrab_TakesHoldAtTheFirstGoodPoint()
+        public void LostHandAtTheGrab_TakesHoldAtTheFirstGoodPoint()
         {
-            var lost = new Vector3(float.NaN, 0f, 0f);
-            Assert.IsTrue(_arm.BeginGrab(Hand.Left, lost), "the hand has it");
+            _arm.Value = 1f;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, new Vector3(float.NaN, 0f, 0f)), "the hand has it");
             Assert.IsTrue(_arm.IsHeld);
-            Sweep(Hand.Left, 0f, 1f, 45);
-            Assert.IsTrue(_arm.IsLatched, "the next good point takes it, and it follows the hand");
+            Vector3 start = GripNow;
+            Hold(Hand.Left, start, 0.2f);   // the first good point takes hold where the grip is: no jump
+            Assert.LessOrEqual(Vector3.Distance(start, GripNow), 0.003f);
+            Hold(Hand.Left, OutThere, 1.5f);
+            Assert.LessOrEqual(Vector3.Distance(OutThere, GripNow), 0.003f, "then it follows the hand");
         }
 
         [Test]
-        public void SwingArm_LostHandMidPull_NoJump()
+        public void LostHandMidPull_NoJump()
         {
-            _arm.Value = 0.5f;
-            Assert.IsTrue(_arm.BeginGrab(Hand.Left, HandleAt(0.5f)));
+            _arm.Value = 1f;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Left, GripNow));
+            Hold(Hand.Left, GripNow, 0.3f);
+            var pose = Pose();
             _arm.Drag(Hand.Left, new Vector3(float.NaN, float.NaN, float.NaN));
             _arm.Tick(Dt);
-            Assert.AreEqual(0.5f, _arm.Value, 1e-5f, "a lost frame moves nothing");
-            _arm.Drag(Hand.Left, HandleAt(0.5f));
-            _arm.Tick(Dt);
-            Assert.AreEqual(0.5f, _arm.Value, 1e-3f, "and the hand back where it was holds it");
+            AssertSamePose(pose, Pose(), "a lost frame moves nothing");
         }
 
         [Test]
-        public void SwingArm_ValueSetWhileHeld_StaysWhereSet()
+        public void ValueSetWhileHeld_StaysWhereSet()
         {
             _arm.Value = 0.5f;
-            Vector3 hand = HandleAt(0.5f);
+            Vector3 hand = GripNow;
             Assert.IsTrue(_arm.BeginGrab(Hand.Left, hand));
-            _arm.Drag(Hand.Left, hand);
-            _arm.Tick(Dt);
-            _arm.Value = 1f;   // a saved pose restored under a holding hand
-            for (int k = 0; k < 30; k++)
-            {
-                _arm.Drag(Hand.Left, hand);
-                _arm.Tick(Dt);
-            }
-
-            Assert.AreEqual(1f, _arm.Value, 1e-5f, "the still hand doesn't pull it back");
-            Assert.AreEqual(0, _unlatched + _latched + _stowed, "and nothing is raised");
+            Hold(Hand.Left, hand, 0.3f);
+            _arm.Value = 1f;   // a pose set under a holding hand
+            var pose = Pose();
+            Hold(Hand.Left, hand, 0.5f);
+            AssertSamePose(pose, Pose(), "the still hand doesn't pull it back");
+            Assert.AreEqual(0, _stowed, "and nothing is raised");
         }
 
         [Test]
-        public void SwingArm_OffTheLatchAndBack_CountsEachTime()
+        public void BoundAgainPosed_KeepsItsRests()
         {
-            Assert.IsTrue(_arm.BeginGrab(Hand.Left, HandleAt(0f)));
-            Sweep(Hand.Left, 0f, 1f, 45);
-            Sweep(Hand.Left, 1f, 0.5f, 30);
-            Assert.IsFalse(_arm.IsLatched, "pulled off the latch");
-            Sweep(Hand.Left, 0.5f, 1f, 30);
-            Assert.IsTrue(_arm.IsLatched);
-            Assert.AreEqual(2, _latched, "Latched each time");
-            Assert.AreEqual(1, _unlatched, "Unlatched once");
-            Assert.AreEqual(0, _stowed, "Stowed never raised");
+            _arm.Value = 1f;
+            _arm.Bind(_upper, _fore, _yoke, _screen, Grip);   // a builder binding a placed (posed) arm again
+            _arm.Value = 1f;
+            AssertTurn(Quaternion.Euler(0f, 180f, 0f), _upper, "shoulder");
+            AssertTurn(Quaternion.Euler(-60f, 0f, 0f), _lift, "lift");
+            AssertTurn(Quaternion.Euler(10f, 0f, 0f), _screen, "screen tilt");
         }
 
         [Test]
-        public void SwingArm_Latch_KicksTheHoldingHand()
+        public void GoneHome_KicksTheHandThatLetGo()
         {
             var haptics = _root.AddComponent<MechHaptics>();
             var so = new UnityEditor.SerializedObject(_arm);
@@ -344,38 +727,13 @@ namespace IronLiturgy.Tests
             int kicks = 0;
             Hand kicked = Hand.Left;
             haptics.Pulsed += (h, a, d) => { kicks++; kicked = h; };
-            Assert.IsTrue(_arm.BeginGrab(Hand.Right, HandleAt(0f)));
-            Sweep(Hand.Right, 0f, 1f, 45);
-            Assert.AreEqual(1, kicks, "one kick, at the latch");
+            Vector3 h0 = GripNow;
+            Assert.IsTrue(_arm.BeginGrab(Hand.Right, h0));
+            Hold(Hand.Right, h0 + Dir(0.08f, 0.02f, 0f), 0.6f);
+            _arm.EndGrab(Hand.Right);
+            for (int k = 0; k < 60; k++) _arm.Tick(Dt);
+            Assert.AreEqual(1, kicks, "one kick, as it lands home");
             Assert.AreEqual(Hand.Right, kicked);
-        }
-
-        [Test]
-        public void SwingArm_BoundAgainPosed_KeepsItsRests()
-        {
-            _arm.Value = 1f;
-            _arm.Bind(_upper, _fore, _yoke, _screen, Grip);   // a builder binding a placed (posed) arm again
-            _arm.Value = 0.5f;
-            AssertTurn(Quaternion.Euler(0f, 117f, 0f), _upper, "shoulder");
-            AssertTurn(Quaternion.Euler(7.5f, 0f, 0f), _screen, "screen tilt");
-        }
-
-        static void AssertTurn(Quaternion expected, Transform joint, string what) =>
-            Assert.Less(Quaternion.Angle(expected, joint.localRotation), 0.01f, what);
-
-        [Test]
-        public void SwingArm_ZeroDt_ChangesNothing()
-        {
-            Assert.IsTrue(_arm.BeginGrab(Hand.Left, HandleAt(0f)));
-            Quaternion before = _upper.localRotation;
-            _arm.Drag(Hand.Left, HandleAt(0.5f));
-            _arm.Tick(0f);
-            _arm.Tick(-Dt);
-            _arm.Tick(float.NaN);
-            Assert.AreEqual(0f, _arm.Value, 1e-6f, "a paused frame moves nothing");
-            Assert.IsFalse(_arm.IsMoving);
-            Assert.AreEqual(before, _upper.localRotation);
-            Assert.AreEqual(0, _unlatched + _latched + _stowed, "and raises nothing");
         }
     }
 }

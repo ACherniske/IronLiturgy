@@ -455,7 +455,7 @@ namespace IronLiturgy.Tests
             [Test]
         public void KitDemo_SwingScreen_PullsOut_WorksTheKeys_Stows()
         {
-            // Settings screen Task 8 (the showcase GIF): one loop pulls the screen out to the latch, steps TWIST
+            // Settings screen Task 8 (the showcase GIF): one loop pulls the screen all the way out, steps TWIST
             // up twice and back down twice on its keys while it's live, and pushes it home. No dull clicks: no key
             // is pressed while the screen is stowed or moving.
             var unitRoot = PrefabUtility.LoadPrefabContents("Assets/_Project/Prefabs/ControlKit/Kit_SwingScreen.prefab");
@@ -477,13 +477,14 @@ namespace IronLiturgy.Tests
                 {
                     demo.Tick(Dt);
                     foreach (var k in keys) k.Tick(Dt);
+                    arm.Tick(Dt);   // as XRI does each frame: the arm counts the time it has been still
                     screen.Tick(Dt);
-                    latched |= arm.IsLatched;
+                    latched |= arm.IsOut && arm.Value >= 1f;
                     maxTwist = Mathf.Max(maxTwist, model.Get(SettingId.Twist));
                     pushedHome |= changes == 4 && arm.Value > 0.2f && arm.Value < 0.8f;   // on its way home, not a snap
                 }
 
-                Assert.IsTrue(latched, "pulled out to the latch");
+                Assert.IsTrue(latched, "pulled all the way out");
                 Assert.AreEqual(2, maxTwist, "TWIST stepped up twice (SNAP 45)");
                 Assert.AreEqual(0, model.Get(SettingId.Twist), "and back down to where it was");
                 Assert.AreEqual(4, changes, "four steps");

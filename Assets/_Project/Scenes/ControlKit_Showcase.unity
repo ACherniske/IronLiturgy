@@ -10442,19 +10442,19 @@ PrefabInstance:
       objectReference: {fileID: 1560833214}
     - target: {fileID: 3728545500032187476, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
       propertyPath: deployedPose.w
-      value: 25
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 3728545500032187476, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
       propertyPath: deployedPose.x
-      value: 190
+      value: 180
       objectReference: {fileID: 0}
     - target: {fileID: 3728545500032187476, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
       propertyPath: deployedPose.y
-      value: -150
+      value: -170
       objectReference: {fileID: 0}
     - target: {fileID: 3728545500032187476, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
       propertyPath: deployedPose.z
-      value: -120
+      value: -60
       objectReference: {fileID: 0}
     - target: {fileID: 4176982761137156993, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
       propertyPath: haptics
@@ -10480,6 +10480,10 @@ PrefabInstance:
       propertyPath: fingertips
       value: 
       objectReference: {fileID: 816229452}
+    - target: {fileID: 5292991654479478474, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.000000099868544
+      objectReference: {fileID: 0}
     - target: {fileID: 5594552904737349790, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
       propertyPath: haptics
       value: 
@@ -10516,6 +10520,10 @@ PrefabInstance:
       propertyPath: fingertips
       value: 
       objectReference: {fileID: 816229452}
+    - target: {fileID: 8222788881785655038, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.000000099868544
+      objectReference: {fileID: 0}
     - target: {fileID: 8778122159939610941, guid: c52c9211db0b83547bec6e9727acb5a1, type: 3}
       propertyPath: haptics
       value: 

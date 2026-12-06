@@ -67,13 +67,13 @@ namespace IronLiturgy.Mech
             }
         }
 
-        /// <summary>The keys do something: powered and latched open.</summary>
+        /// <summary>The keys do something (design 12.1): powered, out (not stowed or going home), not held, and still.</summary>
         public bool Live
         {
             get
             {
                 Init();
-                return Powered && arm != null && arm.IsLatched;
+                return Powered && arm != null && arm.IsOut && !arm.IsHeld && arm.IsStill;
             }
         }
 
