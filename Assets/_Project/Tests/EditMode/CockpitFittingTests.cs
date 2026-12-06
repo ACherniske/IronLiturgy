@@ -5,6 +5,7 @@ using Unity.XR.CoreUtils;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
@@ -19,7 +20,8 @@ namespace IronLiturgy.Tests
     {
         const string ScenePath = "Assets/_Project/Scenes/Cockpit_Fitting.unity";
         const string ProvingGround = "Assets/_Project/Scenes/ProvingGround.unity";
-        const string GlassPath = "Assets/_Project/Materials/Cockpit/Shell_Glass.mat";
+        const string MaterialsDir = "Assets/_Project/Materials/Cockpit/";
+        const string GlassPath = MaterialsDir + "Shell_Glass.mat";
         const float FloorY = 2.05f;
         static readonly Vector3 Eye = new Vector3(0f, 3.20f, -0.25f);
         static readonly string[] Pieces =
@@ -63,7 +65,16 @@ namespace IronLiturgy.Tests
         [Test]
         public void Shell_HasTheNinePieces()
         {
-            foreach (string p in Pieces) Assert.IsNotNull(Piece(p).GetComponent<MeshRenderer>(), p + " renders");
+            var shellMats = new[] { "Shell_Paint", "Shell_Steel", "Shell_Glass" }
+                .Select(n => AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + n + ".mat")).ToArray();
+            foreach (Material m in shellMats) Assert.IsNotNull(m, "a Shell_ material is missing");
+            foreach (string p in Pieces)
+            {
+                var r = Piece(p).GetComponent<MeshRenderer>();
+                Assert.IsNotNull(r, p + " renders");
+                foreach (Material m in r.sharedMaterials)
+                    Assert.Contains(m, shellMats, p + " uses " + (m == null ? "no material" : m.name) + ", not a Shell_ material");
+            }
         }
 
         [Test]
@@ -103,6 +114,8 @@ namespace IronLiturgy.Tests
             var glass = AssetDatabase.LoadAssetAtPath<Material>(GlassPath);
             Assert.IsNotNull(glass, GlassPath);
             Assert.AreEqual("Universal Render Pipeline/Lit", glass.shader.name);
+            // URP re-derives the keyword, queue and ZWrite from _Surface when it loads the material
+            // (phase-end review, 2026-12-06: a .mat with _Surface 1 and opaque state came back transparent).
             Assert.AreEqual(1f, glass.GetFloat("_Surface"), "transparent surface");
             Assert.LessOrEqual(glass.GetColor("_BaseColor").a, 0.25f, "base alpha");
             Assert.AreEqual(glass, Piece("Glass").GetComponent<MeshRenderer>().sharedMaterial, "the Glass piece uses it");
@@ -118,6 +131,22 @@ namespace IronLiturgy.Tests
             Light cabin = inside[0];
             Assert.AreNotEqual(LightType.Directional, cabin.type, "a local light");
             Assert.GreaterOrEqual(cabin.range, cabin.transform.position.y - FloorY, "reaches the floor");
+        }
+
+        [Test]
+        public void CabinLight_IsDrawnAtEveryQuality()
+        {
+            // The cabin light is an additional light: URP skips it unless the pipeline asset draws them.
+            // Every quality level (the Quest's default is Low) must draw at least one, per pixel.
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                RenderPipelineAsset rp = QualitySettings.GetRenderPipelineAssetAt(i) ?? GraphicsSettings.defaultRenderPipeline;
+                Assert.IsNotNull(rp, QualitySettings.names[i] + ": a render pipeline");
+                var so = new SerializedObject(rp);
+                string at = QualitySettings.names[i] + " (" + rp.name + ")";
+                Assert.AreEqual(1, so.FindProperty("m_AdditionalLightsRenderingMode").intValue, at + ": additional lights per pixel");
+                Assert.GreaterOrEqual(so.FindProperty("m_AdditionalLightsPerObjectLimit").intValue, 1, at + ": per-object limit");
+            }
         }
 
         [Test]
@@ -138,7 +167,7 @@ namespace IronLiturgy.Tests
             var paths = EditorBuildSettings.scenes.Select(s => s.path).ToList();
             Assert.AreEqual(ProvingGround, paths[0], "the proving ground stays first");
             int i = paths.IndexOf(ScenePath);
-            Assert.GreaterOrEqual(i, 1, "the fitting scene is listed after it");
+            Assert.AreEqual(1, i, "the fitting scene is listed right after it");
             Assert.IsTrue(EditorBuildSettings.scenes[i].enabled, "enabled");
         }
     }
