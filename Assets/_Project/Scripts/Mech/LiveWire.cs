@@ -38,6 +38,8 @@ namespace IronLiturgy.Mech
         [SerializeField, Min(0f)] float ringTurn;
         [Tooltip("The tightest the wire may bend between the ports (metres); 0 is limp (the thin wires).")]
         [SerializeField, Min(0f)] float minBendRadius;
+        [Tooltip("Stepped by a LiveLoom: the wire skips its own tick and is redrawn by the loom.")]
+        [SerializeField] bool owned;
 
         const int Sub = 4;     // centre-line samples per rope span
         const int Curve = 8;   // centre-line samples per port Bezier
@@ -62,13 +64,28 @@ namespace IronLiturgy.Mech
         public WireRope Rope { get; private set; }
         public Mesh Mesh { get; private set; }
 
+        /// <summary>Stepped by a LiveLoom: its own LateUpdate does nothing.</summary>
+        public bool Owned { get => owned; set => owned = value; }
+
+        /// <summary>Port A's axis in world space.</summary>
+        public Vector3 PlateAxisWorld => AxisA;
+
+        /// <summary>Port B's axis in world space.</summary>
+        public Vector3 ChairAxisWorld => AxisB;
+
         Vector3 AxisA => plateEnd.TransformDirection(plateAxis);
         Vector3 AxisB => chairEnd.TransformDirection(chairAxis);
 
         // After every Awake (ChairFold poses the plates out in its own), so the rope starts where they are.
         void Start() => Init();
 
-        void LateUpdate() => Tick(Time.deltaTime);
+        void LateUpdate() => LateTick(Time.deltaTime);
+
+        /// <summary>The frame's tick: <see cref="Tick"/>, unless a LiveLoom owns the wire.</summary>
+        public void LateTick(float dt)
+        {
+            if (!owned) Tick(dt);
+        }
 
         void OnDestroy() => Release();
 
@@ -117,6 +134,13 @@ namespace IronLiturgy.Mech
             Init();
             if (!_ready || !(dt > 0f)) return;
             Rope.Tick(plateEnd.position, AxisA, chairEnd.position, AxisB, dt);
+            Redraw();
+        }
+
+        /// <summary>Rebuilds the tube from the rope as it is (a LiveLoom's tick).</summary>
+        public void Redraw()
+        {
+            if (!_ready || Mesh == null) return;
             Build();
             Mesh.SetVertices(_verts);
             Mesh.SetNormals(_normals);

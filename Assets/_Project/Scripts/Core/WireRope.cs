@@ -21,7 +21,6 @@ namespace IronLiturgy.Core
     {
         const float MaxStep = 1f / 120f;
         const float MaxFrame = 0.1f;
-        const int Iterations = 3;
 
         /// <summary>Gravity, world space (m/s^2).</summary>
         public Vector3 Gravity = new Vector3(0f, -9.81f, 0f);
@@ -52,6 +51,11 @@ namespace IronLiturgy.Core
         readonly float[] _diag, _off, _rhs, _c, _lam;
         Vector3 _a, _aLead, _b, _bLead;
         bool _placed;
+        // A frame stepped in sub-steps: the pins at its start, the sub-steps, each one's damping and fall.
+        Vector3 _a0, _aL0, _b0, _bL0;
+        int _steps = 1;
+        float _keep = 1f;
+        Vector3 _fall;
         float _minBend;
         float _minSkip;
 
@@ -116,51 +120,110 @@ namespace IronLiturgy.Core
         public void Tick(Vector3 a, Vector3 aAxis, Vector3 b, Vector3 bAxis, float dt)
         {
             if (!(dt > 0f)) return;
+            int steps = (int)Math.Ceiling(Math.Min(dt, MaxFrame) / MaxStep);
+            Begin(a, aAxis, b, bAxis, dt, steps);
+            for (int s = 1; s <= steps; s++) Step(s);
+            End();
+        }
+
+        /// <summary>
+        /// Starts a frame stepped from outside (a WireLoom): the ports where they are now, dt (at most 0.1 s)
+        /// split into <paramref name="steps"/> sub-steps. Then <see cref="Step"/> 1 to steps, then <see cref="End"/>.
+        /// </summary>
+        public void Begin(Vector3 a, Vector3 aAxis, Vector3 b, Vector3 bAxis, float dt, int steps)
+        {
             if (!_placed)
             {
                 Place(a, aAxis, b, bAxis);
             }
 
-            Vector3 a0 = _a, aL0 = _aLead, b0 = _b, bL0 = _bLead;
+            _a0 = _a;
+            _aL0 = _aLead;
+            _b0 = _b;
+            _bL0 = _bLead;
             Pins(a, aAxis, b, bAxis);
-            dt = Math.Min(dt, MaxFrame);
-            int steps = (int)Math.Ceiling(dt / MaxStep);
-            float h = dt / steps;
-            float keep = Mathf.Exp(-Damping * h);
-            Vector3 fall = Gravity * (h * h);
+            _steps = Math.Max(1, steps);
+            float h = Math.Min(dt, MaxFrame) / _steps;
+            _keep = Mathf.Exp(-Damping * h);
+            _fall = Gravity * (h * h);
+        }
+
+        /// <summary>Sub-step s (1 to steps): <see cref="Move"/>, then the lengths solved (<see cref="Iterations"/> relaxes).</summary>
+        public void Step(int s)
+        {
+            Move(s);
+            for (int k = 0; k < Iterations; k++) Relax();
+        }
+
+        /// <summary>The solve passes in a sub-step (a WireLoom puts its contacts between them).</summary>
+        public const int Iterations = 3;
+
+        /// <summary>Sub-step s's motion only: the pins lerped toward where they are now, the free points moved on under gravity and damping.</summary>
+        public void Move(int s)
+        {
             int n = _p.Length;
-            for (int s = 1; s <= steps; s++)
+            float u = s / (float)_steps;
+            _prev[0] = _p[0];
+            _prev[1] = _p[1];
+            _prev[n - 2] = _p[n - 2];
+            _prev[n - 1] = _p[n - 1];
+            _p[0] = Vector3.Lerp(_a0, _a, u);
+            _p[1] = Vector3.Lerp(_aL0, _aLead, u);
+            _p[n - 2] = Vector3.Lerp(_bL0, _bLead, u);
+            _p[n - 1] = Vector3.Lerp(_b0, _b, u);
+            for (int i = 2; i < n - 2; i++)
             {
-                float u = s / (float)steps;
-                _p[0] = Vector3.Lerp(a0, _a, u);
-                _p[1] = Vector3.Lerp(aL0, _aLead, u);
-                _p[n - 2] = Vector3.Lerp(bL0, _bLead, u);
-                _p[n - 1] = Vector3.Lerp(b0, _b, u);
-                for (int i = 2; i < n - 2; i++)
-                {
-                    Vector3 p = _p[i];
-                    _p[i] = p + (p - _prev[i]) * keep + fall;
-                    _prev[i] = p;
-                }
-
-                for (int k = 0; k < Iterations; k++)
-                {
-                    if (_minBend > 0f) Stiffen();
-                    Solve();
-                }
+                Vector3 p = _p[i];
+                _p[i] = p + (p - _prev[i]) * _keep + _fall;
+                _prev[i] = p;
             }
+        }
 
+        /// <summary>One stiffening and length solve (a WireLoom runs one more after its contacts).</summary>
+        public void Relax()
+        {
+            if (_minBend > 0f) Stiffen();
+            Solve();
+        }
+
+        /// <summary>Ends a frame stepped from outside: the pins exactly on the ports, a NaN never kept.</summary>
+        public void End()
+        {
             if (!Finite())
             {
                 Place(_a, _aLead - _a, _b, _bLead - _b);   // never seen; a NaN would stay forever
             }
 
-            // Exactly on the ports at the end of the frame (the last sub-step's lerp is 1).
+            int n = _p.Length;
             _prev[0] = _p[0];
             _prev[1] = _p[1];
             _prev[n - 2] = _p[n - 2];
             _prev[n - 1] = _p[n - 1];
         }
+
+        /// <summary>
+        /// Moves point i by d times its inverse mass (a pinned point never moves), as the length solve moves
+        /// points: the move counts as motion this sub-step. A contact's speeds are the caller's to settle
+        /// afterwards (<see cref="Slow"/>).
+        /// </summary>
+        public void Push(int i, Vector3 d)
+        {
+            float w = InvMass(i);
+            if (w > 0f) _p[i] += d * w;
+        }
+
+        /// <summary>Takes v times its inverse mass off point i's motion this sub-step (a contact's friction).</summary>
+        public void Slow(int i, Vector3 v)
+        {
+            float w = InvMass(i);
+            if (w > 0f) _prev[i] += v * w;
+        }
+
+        /// <summary>Point i's motion so far this sub-step (its velocity times the sub-step).</summary>
+        public Vector3 Velocity(int i) => _p[i] - _prev[i];
+
+        /// <summary>Point i's inverse mass: 0 on the two ports and their leads, 1 elsewhere.</summary>
+        public float InvMass(int i) => Mass(i, _p.Length);
 
         void Pins(Vector3 a, Vector3 aAxis, Vector3 b, Vector3 bAxis)
         {
