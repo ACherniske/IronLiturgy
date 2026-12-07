@@ -22,10 +22,11 @@ namespace IronLiturgy.Tests
         const string ProvingGround = "Assets/_Project/Scenes/ProvingGround.unity";
         const string MaterialsDir = "Assets/_Project/Materials/Cockpit/";
         const string GlassPath = MaterialsDir + "Shell_Glass.mat";
+        const string ChairPrefab = "Assets/_Project/Prefabs/Cockpit/PilotChair.prefab";
         const float FloorY = 2.05f;
         static readonly Vector3 Eye = new Vector3(0f, 3.20f, -0.25f);
         static readonly string[] Pieces =
-            { "Body", "Footwell", "FrontPanel", "Console_L", "Console_R", "WindowFrame", "Glass", "Overhead", "Chair" };
+            { "Body", "Footwell", "FrontPanel", "Console_L", "Console_R", "WindowFrame", "Glass", "Overhead" };
 
         Scene _scene;
         bool _opened;
@@ -63,7 +64,7 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void Shell_HasTheNinePieces()
+        public void Shell_HasTheEightPieces()
         {
             var shellMats = new[] { "Shell_Paint", "Shell_Steel", "Shell_Glass" }
                 .Select(n => AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + n + ".mat")).ToArray();
@@ -75,6 +76,24 @@ namespace IronLiturgy.Tests
                 foreach (Material m in r.sharedMaterials)
                     Assert.Contains(m, shellMats, p + " uses " + (m == null ? "no material" : m.name) + ", not a Shell_ material");
             }
+            Transform shell = _fitting.Find("Shell");
+            Assert.AreEqual(Pieces.Length, shell.childCount, "only the eight pieces (the chair is its own model)");
+        }
+
+        [Test]
+        public void Chair_IsThePrefabAtTheOrigin()
+        {
+            Transform chair = _fitting.Find("PilotChair");
+            Assert.IsNotNull(chair, "Fitting/PilotChair");
+            Assert.AreEqual(ChairPrefab, PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(chair.gameObject), "an instance of the chair prefab");
+            Assert.Less(chair.position.magnitude, 0.001f, "at the origin: " + chair.position.ToString("F3"));
+            Assert.Less(Quaternion.Angle(chair.rotation, Quaternion.identity), 0.01f, "not turned");
+            Transform body = chair.Find("Model/Chair");
+            Assert.IsNotNull(body, "PilotChair/Model/Chair");
+            var r = body.GetComponent<MeshRenderer>();
+            Assert.IsNotNull(r, "the chair renders");
+            var names = r.sharedMaterials.Select(m => m == null ? "none" : m.name).OrderBy(n => n).ToArray();
+            CollectionAssert.AreEqual(new[] { "Shell_Paint", "Shell_Steel" }, names, "the chair's materials");
         }
 
         [Test]

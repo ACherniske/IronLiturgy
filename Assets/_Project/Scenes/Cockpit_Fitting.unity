@@ -600,6 +600,7 @@ Transform:
   - {fileID: 1875921254}
   - {fileID: 892972900}
   - {fileID: 1179424419}
+  - {fileID: 1292926598}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &633314507
@@ -1204,6 +1205,68 @@ MonoBehaviour:
   aimStick: {fileID: 0}
   moveStick: {fileID: 0}
   autoRecenterSettle: 0.2
+--- !u!1001 &1292926597
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 546659201}
+    m_Modifications:
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5838810137340730039, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      propertyPath: m_Name
+      value: PilotChair
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+--- !u!4 &1292926598 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3353864578502873242, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+  m_PrefabInstance: {fileID: 1292926597}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1648830318
 GameObject:
   m_ObjectHideFlags: 0
