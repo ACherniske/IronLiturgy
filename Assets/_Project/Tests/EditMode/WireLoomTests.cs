@@ -335,6 +335,75 @@ namespace IronLiturgy.Tests
             AssertOnAnchors(s, "separated");
         }
 
+        // ---- Cost (Task 4d, owner 2026-12-07: the contacts stuttered over Link, 28 ms frames) -------------
+
+        // Six thin wires fanned as from a clip: 6 mm apart at one end (3 mm gaps), 15 mm at the other, so
+        // most pairs' bounds overlap, as in a side's loom; their slack
+        // 1.04 to 1.09 so each swings at its own pace; settled 2 s.
+        static Strand[] Bundle(out WireLoom loom)
+        {
+            var s = new Strand[6];
+            for (int k = 0; k < 6; k++)
+            {
+                s[k] = Strung(new Vector3(-0.05f, 0f, 0.006f * k), new Vector3(0.05f, 0f, 0.015f * k), 1.04f + 0.01f * k, Thin);
+            }
+
+            loom = Loom(s);
+            Run(loom, s, 2f);
+            return s;
+        }
+
+        // A slow frame must not buy more sub-steps (each costs a contact solve): past three, the wires run a
+        // little behind instead, so a slow frame can't make the next slower. A port's travel still splits.
+        [Test]
+        public void LongFrame_SubStepsCapped_TravelStillSplits()
+        {
+            Strand[] s = Drape(out WireLoom loom);
+            Frame(loom, s, 0.1f, travel: 0f);
+            Assert.AreEqual(3, loom.LastSteps, "sub-steps for a still 0.1 s frame");
+            Vector3 drop = new Vector3(0f, -0.01f, 0f);
+            Frame(loom, s, 0.1f, k => k == 1 ? (s[1].A + drop, s[1].B + drop) : (s[k].A, s[k].B));
+            Assert.GreaterOrEqual(loom.LastSteps, Mathf.CeilToInt(0.01f / MaxTravel), "a 1 cm port move in a long frame");
+        }
+
+        // The contact sweeps look only at segment pairs that are near: one full search a sub-step finds them,
+        // the sweeps go over those. A 72 Hz frame's segment-pair tests: at most 4 full searches' worth (the old
+        // all-pairs sweeps cost ~15).
+        [Test]
+        public void Bundle_SweepsOnlyNearPairs()
+        {
+            Strand[] s = Bundle(out WireLoom loom);
+            int segs = s[0].Rope.Count - 1, all = 15 * segs * segs;
+            Frame(loom, s, Dt);
+            Assert.AreEqual(2, loom.LastSteps, "setup: sub-steps at 72 Hz");
+            Assert.Greater(loom.SegmentTests, 0, "setup: nothing tested");
+            Assert.LessOrEqual(loom.SegmentTests, 4 * all, $"segment-pair tests in a frame ({loom.SegmentTests}; all pairs {all})");
+        }
+
+        // The near list is safe while the chair shakes the bundle hard (sideways 1.5 cm at 2.5 Hz, up and down
+        // 2 cm at 3 Hz): the wires, each swinging at its own pace, knock together; never closer than their
+        // radii. Measured every third frame (the test's own measure is slow).
+        [Test]
+        public void Bundle_Shaken_NeverCloserThanTheirRadii()
+        {
+            Strand[] s = Bundle(out WireLoom loom);
+            var home = new Vector3[12];
+            for (int k = 0; k < 6; k++) { home[2 * k] = s[k].A; home[2 * k + 1] = s[k].B; }
+            loom.ResetLeastGap();
+            int frame = 0, knocks = 0;
+            Run(loom, s, 2f, (t, k) =>
+            {
+                Vector3 o = new Vector3(0f, 0.02f * Mathf.Sin(2f * Mathf.PI * 3f * t), 0.015f * Mathf.Sin(2f * Mathf.PI * 2.5f * t));
+                return (home[2 * k] + o, home[2 * k + 1] + o);
+            }, _ =>
+            {
+                if (loom.Contacts > 0) knocks++;
+                if (frame++ % 3 == 0) Assert.GreaterOrEqual(Gap(s), -Tolerance, "two wires closer than their radii while shaking, measured (m)");
+            });
+            Assert.Greater(knocks, 0, "setup: the wires never touched");
+            Assert.GreaterOrEqual(loom.LeastGap, -Tolerance, "two wires closer than their radii (m)");
+        }
+
         // ---- LiveLoom: the glue ---------------------------------------------------------------------------
 
         GameObject _root;

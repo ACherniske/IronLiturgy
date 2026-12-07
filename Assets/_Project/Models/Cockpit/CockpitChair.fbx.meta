@@ -44,6 +44,51 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Steel
     second: {fileID: 2100000, guid: 29a2f9cd4457a4b47aa79efda94092f0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire_Black
+    second: {fileID: 2100000, guid: 2e53594ea200d78408660df931b8e816, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire_Blue
+    second: {fileID: 2100000, guid: a938fac6b58a22342baeceeae915d949, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire_Bone
+    second: {fileID: 2100000, guid: c7b851c044d5a974da1c6938e52ec34b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire_Grey
+    second: {fileID: 2100000, guid: f1405cf9c255b4648bb61e6e75289612, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire_Hose
+    second: {fileID: 2100000, guid: 280e40ba506d45f459eedc5fad7d5fd1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire_Ochre
+    second: {fileID: 2100000, guid: 461a7cc507942d14480c1a40b1dc9c45, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire_Purple
+    second: {fileID: 2100000, guid: 1de519f178450984783b3efa99191a2c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire_Red
+    second: {fileID: 2100000, guid: 92e0ee7c7ec8ce34cb34ac582917a287, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire_Verdigris
+    second: {fileID: 2100000, guid: c1ffa14bc6039824d8cc7e1902480a17, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

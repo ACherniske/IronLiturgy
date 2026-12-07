@@ -5,7 +5,7 @@ namespace IronLiturgy.Core
 {
     /// <summary>
     /// A live wire's rope (pilot chair plan 2026-12-06, Task 4b): Verlet points under gravity, pinned
-    /// at both ports. Each end leaves its port straight along the port's axis for <see cref="Bend"/>
+    /// at both ports. Each end leaves its port straight along the port's axis for its lead (<see cref="BendA"/>, <see cref="BendB"/>)
     /// (both points pinned, owner ruling 2026-12-07: no wire meets its boot sideways), then hangs over
     /// <see cref="HangLength"/>, split into equal segments. The segments are held at their length by a
     /// direct solve (a chain's length constraints make a tridiagonal system, solved whole each iteration
@@ -62,10 +62,19 @@ namespace IronLiturgy.Core
         /// <param name="hangLength">The hanging part's length, lead to lead.</param>
         /// <param name="bend">How far each end runs straight out of its port before it hangs.</param>
         /// <param name="segments">Segments in the hanging part.</param>
-        public WireRope(float hangLength, float bend, int segments = 16)
+        public WireRope(float hangLength, float bend, int segments = 16) : this(hangLength, bend, bend, segments)
+        {
+        }
+
+        /// <param name="hangLength">The hanging part's length, lead to lead.</param>
+        /// <param name="bendA">How far end A runs straight out of its port before it hangs.</param>
+        /// <param name="bendB">The same for end B (Task 4d: the P-clip's short leads, the plate's graded).</param>
+        /// <param name="segments">Segments in the hanging part.</param>
+        public WireRope(float hangLength, float bendA, float bendB, int segments = 16)
         {
             HangLength = hangLength;
-            Bend = bend;
+            BendA = bendA;
+            BendB = bendB;
             segments = Math.Max(2, segments);
             int n = segments + 3;
             _p = new Vector3[n];
@@ -81,7 +90,12 @@ namespace IronLiturgy.Core
 
         public float HangLength { get; }
 
-        public float Bend { get; }
+        /// <summary>End A's lead (the same as B's unless the rope was made with two).</summary>
+        public float Bend => BendA;
+
+        public float BendA { get; }
+
+        public float BendB { get; }
 
         /// <summary>Points, port A first: 0 the port, 1 its lead, ..., Count - 2 B's lead, Count - 1 B's port.</summary>
         public int Count => _p.Length;
@@ -229,8 +243,8 @@ namespace IronLiturgy.Core
         {
             _a = a;
             _b = b;
-            _aLead = a + Unit(aAxis) * Bend;
-            _bLead = b + Unit(bAxis) * Bend;
+            _aLead = a + Unit(aAxis) * BendA;
+            _bLead = b + Unit(bAxis) * BendB;
         }
 
         static Vector3 Unit(Vector3 v)

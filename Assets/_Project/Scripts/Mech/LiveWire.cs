@@ -22,8 +22,10 @@ namespace IronLiturgy.Mech
         [SerializeField] Vector3 chairAxis = Vector3.forward;
         [Tooltip("The hanging part's length, lead to lead (the builder's: slack x the in-pose span).")]
         [SerializeField] float hangLength = 0.1f;
-        [Tooltip("How far each end runs straight out of its port before it hangs.")]
+        [Tooltip("How far the plate's end runs straight out of its port before it hangs.")]
         [SerializeField] float bend = 0.007f;
+        [Tooltip("How far the chair's end runs straight out of its port before it hangs (Task 4d: the P-clip's).")]
+        [SerializeField] float chairBend = 0.007f;
         [SerializeField] float radius = 0.0018f;
         [Tooltip("How far each end runs back into its boot or ferrule.")]
         [SerializeField] float tuck = 0.003f;
@@ -40,6 +42,9 @@ namespace IronLiturgy.Mech
         [SerializeField, Min(0f)] float minBendRadius;
         [Tooltip("Stepped by a LiveLoom: the wire skips its own tick and is redrawn by the loom.")]
         [SerializeField] bool owned;
+        [Tooltip("The rope's hanging segments (2026-12-07: 14; 16 shook where a hang runs near straight, at a 60 Hz "
+                 + "frame's 8.3 ms sub-step; 10 and 12 pinched where a wire drapes). Fewer is steadier, coarser.")]
+        [SerializeField, Range(4, 32)] int segments = 14;
 
         const int Sub = 4;     // centre-line samples per rope span
         const int Curve = 8;   // centre-line samples per port Bezier
@@ -52,12 +57,14 @@ namespace IronLiturgy.Mech
         Vector3[] _normals;
         bool _ready;
 
+        public int Segments => segments;
         public Transform PlateEnd => plateEnd;
         public Transform ChairEnd => chairEnd;
         public Vector3 PlateAxis => plateAxis;
         public Vector3 ChairAxis => chairAxis;
         public float HangLength => hangLength;
         public float Bend => bend;
+        public float ChairBend => chairBend;
         public float Radius => radius;
         public int Sides => sides;
         public int Rings => rings;
@@ -94,7 +101,7 @@ namespace IronLiturgy.Mech
         {
             if (_ready || plateEnd == null || chairEnd == null) return;
             _ready = true;
-            Rope = new WireRope(hangLength, bend) { MinBendRadius = minBendRadius };
+            Rope = new WireRope(hangLength, bend, chairBend, segments) { MinBendRadius = minBendRadius };
             Rope.Place(plateEnd.position, AxisA, chairEnd.position, AxisB);
             _path = new Vector3[Rope.Count];
             _dense = new Vector3[Rope.Count * Sub + 2 * Curve + 4];
@@ -172,21 +179,21 @@ namespace IronLiturgy.Mech
             int ja = 2;
             while (ja < half && (_path[ja] - _path[1]).magnitude < bend) ja++;
             int jb = n - 3;
-            while (jb > half && (_path[jb] - _path[n - 2]).magnitude < bend) jb--;
+            while (jb > half && (_path[jb] - _path[n - 2]).magnitude < chairBend) jb--;
             if (jb <= ja) jb = ja + 1;
-            float leg = bend * 0.9f;
+            float legA = bend * 0.9f, legB = chairBend * 0.9f;
 
             int d = 0;
             _dense[d++] = _path[0] - axA * tuck;
             Vector3 ta = Unit(_path[ja] - _path[ja - 1]);
             for (int k = 0; k < Curve; k++)
-                _dense[d++] = Bezier(_path[0], _path[0] + axA * leg, _path[ja] - ta * leg, _path[ja], k / (float)Curve);
+                _dense[d++] = Bezier(_path[0], _path[0] + axA * legA, _path[ja] - ta * legA, _path[ja], k / (float)Curve);
             for (int j = ja; j < jb; j++)
                 for (int k = 0; k < Sub; k++)
                     _dense[d++] = CatmullRom(_path[j - 1], _path[j], _path[j + 1], _path[j + 2], k / (float)Sub);
             Vector3 tb = Unit(_path[jb + 1] - _path[jb]);
             for (int k = 0; k <= Curve; k++)
-                _dense[d++] = Bezier(_path[jb], _path[jb] + tb * leg, _path[n - 1] + axB * leg, _path[n - 1], k / (float)Curve);
+                _dense[d++] = Bezier(_path[jb], _path[jb] + tb * legB, _path[n - 1] + axB * legB, _path[n - 1], k / (float)Curve);
             _dense[d++] = _path[n - 1] - axB * tuck;
             _count = d;
 

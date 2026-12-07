@@ -127,6 +127,28 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void EachEnd_KeepsItsOwnLead_AndRestsOnTheHangBetweenThem()
+        {
+            // Task 4d (owner, 2026-12-07: the clip looks inboard): the plate's lead is graded, the clip's
+            // short, and the clip's port looks across, not forward.
+            const float bendA = 0.012f, bendB = 0.004f;
+            Vector3 bAxis = Vector3.left;
+            Vector3 leadA = A + Axis * bendA, leadB = B + bAxis * bendB;
+            float hang = Slack * Vector3.Distance(leadA, leadB);
+            var r = new WireRope(hang, bendA, bendB);
+            Assert.AreEqual(bendA, r.BendA, 1e-6f, "bend A");
+            Assert.AreEqual(bendB, r.BendB, 1e-6f, "bend B");
+            r.Place(A, Axis, B, bAxis);
+            for (int i = 0; i < 4 * 72; i++) r.Tick(A, Axis, B, bAxis, Dt);
+            int last = r.Count - 1;
+            Assert.Less(Vector3.Distance(r[1], leadA), 1e-5f, "lead A");
+            Assert.Less(Vector3.Distance(r[last - 1], leadB), 1e-5f, "lead B");
+            Vector3[] want = Hang(leadA, leadB, hang);
+            for (int i = 1; i < last; i++)
+                Assert.Less(DistanceToPolyline(r[i], want), 0.01f, "point " + i + " off the hang");
+        }
+
+        [Test]
         public void Rests_WithinACentimetre_OfTheHang()
         {
             var r = Rope();
