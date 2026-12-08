@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using IronLiturgy.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -499,6 +500,84 @@ namespace IronLiturgy.Tests
             Run(arm, 0.6f);
             Assert.IsTrue(arm.IsStowed, "home from where it turned");
             Assert.IsFalse(arm.IsLatched);
+        }
+
+        // ---- Headset check (owner, 2026-12-08): "It should follow its set path on a pull straight down" ----
+
+        // A hand pulled straight down from the grip, a step a frame, then let go; the arm's value at each step.
+        static List<float> PullStraight(ArmPath arm, float from, float metres, float step = 0.004f)
+        {
+            var seen = new List<float>();
+            Vector3 start = arm.HandleAt(from);
+            arm.BeginGrab(start);
+            int n = Mathf.CeilToInt(Mathf.Abs(metres) / step);
+            for (int k = 1; k <= n + 30; k++)
+            {
+                float d = Mathf.Min(k, n) * step * Mathf.Sign(metres);
+                arm.Drag(start + Vector3.down * d);
+                arm.Tick(Dt);
+                seen.Add(arm.Value);
+            }
+            arm.EndGrab();
+            Run(arm, 0.5f);
+            return seen;
+        }
+
+        [Test]
+        public void PullDown_StraightDown_LatchesOnTheSetPath()
+        {
+            var arm = Dropping();
+            arm.PullDown = true;
+            PullStraight(arm, 0f, 0.50f);
+            Assert.IsTrue(arm.IsLatched, $"a straight pull runs the whole path (value {arm.Value:F3})");
+        }
+
+        [Test]
+        public void PullDown_StraightDown_TheBarStaysWithTheHandThroughTheDrop()
+        {
+            var arm = Dropping();
+            arm.PullDown = true;
+            Vector3 start = arm.HandleAt(0f);
+            arm.BeginGrab(start);
+            for (int k = 1; k <= 18; k++)   // 7 cm down: inside the first stop's straight drop
+            {
+                arm.Drag(start + Vector3.down * (k * 0.004f));
+                Run(arm, 0.1f);
+            }
+            float handY = start.y - 18 * 0.004f;
+            Assert.AreEqual(handY, arm.HandleAt(arm.Value).y, 0.004f, "the bar comes down with the hand");
+        }
+
+        [Test]
+        public void PullDown_StraightUpFromLatched_Stows()
+        {
+            var arm = Dropping(1f);
+            arm.PullDown = true;
+            PullStraight(arm, 1f, -0.50f);
+            Assert.IsTrue(arm.IsStowed, $"a straight push up runs it home (value {arm.Value:F3})");
+        }
+
+        [Test]
+        public void PullDown_HandFollowingThePath_StillLatches()
+        {
+            var arm = Dropping();
+            arm.PullDown = true;
+            arm.BeginGrab(arm.HandleAt(0f));
+            for (int k = 1; k <= 100; k++)
+            {
+                arm.Drag(arm.HandleAt(k / 100f));
+                arm.Tick(Dt);
+            }
+            Run(arm, 0.3f);
+            Assert.IsTrue(arm.IsLatched, "a hand that rides the bar the whole way latches it");
+        }
+
+        [Test]
+        public void PullDown_Off_TheOldNearestPoint_StopsShort()
+        {
+            var arm = Dropping();   // the swing arm's own rule: the path point nearest the hand
+            PullStraight(arm, 0f, 0.50f);
+            Assert.IsFalse(arm.IsLatched, "without the hatch's pull a straight-down hand stops where the path swings away");
         }
 
         [Test]

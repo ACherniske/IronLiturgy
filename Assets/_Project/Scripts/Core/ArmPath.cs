@@ -87,6 +87,19 @@ namespace IronLiturgy.Core
         public float HomeAt = 0.15f;
         /// <summary>The trip home's speed, path numbers per second: one second end to end.</summary>
         public float HomeSpeed = 1f;
+        /// <summary>
+        /// The overhead hatch (headset check, owner 2026-12-08): a hand pulled straight down the bracket's -Y runs
+        /// the whole path, its fall since the grab taken as distance along the handle's path (so the bar comes
+        /// down with the hand through the drop, and the flip runs on as the hand keeps pulling); pushed up, back.
+        /// A hand that rides the bar still moves it by the nearest point; whichever has gone further from where
+        /// the hand took it wins.
+        /// </summary>
+        public bool PullDown;
+
+        const int ArcSamples = 64;
+        readonly float[] _arc = new float[ArcSamples + 1];   // the handle's path length from 0 to i / ArcSamples
+        Vector3 _grabHand;
+        float _grabT, _grabS;
 
         /// <summary>On its way home by itself (<see cref="SendHome"/>).</summary>
         public bool IsHoming { get; private set; }
@@ -210,13 +223,26 @@ namespace IronLiturgy.Core
             Goal = _value;   // a hand taking it mid-trip holds it where it is
             _grabOffset = localHand - HandleAt(_value);
             _handT = _value;
+            _grabHand = localHand;
+            _grabT = _value;
+            if (PullDown)
+            {
+                MeasureArc();
+                _grabS = ArcAt(_value);
+            }
         }
 
         /// <summary>The grabbing hand moved: set the goal to the path number nearest it.</summary>
         public void Drag(Vector3 localHand)
         {
             if (!_grabbed || !Finite(localHand)) return;
-            _handT = Nearest(localHand - _grabOffset, _handT);
+            float near = Nearest(localHand - _grabOffset, _handT);
+            if (PullDown && _arc[ArcSamples] > 1e-6f)
+            {
+                float pulled = AtArc(_grabS + (_grabHand.y - localHand.y));
+                _handT = Math.Abs(pulled - _grabT) > Math.Abs(near - _grabT) ? pulled : near;
+            }
+            else _handT = near;
 
             if (IsLatched && _handT > 1f - BreakOut) Goal = 1f;
             else if (IsStowed && _handT < BreakOut) Goal = 0f;
@@ -273,6 +299,38 @@ namespace IronLiturgy.Core
                 t = next;
             }
             return t;
+        }
+
+        // The handle's path length from 0 to each sample (no allocation: the table is the path's own).
+        void MeasureArc()
+        {
+            Vector3 last = HandleAt(0f);
+            _arc[0] = 0f;
+            for (int i = 1; i <= ArcSamples; i++)
+            {
+                Vector3 p = HandleAt((float)i / ArcSamples);
+                _arc[i] = _arc[i - 1] + Vector3.Distance(p, last);
+                last = p;
+            }
+        }
+
+        float ArcAt(float t)
+        {
+            float x = Mathf.Clamp01(t) * ArcSamples;
+            int i = Math.Min((int)x, ArcSamples - 1);
+            return _arc[i] + (_arc[i + 1] - _arc[i]) * (x - i);
+        }
+
+        // The path number a length <paramref name="s"/> along the handle's path, clamped to the ends.
+        float AtArc(float s)
+        {
+            if (s <= 0f) return 0f;
+            if (s >= _arc[ArcSamples]) return 1f;
+            int i = 1;
+            while (_arc[i] < s) i++;
+            float span = _arc[i] - _arc[i - 1];
+            float f = span > 1e-9f ? (s - _arc[i - 1]) / span : 0f;
+            return (i - 1 + f) / ArcSamples;
         }
 
         static bool Finite(Vector3 v) =>

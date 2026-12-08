@@ -263,6 +263,7 @@ namespace IronLiturgy.Mech
                 HomeAt = HomeAt,
                 HomeSpeed = 1f / Mathf.Max(HomeSeconds, 1e-3f),
                 BreakOut = BreakOut,
+                PullDown = deployedDrop > 0f,   // the hatch mount: a straight pull down runs it (headset check, owner 2026-12-08)
             };
             _holder = -1;
             _lastHolder = -1;
