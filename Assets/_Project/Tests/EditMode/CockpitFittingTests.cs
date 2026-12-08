@@ -63,6 +63,23 @@ namespace IronLiturgy.Tests
             return t;
         }
 
+        // Headset check (owner, 2026-12-08): the throttle's AUX toggles couldn't be flicked: the fitting
+        // scene's rig had no fingertips. One Fingertips on the rig, on both poke points and grab hands.
+        [Test]
+        public void Rig_HasFingertips_OnBothPokePoints()
+        {
+            var tips = All<Fingertips>();
+            Assert.AreEqual(1, tips.Length, "one Fingertips in the fitting scene");
+            var so = new SerializedObject(tips[0]);
+            foreach (string side in new[] { "left", "right" })
+            {
+                var tip = so.FindProperty(side).objectReferenceValue as Transform;
+                Assert.IsNotNull(tip, side + " tip");
+                Assert.AreEqual("Poke Point", tip.name, side + " tip is a poke point");
+                Assert.IsNotNull(so.FindProperty(side + "Hand").objectReferenceValue, side + " grab hand");
+            }
+        }
+
         [Test]
         public void Shell_HasTheEightPieces()
         {

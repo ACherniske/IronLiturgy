@@ -24,6 +24,7 @@ namespace IronLiturgy.Tests
         const float Dt = 1f / 72f;
         const float PivotH = 0.013f;   // the stick's pivot over its base's bottom (stick.py PIVOT_H)
         const BindingFlags F = BindingFlags.Instance | BindingFlags.NonPublic;
+        static readonly Vector3 ThrottleAt = new Vector3(-0.310f, 2.650f, -0.270f);   // chair_space.THROTTLE["at"]
 
         GameObject _chair;
         GameObject _scratch;
@@ -96,11 +97,17 @@ namespace IronLiturgy.Tests
             return g;
         }
 
-        // Battery on and the plates locked in.
+        // The throttle's AUX toggles: AUX 1 lowers the sticks, AUX 2 the demo power (owner, 2026-12-08).
+        PokeSwitch Aux(int n) => _chair.transform.Find("GearLever/Toggles/Toggle" + (n - 1)).GetComponentInChildren<PokeSwitch>();
+
+        KitLamp Lamp(int i) => _chair.transform.Find("GearLever/Model/Lamp" + i).GetComponent<KitLamp>();
+
+        // Battery on, AUX 1 on and the plates locked in.
         PokeSwitch FoldedIn()
         {
             Battery(out PokeSwitch toggle);
             _fold.Init();
+            Aux(1).Set(true, false);
             toggle.Set(true, false);
             Run(1.6f);
             Assert.IsTrue(_fold.SticksFree, "setup: locked in");
@@ -157,13 +164,151 @@ namespace IronLiturgy.Tests
             Assert.AreSame(Stick("StickL"), _fold.StickL, "fold's left stick");
             Assert.AreSame(Stick("StickR"), _fold.StickR, "fold's right stick");
 
+            // Task 4f: the gear lever is the throttle (K15) at its own size, placed by chair_space.THROTTLE
+            // ("at", its forward turned to the mech's), worked by the left hand only.
             Transform lever = _chair.transform.Find("GearLever");
             Assert.IsNotNull(lever, "GearLever under the root");
-            Assert.IsNotNull(lever.GetComponentInChildren<KitLever>(), "GearLever KitLever");
-            Assert.AreEqual("Kit_Lever", PrefabUtility.GetCorrespondingObjectFromSource(lever.gameObject)?.name);
-            Assert.AreEqual(Vector3.one * 2f, lever.localScale, "the kit's lever scale");
-            Assert.That(lever.localPosition.x, Is.InRange(-0.28f, -0.22f), "on the left arm");
-            Assert.Less(lever.localPosition.z, -0.05f, "behind the hinge");
+            Assert.AreEqual("Kit_Throttle", PrefabUtility.GetCorrespondingObjectFromSource(lever.gameObject)?.name, "GearLever source");
+            Assert.AreEqual(Vector3.one, lever.localScale, "GearLever scale 1");
+            Assert.Less(Vector3.Distance(lever.localPosition, ThrottleAt), 1e-4f, "GearLever at THROTTLE[\"at\"]");
+            Assert.Less(Quaternion.Angle(lever.localRotation, Quaternion.Euler(0f, 180f, 0f)), 0.01f, "GearLever faces the mech's forward");
+            var kit = lever.GetComponent<KitLever>();
+            Assert.IsNotNull(kit, "GearLever KitLever");
+            Assert.IsTrue(new SerializedObject(kit).FindProperty("gateBack").boolValue, "GearLever gateBack");
+            var leftOnly = lever.GetComponents<CockpitGrabFilter>();
+            bool found = false;
+            foreach (var f in leftOnly)
+                if ((GrabHand)typeof(CockpitGrabFilter).GetField("hands", F).GetValue(f) == GrabHand.LeftOnly && kit.startingSelectFilters.Contains(f))
+                    found = true;
+            Assert.IsTrue(found, "a LeftOnly CockpitGrabFilter in the GearLever's select filters");
+        }
+
+        [Test]
+        public void GearLever_LampsReadTheChairsBattery()
+        {
+            Transform lever = _chair.transform.Find("GearLever");
+            Assert.IsNotNull(lever, "GearLever under the root");
+            var lamps = lever.GetComponent<ThrottleLamps>();
+            Assert.IsNotNull(lamps, "ThrottleLamps on GearLever");
+            var so = new SerializedObject(lamps);
+            Assert.AreSame(_fold, so.FindProperty("power").objectReferenceValue, "power is the root's ChairFold");
+            Assert.AreSame(lever.GetComponent<KitLever>(), so.FindProperty("lever").objectReferenceValue, "lever");
+            var list = so.FindProperty("lamps");
+            Assert.AreEqual(4, list.arraySize, "four lamps");
+            for (int i = 0; i < 4; i++)
+                Assert.AreSame(lever.Find("Model/Lamp" + i).GetComponent<KitLamp>(), list.GetArrayElementAtIndex(i).objectReferenceValue, "lamp " + i);
+
+            // Powered by the chair's battery: the Stop lamp lights; off, all dark.
+            PokeSwitch toggle = FoldedIn();
+            lamps.Tick();
+            Assert.AreEqual(LampMode.On, lever.Find("Model/Lamp1").GetComponent<KitLamp>().Mode, "Stop lit with the battery on");
+            toggle.Set(false, false);
+            lamps.Tick();
+            Assert.AreEqual(LampMode.Off, lever.Find("Model/Lamp1").GetComponent<KitLamp>().Mode, "dark with it off");
+        }
+
+        [Test]
+        public void GearLever_FollowsTheDriveScheme()
+        {
+            Transform lever = _chair.transform.Find("GearLever");
+            var scheme = lever.GetComponent<GearScheme>();
+            Assert.IsNotNull(scheme, "GearScheme on GearLever");
+            var so = new SerializedObject(scheme);
+            Assert.AreSame(lever.GetComponent<KitLever>(), so.FindProperty("lever").objectReferenceValue, "lever");
+            Assert.AreSame(lever.Find("Lettering/Gear0").gameObject, so.FindProperty("reverseMark").objectReferenceValue, "the R lettering");
+        }
+
+        [Test]
+        public void Aux_IsWired_OneLowersTheSticks_TwoIsDemoPower()
+        {
+            var so = new SerializedObject(_fold);
+            Assert.IsNotNull(Aux(1), "AUX 1");
+            Assert.AreSame(Aux(1), so.FindProperty("sticksSwitch").objectReferenceValue, "sticksSwitch is AUX 1");
+            Assert.AreSame(Aux(2), so.FindProperty("powerSwitch").objectReferenceValue, "powerSwitch is AUX 2");
+        }
+
+        // No battery master (the fitting scene): AUX 2 stands in for it, lighting the lamps and letting
+        // AUX 1 fold the sticks in.
+        [Test]
+        public void NoBattery_Aux2AndAux1On_FoldsIn_AndLightsTheLamps()
+        {
+            var lamps = _chair.transform.Find("GearLever").GetComponent<ThrottleLamps>();
+            _fold.Init();
+            Aux(2).Set(true, false);
+            Aux(1).Set(true, false);
+            Run(1.6f);
+            AssertPlates(_inL, _inR, "in");
+            Assert.IsTrue(_fold.BatteryOn, "AUX 2 powers the chair");
+            Assert.IsTrue(_fold.SticksFree, "the sticks are free");
+            lamps.Tick();
+            Assert.AreEqual(LampMode.On, Lamp(1).Mode, "Stop lit");
+        }
+
+        [Test]
+        public void Aux1Off_FoldsOut_TheLampsStayLit()
+        {
+            var lamps = _chair.transform.Find("GearLever").GetComponent<ThrottleLamps>();
+            _fold.Init();
+            Aux(2).Set(true, false);
+            Aux(1).Set(true, false);
+            Run(1.6f);
+            Aux(1).Set(false, false);
+            Run(1.6f);
+            AssertPlates(OutL, OutR, "out");
+            Assert.IsFalse(_fold.SticksFree, "not locked in");
+            lamps.Tick();
+            Assert.AreEqual(LampMode.On, Lamp(1).Mode, "still powered");
+        }
+
+        [Test]
+        public void Aux2Off_DarkAndOut_WhateverAux1Says()
+        {
+            var lamps = _chair.transform.Find("GearLever").GetComponent<ThrottleLamps>();
+            _fold.Init();
+            Aux(2).Set(true, false);
+            Aux(1).Set(true, false);
+            Run(1.6f);
+            Aux(2).Set(false, false);
+            Run(1.6f);
+            AssertPlates(OutL, OutR, "out");
+            Assert.IsFalse(_fold.BatteryOn, "no power");
+            lamps.Tick();
+            for (int i = 0; i < 4; i++) Assert.AreEqual(LampMode.Off, Lamp(i).Mode, "lamp " + i + " dark");
+        }
+
+        [Test]
+        public void Aux1Alone_StaysOut()
+        {
+            _fold.Init();
+            Aux(1).Set(true, false);
+            Run(3f);
+            AssertPlates(OutL, OutR, "out");
+        }
+
+        // In the mech the real battery master powers the chair: AUX 2 then does nothing.
+        [Test]
+        public void ARealBattery_TakesOverFromAux2()
+        {
+            Battery(out PokeSwitch toggle);
+            _fold.Init();
+            Aux(2).Set(true, false);
+            Aux(1).Set(true, false);
+            Run(3f);
+            Assert.IsFalse(_fold.BatteryOn, "the battery is off: AUX 2 doesn't stand in");
+            AssertPlates(OutL, OutR, "out");
+            toggle.Set(true, false);
+            Run(1.6f);
+            AssertPlates(_inL, _inR, "in on the battery");
+        }
+
+        [Test]
+        public void BatteryOn_Aux1Off_StaysOut()
+        {
+            Battery(out PokeSwitch toggle);
+            _fold.Init();
+            toggle.Set(true, false);
+            Run(3f);
+            AssertPlates(OutL, OutR, "out: AUX 1 lowers the sticks");
         }
 
         [Test]
@@ -204,6 +349,7 @@ namespace IronLiturgy.Tests
         public void MidSwing_PlateAngleFollowsEased()
         {
             Battery(out PokeSwitch toggle);
+            Aux(1).Set(true, false);   // AUX 1: lower the sticks
             _fold.Init();
             toggle.Set(true, false);
             _fold.Tick(0.375f);   // Position 0.25
@@ -236,6 +382,7 @@ namespace IronLiturgy.Tests
             Grabs(out var holding, out var reaching, out var grabbed);
 
             Battery(out PokeSwitch toggle);
+            Aux(1).Set(true, false);   // AUX 1: lower the sticks
             _fold.Init();
             Assert.IsFalse(gate.Process(reaching, grabbed), "out");
             Assert.IsTrue(gate.Process(holding, grabbed), "a held grab is kept while out");
@@ -302,6 +449,7 @@ namespace IronLiturgy.Tests
         public void Sounds_WhirWhileMoving_ClackOnEachLock()
         {
             Battery(out PokeSwitch toggle);
+            Aux(1).Set(true, false);   // AUX 1: lower the sticks
             _fold.Init();
             Assert.IsFalse(_fold.Whirring, "cold: quiet");
             toggle.Set(true, false);

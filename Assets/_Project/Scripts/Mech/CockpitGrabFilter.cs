@@ -24,7 +24,14 @@ namespace IronLiturgy.Mech
         [Tooltip("Near-grab radius to assume when the hand has no sphere caster, in metres.")]
         [SerializeField] float fallbackRadius = 0.1f;
 
+        [Tooltip("The furthest a hand's grab point may be from this control's colliders, in metres; 0 takes the hand's own near-grab radius (10 cm). The throttle's is 3 cm, so a hand at its panel's switches doesn't take the lever.")]
+        [SerializeField] float reach;
+
         public bool canProcess => isActiveAndEnabled;
+
+        /// <summary>The reach for a hand whose own near-grab radius is <paramref name="casterRadius"/>:
+        /// this control's <see cref="reach"/> if it has a shorter one.</summary>
+        public float ReachFor(float casterRadius) => reach > 0f ? Mathf.Min(reach, casterRadius) : casterRadius;
 
         public bool Process(IXRSelectInteractor interactor, IXRSelectInteractable interactable)
         {
@@ -36,7 +43,7 @@ namespace IronLiturgy.Mech
             bool isLeft = interactor.handedness == InteractorHandedness.Left;
             GrabberKind kind = KindOf(interactor, out Vector3 origin, out float radius);
             float distance = kind == GrabberKind.Hand ? HandDistance(origin, interactable) : float.PositiveInfinity;
-            return CockpitGrab.Allows(kind, isLeft, hands, distance, radius);
+            return CockpitGrab.Allows(kind, isLeft, hands, distance, ReachFor(radius));
         }
 
         // A socket takes items; a hand grabs from its near-grab point (origin, radius);

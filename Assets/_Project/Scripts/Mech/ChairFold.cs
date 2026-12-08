@@ -4,8 +4,8 @@ using UnityEngine;
 namespace IronLiturgy.Mech
 {
     /// <summary>
-    /// The pilot chair's fold-in plates (pilot chair plan 2026-12-06, Task 4): with the battery master
-    /// on, both plates swing in over the thighs, carrying the sticks to the hands; off, they flip up
+    /// The pilot chair's fold-in plates (pilot chair plan 2026-12-06, Task 4): with power and the sticks
+    /// switch (AUX 1) on, both plates swing in over the thighs, carrying the sticks to the hands; off, they flip up
     /// and out of the way. <see cref="FoldSwing"/> holds the rule: about 1.5 s eased, turning back from
     /// wherever it is, and a held stick keeps both plates in until both sticks are let go. Each plate
     /// turns from its in pose (the FBX's) by (1 - eased) x its fold angle about its fold axis. A whir
@@ -15,6 +15,10 @@ namespace IronLiturgy.Mech
     {
         [Tooltip("The battery master: on folds the plates in. Empty reads as off.")]
         [SerializeField] GuardedToggle battery;
+        [Tooltip("Stands in for the battery while it is empty (the throttle's AUX 2, demo power until the chair is in the mech).")]
+        [SerializeField] PokeSwitch powerSwitch;
+        [Tooltip("Lowers the sticks: with power, on folds the plates in (the throttle's AUX 1). Empty: the battery alone.")]
+        [SerializeField] PokeSwitch sticksSwitch;
         [SerializeField] Transform plateL;
         [SerializeField] Transform plateR;
         [Tooltip("Each plate's fold axis, in its own (in pose) frame.")]
@@ -54,7 +58,11 @@ namespace IronLiturgy.Mech
         /// </summary>
         public bool SticksFree => _rule != null && _rule.LockedIn && BatteryOn;
 
-        bool BatteryOn => battery != null && battery.IsOn;
+        /// <summary>
+        /// The chair has power: the battery master on, or with no battery the demo power switch (AUX 2) on;
+        /// both empty read as off. The throttle's lamps read it too.
+        /// </summary>
+        public bool BatteryOn => battery != null ? battery.IsOn : powerSwitch != null && powerSwitch.IsOn;
 
         public AimStick StickL => stickL;
         public AimStick StickR => stickR;
@@ -109,7 +117,7 @@ namespace IronLiturgy.Mech
         public void Tick(float dt)
         {
             Init();
-            bool wantIn = BatteryOn;
+            bool wantIn = BatteryOn && (sticksSwitch == null || sticksSwitch.IsOn);
             bool held = (stickL != null && stickL.IsHeld) || (stickR != null && stickR.IsHeld);
             switch (_rule.Tick(wantIn, held, dt))
             {

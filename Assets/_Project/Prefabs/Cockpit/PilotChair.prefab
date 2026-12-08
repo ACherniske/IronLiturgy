@@ -1183,8 +1183,8 @@ Transform:
   m_Children:
   - {fileID: 5786264273560884497}
   - {fileID: 8824309879071781943}
-  - {fileID: 5901133045614434385}
   - {fileID: 7378693570045248941}
+  - {fileID: 9074887224277355922}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &6023539975986409851
@@ -1200,6 +1200,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.ChairFold
   battery: {fileID: 0}
+  powerSwitch: {fileID: 463927043391308475}
+  sticksSwitch: {fileID: 9179829435480413473}
   plateL: {fileID: 5131897929066935465}
   plateR: {fileID: 1379448624721283344}
   foldAxisL: {x: 0, y: 0, z: 1}
@@ -1867,7 +1869,7 @@ MonoBehaviour:
   - {fileID: 2510901551423553413}
   - {fileID: 2490555833281773103}
   chair: {fileID: 3353864578502873242}
---- !u!1001 &5780265636017425550
+--- !u!1001 &5704245758716545395
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -1875,72 +1877,191 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 3353864578502873242}
     m_Modifications:
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.25
+      value: -0.31
       objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalPosition.y
       value: 2.65
       objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.28
+      value: -0.27
       objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalRotation.w
       value: -0.00000004371139
       objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalRotation.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalRotation.y
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 1206394836856094361, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
+    - target: {fileID: 3902285678167218784, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
       propertyPath: m_Name
       value: GearLever
+      objectReference: {fileID: 0}
+    - target: {fileID: 6029073309297999843, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+      propertyPath: hands
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
---- !u!4 &5901133045614434385 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 131354006111753439, guid: 869e30a4c99b89a4ea55295e0bf19606, type: 3}
-  m_PrefabInstance: {fileID: 5780265636017425550}
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3902285678167218784, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7383075904157831582}
+    - targetCorrespondingSourceObject: {fileID: 3902285678167218784, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4547555479421777486}
+  m_SourcePrefab: {fileID: 100100000, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+--- !u!114 &44299114362500371 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5743475479716101216, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
   m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3021b48aae10849b2a4b4a1f20f2cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLamp
+--- !u!114 &463927043391308475 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5285465075616664520, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0568790dd3cd3c468dc72d0dc541c2d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PokeSwitch
+--- !u!1 &2456502576026030818 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7871954978242894737, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3685633933071062456 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8939519655740415179, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3021b48aae10849b2a4b4a1f20f2cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLamp
+--- !u!114 &6252121325195175586 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1867430837355753425, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3021b48aae10849b2a4b4a1f20f2cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLamp
+--- !u!114 &7904295452288252610 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2492812342773183409, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3021b48aae10849b2a4b4a1f20f2cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLamp
+--- !u!1 &8722972671338631955 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3902285678167218784, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7383075904157831582
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8722972671338631955}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b296d512c893aa04cade471645af9faf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.ThrottleLamps
+  lever: {fileID: 9184420189475805813}
+  lamps:
+  - {fileID: 7904295452288252610}
+  - {fileID: 44299114362500371}
+  - {fileID: 3685633933071062456}
+  - {fileID: 6252121325195175586}
+  power: {fileID: 6023539975986409851}
+--- !u!114 &4547555479421777486
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8722972671338631955}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e18cd53d07780c2438f356bbd5191506, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.GearScheme
+  mover: {fileID: 0}
+  lever: {fileID: 9184420189475805813}
+  reverseMark: {fileID: 2456502576026030818}
+--- !u!4 &9074887224277355922 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3664228679948190945, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &9179829435480413473 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3480371530463452242, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0568790dd3cd3c468dc72d0dc541c2d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PokeSwitch
+--- !u!114 &9184420189475805813 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3484678679004812038, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
+  m_PrefabInstance: {fileID: 5704245758716545395}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8722972671338631955}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d51e78632cfaf2d48b281da5972c33d3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLever
 --- !u!1001 &6324823877220053754
 PrefabInstance:
   m_ObjectHideFlags: 0
