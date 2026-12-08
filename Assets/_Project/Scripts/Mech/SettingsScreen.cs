@@ -14,7 +14,7 @@ namespace IronLiturgy.Mech
     /// text and the phosphor's glow turned down. A change shows the same frame; a value at the end of its
     /// list flashes (0.3 s) with a dull click; RESET with nothing to reset is the dull click alone; an
     /// action row shows [DONE] for a second. The text is written from preallocated buffers, and only when
-    /// something on it changed. With no <see cref="MechPower"/> (the showcase stand) it runs as powered.
+    /// something on it changed. With no <see cref="MechPower"/> it runs on the chair's power if it has one (the fitting's flip-down), else as powered (the showcase stand).
     /// A live tube (design 12.3, owner 2026-12-06): a block cursor blinks at 2 Hz over the picked row's
     /// '>' (on standby, after PULL TO OPEN): an amber quad one cell wide, moved and shown or hidden, never
     /// a text rewrite (the terminal face has no block glyph). A page types on, row after row, each in
@@ -31,6 +31,8 @@ namespace IronLiturgy.Mech
         [SerializeField] SwingArm arm;
         [Tooltip("The mech's power; found up the hierarchy when empty. None at all (the showcase) = powered.")]
         [SerializeField] MechPower power;
+        [Tooltip("With no mech power: the chair's (its battery, or AUX 2 for now; the fitting's flip-down, design 13.1).")]
+        [SerializeField] ChairFold chairPower;
         [SerializeField] TMP_Text title;
         [Tooltip("The five row lines, top to bottom.")]
         [SerializeField] TMP_Text[] lines = new TMP_Text[ScreenPage.MaxRows];
@@ -130,7 +132,10 @@ namespace IronLiturgy.Mech
         /// <summary>Text objects rewritten so far. For tests.</summary>
         public int Redraws { get; private set; }
 
-        bool Powered => power == null || power.Powered;
+        /// <summary>The mech's power if it has one, else the chair's battery, else (the showcase stand) powered.</summary>
+        public bool IsPowered => power != null ? power.Powered : chairPower == null || chairPower.BatteryOn;
+
+        bool Powered => IsPowered;
 
         /// <summary>The cursor's block is showing (lit, a cell to sit on, not typing, the on half of a blink).</summary>
         public bool CursorShown => _cursorOn;
