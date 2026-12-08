@@ -291,15 +291,15 @@ namespace IronLiturgy.Tests
             MakeLive();
             _unit.Press(ScreenKey.Page);
             _unit.Press(ScreenKey.Page);
-            _unit.Press(ScreenKey.Row1);
+            _unit.Press(ScreenKey.Row0);   // page 3: RECENTER SEAT alone (design 13)
             Assert.AreEqual(MenuResult.Ran, _unit.Press(ScreenKey.Up), "RECENTER SEAT runs");
-            StringAssert.StartsWith("> RECENTER SEAT", _lines[1].text);
-            StringAssert.EndsWith("[DONE]", _lines[1].text);
-            Assert.AreEqual(ScreenText.Width, _lines[1].text.Length);
+            StringAssert.StartsWith("> RECENTER SEAT", _lines[0].text);
+            StringAssert.EndsWith("[DONE]", _lines[0].text);
+            Assert.AreEqual(ScreenText.Width, _lines[0].text.Length);
             Ticks(0.9f);
-            StringAssert.EndsWith("[DONE]", _lines[1].text, "still DONE at 0.9 s");
+            StringAssert.EndsWith("[DONE]", _lines[0].text, "still DONE at 0.9 s");
             Ticks(0.2f);
-            Assert.AreEqual("> RECENTER SEAT", _lines[1].text.TrimEnd(), "the label alone after 1 s");
+            Assert.AreEqual("> RECENTER SEAT", _lines[0].text.TrimEnd(), "the label alone after 1 s");
         }
 
         [Test]

@@ -44,6 +44,23 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Load_OldFile_KeepsChecklist()
+        {
+            // A file saved before CHECKLIST left the screen (design 13): the value is kept for the clipboard.
+            var m = new SettingsModel();
+            Assert.AreEqual(LoadResult.Partial, SettingsFile.Read("{ \"version\": 1, \"checklist\": \"CREW ASSIST\" }", m), "the other rows missing: partial, as any short file");
+            Assert.AreEqual(1, m.Get(SettingId.Checklist));
+        }
+
+        [Test]
+        public void Save_StillWritesChecklist()
+        {
+            var m = new SettingsModel();
+            m.Set(SettingId.Checklist, 1);
+            StringAssert.Contains("\"checklist\": \"CREW ASSIST\"", SettingsFile.Write(m));
+        }
+
+        [Test]
         public void Write_HasNoRecenter()
         {
             string json = SettingsFile.Write(new SettingsModel());

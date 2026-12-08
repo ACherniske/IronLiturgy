@@ -60,10 +60,8 @@ namespace IronLiturgy.Tests
             Assert.AreEqual("  VOLUME ......... [100 %]", Line(menu, 4));
 
             menu.Press(ScreenKey.Page);   // page 3
-            m.Set(SettingId.Checklist, 1);
-            Assert.AreEqual("> CHECKLIST  [CREW ASSIST]", Line(menu, 0), "the longest pair: no room for leaders, two spaces");
-            Assert.AreEqual(Expect(' ', "RECENTER SEAT", ""), Line(menu, 1), "an action shows no value");
-            Assert.AreEqual(0, ScreenText.Line(menu, 2, _buf), "an empty slot writes nothing");
+            Assert.AreEqual(Expect('>', "RECENTER SEAT", ""), Line(menu, 0), "an action shows no value");
+            Assert.AreEqual(0, ScreenText.Line(menu, 1, _buf), "an empty slot writes nothing");
         }
 
         [Test]

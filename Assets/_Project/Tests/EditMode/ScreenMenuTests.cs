@@ -23,7 +23,9 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(3, p.Count);
             CollectionAssert.AreEqual(new[] { SettingId.Drive, SettingId.Twist, SettingId.Aim, SettingId.LockCone, SettingId.Range }, p[0].Rows);
             CollectionAssert.AreEqual(new[] { SettingId.InvertPitch, SettingId.Sway, SettingId.Shake, SettingId.Vignette, SettingId.Volume }, p[1].Rows);
-            CollectionAssert.AreEqual(new[] { SettingId.Checklist, SettingId.RecenterSeat }, p[2].Rows);
+            CollectionAssert.AreEqual(new[] { SettingId.RecenterSeat }, p[2].Rows);
+            foreach (var page in p)
+                CollectionAssert.DoesNotContain(page.Rows, SettingId.Checklist, "CHECKLIST is off the screen (design 13): the clipboard's later");
             foreach (var page in p) Assert.AreEqual("SETTINGS", page.Title);
         }
 
@@ -91,11 +93,10 @@ namespace IronLiturgy.Tests
         {
             var menu = NewMenu(out _);
             menu.Press(ScreenKey.Page);
-            menu.Press(ScreenKey.Page);   // page 3: CHECKLIST, RECENTER SEAT
-            menu.Press(ScreenKey.Row1);
-            Assert.AreEqual(MenuResult.None, menu.Press(ScreenKey.Row3));
+            menu.Press(ScreenKey.Page);   // page 3: RECENTER SEAT
+            Assert.AreEqual(MenuResult.None, menu.Press(ScreenKey.Row1));
             Assert.AreEqual(MenuResult.None, menu.Press(ScreenKey.Row4));
-            Assert.AreEqual(1, menu.Picked, "an empty slot keeps the pick");
+            Assert.AreEqual(0, menu.Picked, "an empty slot keeps the pick");
         }
 
         [Test]
@@ -110,8 +111,7 @@ namespace IronLiturgy.Tests
             menu.Press(ScreenKey.Row4);
             menu.Press(ScreenKey.Page);
             Assert.AreEqual(2, menu.Page);
-            Assert.AreEqual(SettingId.Checklist, menu.PickedId);
-            menu.Press(ScreenKey.Row1);
+            Assert.AreEqual(SettingId.RecenterSeat, menu.PickedId);
             Assert.AreEqual(MenuResult.Paged, menu.Press(ScreenKey.Page));
             Assert.AreEqual(0, menu.Page, "wraps");
             Assert.AreEqual(0, menu.Picked);
