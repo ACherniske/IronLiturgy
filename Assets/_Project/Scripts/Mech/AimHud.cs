@@ -258,12 +258,16 @@ namespace IronLiturgy.Mech
             Place(reticle, aim.AimPointWorld, eye, reticleDegrees);
 
             // Gaze dot on what the pilot looks at, else at the set range; hidden while the pilot
-            // looks at the cockpit itself (review R5).
+            // looks at the cockpit itself (review R5), and with stick-only aim, where the gaze does nothing.
             if (head != null && gazeDot != null)
             {
                 float distance = aim.Range.Target;
                 bool onCockpit = false;
-                if (Physics.Raycast(head.position, head.forward, out RaycastHit hit, sightRange, gazeMask | cockpitMask, QueryTriggerInteraction.Ignore))
+                if (aim.Mode == AimMode.StickOnly)
+                {
+                    onCockpit = true;   // hidden, as on the cockpit
+                }
+                else if (Physics.Raycast(head.position, head.forward, out RaycastHit hit, sightRange, gazeMask | cockpitMask, QueryTriggerInteraction.Ignore))
                 {
                     distance = hit.distance;
                     onCockpit = ((1 << hit.collider.gameObject.layer) & cockpitMask) != 0;
@@ -310,7 +314,7 @@ namespace IronLiturgy.Mech
             }
 
             GazeLock zone = aim.Lock;
-            bool show = zone != null && zone.ZoneHalfYaw > 0f && zone.ZoneHalfPitch > 0f;
+            bool show = zone != null && zone.ZoneHalfYaw > 0f && zone.ZoneHalfPitch > 0f && aim.Mode != AimMode.StickOnly;
             if (gazeZone.gameObject.activeSelf != show)
             {
                 gazeZone.gameObject.SetActive(show);

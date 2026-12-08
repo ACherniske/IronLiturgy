@@ -47,6 +47,9 @@ namespace IronLiturgy.Core
         /// <summary>How fast <see cref="Current"/> moves toward <see cref="Target"/>, in 1/metres per second.</summary>
         public float InverseSlewPerSecond { get; set; } = 0.05f;
 
+        /// <summary>Raised after <see cref="ToggleMode"/> with the new mode (the settings' RANGE row follows it).</summary>
+        public event System.Action<RangeMode> ModeChanged;
+
         /// <summary>
         /// Switches mode. Into Manual, snaps the range to the nearest step (a tie goes to
         /// the nearer range); back to Auto, forgets any lased value.
@@ -63,6 +66,8 @@ namespace IronLiturgy.Core
                 Mode = RangeMode.Auto;
                 Lased = false;
             }
+
+            ModeChanged?.Invoke(Mode);
         }
 
         /// <summary>

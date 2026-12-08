@@ -2,6 +2,17 @@ using System;
 
 namespace IronLiturgy.Core
 {
+    /// <summary>The VIGNETTE setting: how far the comfort vignette closes in. Off by default.</summary>
+    public enum VignetteLevel
+    {
+        /// <summary>No vignette at all, moving or dashing.</summary>
+        Off,
+        /// <summary>A light vignette (the original walk and dash apertures).</summary>
+        Low,
+        /// <summary>A tighter vignette.</summary>
+        High,
+    }
+
     /// <summary>
     /// Decides when the comfort vignette should close in. <see cref="Moving"/> (a light
     /// vignette) is on while the mech walks above a small speed, while it smooth-turns, and

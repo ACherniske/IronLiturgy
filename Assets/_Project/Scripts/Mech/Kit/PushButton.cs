@@ -98,7 +98,11 @@ namespace IronLiturgy.Mech
             int hand = -1;
             for (int h = 0; h < 2; h++)
             {
-                if (fingertips == null || !fingertips.TryGet((Hand)h, out Vector3 world)) continue;
+                if (fingertips == null || !fingertips.TryGet((Hand)h, out Vector3 world))
+                {
+                    _armed[h] = false;   // no fingertip (holding something, untracked): back over the top first
+                    continue;
+                }
                 Vector3 p = cap.parent != null ? cap.parent.InverseTransformPoint(world) : world;
                 p -= _rest;
                 float d = -p.y;

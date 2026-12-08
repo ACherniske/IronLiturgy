@@ -22,7 +22,7 @@ namespace IronLiturgy.Mech
     {
         [Tooltip("Off: every part is left as it is (switch it in the showcase).")]
         [SerializeField] bool running = true;
-        [Tooltip("The parts it works: PokeSwitch, ThreeWaySwitch, GuardedToggle, PushButton, RotaryKnob, KeySwitch, KitLever, PullHandle, ChainPull, NeedleGauge, CautionPanel.")]
+        [Tooltip("The parts it works: PokeSwitch, ThreeWaySwitch, GuardedToggle, PushButton, RotaryKnob, KeySwitch, KitLever, PullHandle, ChainPull, NeedleGauge, CautionPanel, SwingArm (with its SettingsScreen).")]
         [SerializeField] Component[] parts;
         [Tooltip("Seconds for one part's loop.")]
         [SerializeField] float loopSeconds = 6f;
@@ -105,6 +105,7 @@ namespace IronLiturgy.Mech
                 case PullHandle h: return new PullAct(h);
                 case NeedleGauge n: return new GaugeAct(n);
                 case CautionPanel cp: return new CautionAct(cp);
+                case SwingArm sa: return new SwingScreenAct(sa, sa.GetComponent<SettingsScreen>());
                 default: return null;
             }
         }
@@ -382,6 +383,69 @@ namespace IronLiturgy.Mech
             {
                 _from = -1f;
                 _p.EndDrive();
+            }
+        }
+
+        /// <summary>The settings screen (settings screen, Tasks 8 and 13): its handle taken as a hand would and the
+        /// screen carried out to the deployed spot, let go; TWIST stepped up twice and back down twice on its keys
+        /// while it's live; taken again and carried back to the wall, let go near home: the return assist stows
+        /// it. The route is the grip's along <see cref="SwingArm.GripWorld"/>; the arm follows it under its own
+        /// speed, joint cap and keep-out. A hand's grab takes it from the demo at once.</summary>
+        sealed class SwingScreenAct : Act
+        {
+            const float Depth = 0.0045f;   // past the 3 mm click
+            // (from, to, key) in the loop: pick TWIST, up, up, down, down.
+            static readonly (float, float, ScreenKey)[] Script =
+            {
+                (0.30f, 0.34f, ScreenKey.Row1), (0.38f, 0.42f, ScreenKey.Up), (0.46f, 0.50f, ScreenKey.Up),
+                (0.56f, 0.60f, ScreenKey.Down), (0.64f, 0.68f, ScreenKey.Down),
+            };
+
+            readonly SwingArm _arm;
+            readonly PushButton[] _keys = new PushButton[Script.Length];
+
+            public SwingScreenAct(SwingArm arm, SettingsScreen screen)
+            {
+                _arm = arm;
+                for (int i = 0; i < Script.Length && screen != null; i++) _keys[i] = screen.Key(Script[i].Item3);
+            }
+
+            protected override bool Touched
+            {
+                get
+                {
+                    if (_arm.IsHandHeld) return true;
+                    foreach (var k in _keys) if (k != null && k.Touched) return true;
+                    return false;
+                }
+            }
+
+            protected override void Run(float u, float time)
+            {
+                // Out along the way out, held there a moment to arrive; back along it to home, held there, let go.
+                float out01 = Span(u, 0.05f, 0.21f);
+                float back = Span(u, 0.74f, 0.86f);
+                if (out01 >= 0f || (u >= 0.21f && u < 0.25f)) Carry(out01 >= 0f ? out01 : 1f);
+                else if (back >= 0f || (u >= 0.86f && u < 0.90f)) Carry(back >= 0f ? 1f - back : 0f);
+                else _arm.DemoRelease();
+
+                // A key can be in the script twice (UP, UP): let every key up, then press the ones due now.
+                foreach (var k in _keys) if (k != null) k.Drive(0f);
+                for (int i = 0; i < _keys.Length; i++)
+                    if (_keys[i] != null && u >= Script[i].Item1 && u < Script[i].Item2) _keys[i].Drive(Depth);
+            }
+
+            // The demo's hand at the grip's spot `along` the way out (taking the handle first if it has let go).
+            void Carry(float along)
+            {
+                if (!_arm.IsHeld) _arm.DemoGrab();
+                _arm.DemoDrag(_arm.GripWorld(along));
+            }
+
+            public override void Stop()
+            {
+                _arm.DemoRelease();
+                foreach (var k in _keys) if (k != null) k.Drive(0f);
             }
         }
 

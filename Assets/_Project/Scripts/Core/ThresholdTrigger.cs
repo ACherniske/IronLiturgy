@@ -20,6 +20,12 @@ namespace IronLiturgy.Core
             _rearmBelow = rearmBelow;
         }
 
+        /// <summary>Ready to fire (true), or not until the value next falls below the rearm level (false).</summary>
+        public void SetArmed(bool armed)
+        {
+            _armed = armed;
+        }
+
         /// <summary>Feed the current value. Returns true only on the call where it fires.</summary>
         public bool Update(float value)
         {

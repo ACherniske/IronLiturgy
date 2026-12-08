@@ -28,15 +28,27 @@ namespace IronLiturgy.Mech
         int _shownPurgeSeconds = -1;
         ThrottleStep _shownStep = (ThrottleStep)(-1);
         Vector2Int _shownTiltHundredths = new Vector2Int(int.MinValue, int.MinValue);
+        int _shownModern = -1;   // the drive scheme is a run-time setting: Classic shows THR, Modern the gear prompt
 
         void Update()
         {
-            if (Time.unscaledTime < _nextRefresh || mover == null || mover.Motion == null)
+            if (Time.unscaledTime < _nextRefresh)
             {
                 return;
             }
 
             _nextRefresh = Time.unscaledTime + 1f / refreshRate;
+            Refresh();
+        }
+
+        /// <summary>Rewrites the readout if anything it shows has changed (Update calls it at the refresh rate; tests call it directly).</summary>
+        public void Refresh()
+        {
+            if (mover == null || mover.Motion == null)
+            {
+                return;
+            }
+
             var heat = mover.Motion.Heat;
             int speedTenths = Mathf.RoundToInt(mover.Motion.Speed * 10f);
             bool taughtNow = _taught || speedTenths != 0;
@@ -46,10 +58,11 @@ namespace IronLiturgy.Mech
             bool showAim = showAimDebug && aimStick != null;
             var tilt = showAim ? aimStick.Tilt : Vector2.zero;
             var tiltHundredths = new Vector2Int(Mathf.RoundToInt(tilt.x * 100f), Mathf.RoundToInt(tilt.y * 100f));
+            bool modern = mover.Scheme == DriveScheme.Modern;
 
             if (speedTenths == _shownSpeedTenths && heatPercent == _shownHeatPercent &&
                 purgeSeconds == _shownPurgeSeconds && step == _shownStep &&
-                tiltHundredths == _shownTiltHundredths && taughtNow == _taught)
+                tiltHundredths == _shownTiltHundredths && taughtNow == _taught && (modern ? 1 : 0) == _shownModern)
             {
                 return;
             }
@@ -60,7 +73,7 @@ namespace IronLiturgy.Mech
             _shownStep = step;
             _shownTiltHundredths = tiltHundredths;
             _taught = taughtNow;
-            bool modern = mover.Scheme == DriveScheme.Modern;
+            _shownModern = modern ? 1 : 0;
 
             int length = _readout.Write(speedTenths, modern, step, heatPercent, purgeSeconds,
                 !_taught && modern, showAim, tiltHundredths.x, tiltHundredths.y);
