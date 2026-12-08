@@ -487,7 +487,7 @@ namespace IronLiturgy.Tests
                     carried |= arm.IsHeld && !arm.IsHandHeld && arm.IsMoving;
                     leftAtA |= !arm.IsHeld && arm.IsOut && Vector3.Distance(spotA, joint.TransformPoint(grip)) <= 0.02f;
                     wentHome |= arm.IsHomeBound && !arm.IsHeld;
-                    set |= arm.Value != lastValue;
+                    set |= arm.Value != lastValue && !arm.IsMoving;   // under a hand the path number moves too: a placement is a change that isn't a move
                     lastValue = arm.Value;
                     maxTwist = Mathf.Max(maxTwist, model.Get(SettingId.Twist));
                 }

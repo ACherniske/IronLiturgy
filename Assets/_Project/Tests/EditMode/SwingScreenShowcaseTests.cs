@@ -10,9 +10,8 @@ using UnityEngine.SceneManagement;
 namespace IronLiturgy.Tests
 {
     /// <summary>
-    /// The settings screen on its showcase stand (settings screen Task 13, owner ruling 2026-12-06): the free arm
-    /// keeps out of the stand's own wall, shelf and post, and turns its face to a standing visitor's eye over the
-    /// stand's teleport spot (the XR camera in play).
+    /// The settings screen on its showcase stand (settings screen Task 13, owner ruling 2026-12-06): the arm's
+    /// one path (Task 16) keeps out of the stand's own wall, shelf and post.
     /// </summary>
     public class SwingScreenShowcaseTests
     {
@@ -67,73 +66,30 @@ namespace IronLiturgy.Tests
             a.min.z < b.max.z - Slack && a.max.z > b.min.z + Slack;
 
         [Test]
-        public void Showcase_KeepOutWired()
+        public void Showcase_ArmPath_ClearsTheStand()
         {
+            // Task 16 (design 13: one fixed path): the whole path, stowed to out in 200 steps, keeps every moving
+            // part clear of the stand's own wall, shelf and post.
             Assert.IsNotNull(_stand, "Showcase/Stand_SwingScreen");
             Assert.IsNotNull(_arm, "the stand's SwingArm");
             var wall = _stand.Find("Mount/Wall");
             var shelf = _stand.Find("Shelf");
             var post = _stand.Find("Pedestal");
-            var keepOut = (Transform[])typeof(SwingArm).GetField("keepOut", F).GetValue(_arm);
-            foreach (var t in new[] { wall, shelf, post })
-            {
-                Assert.IsNotNull(t, "the stand's part");
-                CollectionAssert.Contains(keepOut, t, t.name + " kept out");
-            }
-
-            Assert.IsNull(typeof(SwingArm).GetField("seat", F).GetValue(_arm), "no seat: a visitor stands");
-
-            // The face turns to a standing visitor's eye over the spot (the head in play).
-            var eye = (Transform)typeof(SwingArm).GetField("eyePoint", F).GetValue(_arm);
-            Assert.IsNotNull(eye, "an eye point");
-            Assert.IsTrue(eye.IsChildOf(_stand), "the stand's own");
-            var spot = _show.Find("Spots/Spot_SwingScreen");
-            Vector3 want = new Vector3(spot.position.x, spot.position.y + StandingEye, spot.position.z);
-            Assert.LessOrEqual(Vector3.Distance(want, eye.position), 0.01f, "a standing eye over the spot");
-            var head = (Transform)typeof(SwingArm).GetField("head", F).GetValue(_arm);
-            Assert.IsNotNull(head != null ? head.GetComponent<Camera>() : null, "the head: the XR camera");
-
-            // And it does keep out: a hand sweeps the reach every 5 cm; no moving part ever runs into the stand.
+            foreach (var t in new[] { wall, shelf, post }) Assert.IsNotNull(t, "the stand's part");
             var moving = new List<Renderer>();
             Transform upper = _arm.transform.Find("Bracket/Upper");
             foreach (var r in upper.GetComponentsInChildren<MeshRenderer>(true))
                 if (r.GetComponent<TMP_Text>() == null) moving.Add(r);
             Assert.Greater(moving.Count, 5);
             var boxes = new[] { (wall.name, Bounds(wall)), (shelf.name, Bounds(shelf)), (post.name, Bounds(post)) };
-            var bracket = _arm.transform.Find("Bracket");
-            var screen = upper.Find("Lift/ForeMount/Fore/Yoke/Screen");
-            var grip = (Vector3)typeof(SwingArm).GetField("handle", F).GetValue(_arm);
-            _arm.Value = 1f;
-            Assert.IsTrue(_arm.BeginGrab(Hand.Right, screen.TransformPoint(grip)));
-            int ticks = 0;
-            float travelled = 0f;
-            Vector3 last = screen.TransformPoint(grip);
-            bool flipY = false, flipZ = false;
-            for (float x = -0.15f; x <= 0.56f; x += 0.05f)
+            for (int i = 0; i <= 200; i++)
             {
-                flipY = !flipY;
-                for (int iy = 0; iy <= 12; iy++)
-                {
-                    float y = flipY ? -0.25f + iy * 0.05f : 0.35f - iy * 0.05f;
-                    flipZ = !flipZ;
-                    for (int iz = 0; iz <= 20; iz++)
-                    {
-                        float z = flipZ ? -0.50f + iz * 0.05f : 0.50f - iz * 0.05f;
-                        _arm.Drag(Hand.Right, bracket.TransformPoint(new Vector3(x, y, z)));
-                        _arm.Tick(1f / 60f);
-                        ticks++;
-                        foreach (var r in moving)
-                        foreach (var (name, box) in boxes)
-                            if (Overlap(r.bounds, box))
-                                Assert.Fail($"tick {ticks}, hand ({x:F2}, {y:F2}, {z:F2}): {r.name} runs into the {name}");
-                        Vector3 g = screen.TransformPoint(grip);
-                        travelled += Vector3.Distance(last, g);
-                        last = g;
-                    }
-                }
+                _arm.Value = i / 200f;
+                foreach (var r in moving)
+                foreach (var (name, box) in boxes)
+                    if (Overlap(r.bounds, box))
+                        Assert.Fail($"at {i / 200f:F3}: {r.name} runs into the {name}");
             }
-
-            Assert.Greater(travelled, 5f, "the arm went all over");
         }
     }
 }

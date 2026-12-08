@@ -4158,6 +4158,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitGrabFilter
   hands: 0
   fallbackRadius: 0.1
+  reach: 0
 --- !u!114 &3728545500032187476
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4244,14 +4245,13 @@ MonoBehaviour:
   stowedPose: {x: 180, y: -180, z: -90, w: 0}
   deployedPose: {x: 180, y: -170, z: -60, w: 10}
   deployedLift: 60
-  maxLift: 60
-  screenYawLimits: {x: -170, y: 10}
-  tiltLimits: {x: 0, y: 45}
+  midStops:
+  - 0.5
+  midPoses:
+  - {x: 180, y: -175, z: -90, w: 0}
+  midLifts:
+  - 45
   start: 0
-  head: {fileID: 0}
-  eyePoint: {fileID: 0}
-  keepOut: []
-  seat: {fileID: 0}
   sound: {fileID: 0}
   haptics: {fileID: 0}
   upperRest: {x: -0, y: -0, z: -0, w: 1}
@@ -4271,15 +4271,11 @@ MonoBehaviour:
   bodyRest: {x: -0, y: -0, z: -0, w: 1}
   rodRest: {x: -0, y: -0, z: -0, w: 1}
   springRestPitch: 6.709837
-  MaxSpeed: 1.5
-  AimSpeed: 240
-  HomeRadius: 0.12
-  BreakOut: 0.04
-  HomeSeconds: 0.4
+  MaxSpeed: 2.5
+  HomeAt: 0.15
+  HomeSeconds: 1
+  BreakOut: 0.08
   StillSeconds: 0.2
-  MaxJointSpeed: 360
-  MaxStepSeconds: 0.033333335
-  HomeWaitSeconds: 1
 --- !u!114 &2326127815306859694
 MonoBehaviour:
   m_ObjectHideFlags: 0

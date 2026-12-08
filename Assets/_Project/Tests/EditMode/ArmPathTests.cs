@@ -297,6 +297,104 @@ namespace IronLiturgy.Tests
             Assert.IsFalse(arm.IsStowed);
         }
 
+        // ---- Phase D (design 13): the lift, the return assist and the trip home ----------------------------
+
+        [Test]
+        public void HandleAt_Lift_RaisesTheFore()
+        {
+            var flat = new ArmPath(0.22f, 0.2f, new[] { 0f, 1f }, new[] { new ArmPose(0f, 0f, 0f, 0f), new ArmPose(0f, 0f, 0f, 0f) });
+            var up = new ArmPath(0.22f, 0.2f, new[] { 0f, 1f }, new[] { new ArmPose(0f, 0f, 0f, 0f, 0f), new ArmPose(0f, 60f, 0f, 0f, 0f) });
+            Vector3 d = up.HandleAt(1f) - flat.HandleAt(1f);
+            Assert.AreEqual(0.22f * Mathf.Sin(60f * Mathf.Deg2Rad), d.y, 1e-4f, "the parallelogram lifts the elbow on its circle");
+            Assert.AreEqual(0.22f * (Mathf.Cos(60f * Mathf.Deg2Rad) - 1f), d.z, 1e-4f, "and its reach shrinks as cos");
+            Assert.AreEqual(0f, d.x, 1e-5f);
+            Assert.AreEqual(30f, up.PoseAt(0.5f).Lift, 1e-4f, "the lift runs in a line between stops");
+        }
+
+        [Test]
+        public void HandleAt_ScreenPivot_IsOnTheForearmsEnd()
+        {
+            var arm = Arc();
+            Vector3 before = arm.HandleAt(1f);
+            arm.ScreenPivot = new Vector3(0f, 0.05f, 0f);
+            Assert.AreEqual(0.05f, (arm.HandleAt(1f) - before).y, 1e-5f, "the screen's hinge over the yoke");
+        }
+
+        [Test]
+        public void LetGo_UnderHomeAt_GoesHome_Stowed()
+        {
+            var arm = Arc();
+            Pull(arm, 0.12f);
+            Assert.AreEqual(0.12f, arm.Value, 0.01f, "pulled out a little");
+            arm.EndGrab();
+            Run(arm, 1f);
+            Assert.IsTrue(arm.IsStowed, "let go near home, it goes home");
+            Assert.AreEqual(0f, arm.Value);
+        }
+
+        [Test]
+        public void LetGo_PastHomeAt_Stays()
+        {
+            var arm = Arc();
+            Pull(arm, 0.2f);
+            float v = arm.Value;
+            arm.EndGrab();
+            Run(arm, 1f);
+            Assert.AreEqual(v, arm.Value, 1e-6f, "past the return assist it stays where let go");
+        }
+
+        [Test]
+        public void SendHome_OneSecondEndToEnd_ThenStowed()
+        {
+            var arm = Arc(1f);
+            arm.SendHome();
+            Assert.IsTrue(arm.IsHoming);
+            Run(arm, 0.5f);
+            Assert.AreEqual(0.5f, arm.Value, 0.03f, "half way in half a second");
+            Assert.IsTrue(arm.IsHoming);
+            Run(arm, 0.6f);
+            Assert.IsTrue(arm.IsStowed, "home in a second");
+            Assert.IsFalse(arm.IsHoming, "the trip is over");
+        }
+
+        [Test]
+        public void SendHome_WhileGrabbed_Ignored()
+        {
+            var arm = Arc(1f);
+            arm.BeginGrab(arm.HandleAt(1f));
+            arm.SendHome();
+            Assert.IsFalse(arm.IsHoming);
+            Run(arm, 1f);
+            Assert.AreEqual(1f, arm.Value, "a held arm stays under the hand");
+        }
+
+        [Test]
+        public void Stop_MidTrip_StaysWhereItIs()
+        {
+            var arm = Arc(1f);
+            arm.SendHome();
+            Run(arm, 0.3f);
+            float v = arm.Value;
+            arm.Stop();
+            Assert.IsFalse(arm.IsHoming);
+            Run(arm, 1f);
+            Assert.AreEqual(v, arm.Value, 1e-6f, "stopped, it stays");
+            Assert.Greater(v, 0.5f, "stopped part way");
+        }
+
+        [Test]
+        public void Grab_MidTrip_TakesItOver()
+        {
+            var arm = Arc(1f);
+            arm.SendHome();
+            Run(arm, 0.3f);
+            float v = arm.Value;
+            arm.BeginGrab(arm.HandleAt(v));
+            Assert.IsFalse(arm.IsHoming, "a hand takes it from the trip home");
+            Run(arm, 0.5f);
+            Assert.AreEqual(v, arm.Value, 1e-3f, "a still hand holds it there");
+        }
+
         [Test]
         public void BadPath_Throws()
         {

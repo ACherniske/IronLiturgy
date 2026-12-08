@@ -151,7 +151,7 @@ namespace IronLiturgy.Tests
             AssertPressesChangeNothing("held + powered");
 
             // Just let go after moving it: not still yet.
-            Vector3 moved = grip + _root.transform.TransformDirection(0.06f, 0.03f, 0f);
+            Vector3 moved = _arm.GripWorld(0.6f);   // off the latch, along the path
             for (int k = 0; k < 2; k++) { _arm.Drag(Hand.Left, moved); _arm.Tick(Dt); }
             Assert.IsTrue(_arm.IsMoving, "the rig: let go mid-move");
             _arm.EndGrab(Hand.Left);
@@ -166,10 +166,10 @@ namespace IronLiturgy.Tests
             _arm.Value = 0f;
             grip = _screenJoint.TransformPoint(Grip);
             Assert.IsTrue(_arm.BeginGrab(Hand.Left, grip));
-            Vector3 out8 = grip + _root.transform.TransformDirection(0.08f, 0.02f, 0f);
+            Vector3 out8 = _arm.GripWorld(0.12f);   // out of the cradle, under HomeAt
             for (int k = 0; k < 40; k++) { _arm.Drag(Hand.Left, out8); _arm.Tick(Dt); }
             _arm.EndGrab(Hand.Left);
-            ArmTicks(0.25f);
+            _arm.Tick(Dt);   // the return assist is home in a few frames
             Assert.IsTrue(_arm.IsHomeBound, "the rig: on its way home");
             AssertPressesChangeNothing("going home + powered");
 
@@ -376,7 +376,7 @@ namespace IronLiturgy.Tests
             _arm.Value = 0f;
             Vector3 grip = _screenJoint.TransformPoint(Grip);
             Assert.IsTrue(_arm.BeginGrab(Hand.Left, grip));
-            Vector3 out8 = grip + _root.transform.TransformDirection(0.08f, 0.02f, 0f);
+            Vector3 out8 = _arm.GripWorld(0.12f);   // out of the cradle, under HomeAt
             for (int k = 0; k < 40; k++) { _arm.Drag(Hand.Left, out8); _arm.Tick(Dt); }
             _arm.EndGrab(Hand.Left);
             _arm.Tick(Dt);

@@ -14,17 +14,27 @@ namespace IronLiturgy.Core
         public float ScreenYaw;
         /// <summary>The screen's tilt about its own +X, after its yaw.</summary>
         public float ScreenTilt;
+        /// <summary>The parallelogram's lift, 0 (level) up: it raises the elbow and keeps the forearm level.</summary>
+        public float Lift;
 
         public ArmPose(float shoulderYaw, float elbowYaw, float screenYaw, float screenTilt)
         {
-            ShoulderYaw = shoulderYaw; ElbowYaw = elbowYaw; ScreenYaw = screenYaw; ScreenTilt = screenTilt;
+            ShoulderYaw = shoulderYaw; ElbowYaw = elbowYaw; ScreenYaw = screenYaw; ScreenTilt = screenTilt; Lift = 0f;
+        }
+
+        public ArmPose(float shoulderYaw, float lift, float elbowYaw, float screenYaw, float screenTilt)
+        {
+            ShoulderYaw = shoulderYaw; ElbowYaw = elbowYaw; ScreenYaw = screenYaw; ScreenTilt = screenTilt; Lift = lift;
         }
 
         public static ArmPose Lerp(ArmPose a, ArmPose b, float t) => new ArmPose(
             a.ShoulderYaw + (b.ShoulderYaw - a.ShoulderYaw) * t,
             a.ElbowYaw + (b.ElbowYaw - a.ElbowYaw) * t,
             a.ScreenYaw + (b.ScreenYaw - a.ScreenYaw) * t,
-            a.ScreenTilt + (b.ScreenTilt - a.ScreenTilt) * t);
+            a.ScreenTilt + (b.ScreenTilt - a.ScreenTilt) * t)
+        {
+            Lift = a.Lift + (b.Lift - a.Lift) * t,
+        };
     }
 
     /// <summary>
@@ -36,7 +46,7 @@ namespace IronLiturgy.Core
     /// hand that leaves the path moves the number only by its motion along it. <see cref="Value"/> follows
     /// the goal at <see cref="MaxSpeed"/> at most (it has some weight). Going out past
     /// <see cref="LatchAt"/> it latches at 1; going in past <see cref="StowAt"/> it stows at 0; at either end it holds until the hand pulls
-    /// more than <see cref="BreakOut"/> away (so jolts never shake it loose). Let go, it stays.
+    /// more than <see cref="BreakOut"/> away (so jolts never shake it loose). Let go, it stays, unless nearer home than <see cref="HomeAt"/>: then it goes home (design 13). <see cref="SendHome"/> takes it home by itself at <see cref="HomeSpeed"/> (the chair folding the sticks up), <see cref="Stop"/> ends that trip where it is.
     /// Positions are in the bracket's frame: the shoulder hinge at the origin, links along +Z.
     /// </summary>
     public sealed class ArmPath
@@ -63,6 +73,31 @@ namespace IronLiturgy.Core
         public float BreakOut = 0.08f;
         /// <summary>The handle's place in the screen's frame (after the screen's yaw and tilt).</summary>
         public Vector3 HandleOffset;
+        /// <summary>The screen's hinge from the yoke's swivel, in the yoke's frame (it turns with the screen's yaw).</summary>
+        public Vector3 ScreenPivot;
+        /// <summary>Let go nearer home than this (in path numbers), it goes home by itself: the return assist.</summary>
+        public float HomeAt = 0.15f;
+        /// <summary>The trip home's speed, path numbers per second: one second end to end.</summary>
+        public float HomeSpeed = 1f;
+
+        /// <summary>On its way home by itself (<see cref="SendHome"/>).</summary>
+        public bool IsHoming { get; private set; }
+
+        /// <summary>Sends it home by itself at <see cref="HomeSpeed"/>. Ignored while grabbed.</summary>
+        public void SendHome()
+        {
+            if (_grabbed || IsStowed) return;
+            IsHoming = true;
+            Goal = 0f;
+        }
+
+        /// <summary>Stops a trip home where it is.</summary>
+        public void Stop()
+        {
+            if (!IsHoming) return;
+            IsHoming = false;
+            Goal = _value;
+        }
 
         /// <param name="upperLength">Shoulder to elbow, metres.</param>
         /// <param name="foreLength">Elbow to the screen's pivot, metres.</param>
@@ -96,6 +131,7 @@ namespace IronLiturgy.Core
                 _handT = _value;
                 IsLatched = _value >= 1f;
                 IsStowed = _value <= 0f;
+                IsHoming = false;
             }
         }
 
@@ -129,11 +165,15 @@ namespace IronLiturgy.Core
         public Vector3 HandleAt(float t)
         {
             var p = PoseAt(t);
+            float lift = p.Lift * Mathf.Deg2Rad;
             var q = Quaternion.Euler(0f, p.ShoulderYaw, 0f);
-            var at = q * new Vector3(0f, 0f, _upper);
+            // The parallelogram: the elbow rises on a circle and the forearm stays level.
+            var at = q * new Vector3(0f, _upper * Mathf.Sin(lift), _upper * Mathf.Cos(lift));
             q *= Quaternion.Euler(0f, p.ElbowYaw, 0f);
             at += q * new Vector3(0f, 0f, _fore);
-            q *= Quaternion.Euler(0f, p.ScreenYaw, 0f) * Quaternion.Euler(p.ScreenTilt, 0f, 0f);
+            q *= Quaternion.Euler(0f, p.ScreenYaw, 0f);
+            at += q * ScreenPivot;
+            q *= Quaternion.Euler(p.ScreenTilt, 0f, 0f);
             return at + q * HandleOffset;
         }
 
@@ -142,6 +182,8 @@ namespace IronLiturgy.Core
         {
             if (!Finite(localHand)) return;
             _grabbed = true;
+            IsHoming = false;
+            Goal = _value;   // a hand taking it mid-trip holds it where it is
             _grabOffset = localHand - HandleAt(_value);
             _handT = _value;
         }
@@ -161,7 +203,8 @@ namespace IronLiturgy.Core
         public void EndGrab()
         {
             _grabbed = false;
-            Goal = _value;
+            // Near home it goes home by itself (the return assist); anywhere else it stays.
+            Goal = _value > 0f && _value < HomeAt ? 0f : _value;
         }
 
         /// <summary>Moves toward the goal at the capped speed; latches going out, stows at 0.</summary>
@@ -169,7 +212,7 @@ namespace IronLiturgy.Core
         {
             if (!(dt > 0f) || float.IsInfinity(dt)) return;
             float before = _value;
-            float step = MaxSpeed * dt;
+            float step = (IsHoming ? HomeSpeed : MaxSpeed) * dt;
             _value = Goal > _value ? Math.Min(Goal, _value + step) : Math.Max(Goal, _value - step);
 
             if (_value > before && _value >= LatchAt)
@@ -187,6 +230,7 @@ namespace IronLiturgy.Core
                 Goal = 0f;
             }
             IsStowed = _value <= 0f;
+            if (IsStowed) IsHoming = false;
         }
 
         /// <summary>Gauss-Newton steps along the path from <paramref name="t"/> toward the point nearest <paramref name="target"/>.</summary>
