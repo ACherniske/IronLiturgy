@@ -49,6 +49,10 @@ namespace IronLiturgy.Mech
         [SerializeField] Vector4[] midPoses = { new Vector4(180f, -175f, -90f, 0f) };
         [Tooltip("The lift at each middle stop (degrees).")]
         [SerializeField] float[] midLifts = { 45f };
+        [Tooltip("Out: the drop, metres straight down the bracket (the overhead hatch mount; 0 for a wall arm).")]
+        [SerializeField] float deployedDrop;
+        [Tooltip("The drop at each middle stop (metres; empty: no drop).")]
+        [SerializeField] float[] midDrops = Array.Empty<float>();
         [Tooltip("Where it starts, 0 (stowed) to 1 (out).")]
         [SerializeField] float start;
         [SerializeField] AudioSource sound;
@@ -63,6 +67,8 @@ namespace IronLiturgy.Mech
         [SerializeField, HideInInspector] Quaternion liftRest = Quaternion.identity, tieRest = Quaternion.identity, mountRest = Quaternion.identity;
         [SerializeField, HideInInspector] Quaternion bodyRest = Quaternion.identity, rodRest = Quaternion.identity;
         [SerializeField, HideInInspector] float springRestPitch;
+        [SerializeField, HideInInspector] Transform rodMid;   // the hatch mount's middle rod tube: slides half the drop
+        [SerializeField, HideInInspector] Vector3 rodMidRest;
 
         /// <summary>Highest speed along the path under a hand, path numbers per second.</summary>
         public float MaxSpeed = 2.5f;
@@ -190,6 +196,8 @@ namespace IronLiturgy.Mech
                 rodRest = springRod != null ? springRod.localRotation : Quaternion.identity;
                 upper = upperLink;
                 springRestPitch = SpringPitch();
+                rodMid = upperLink.parent != null ? upperLink.parent.Find("RodMid") : null;
+                rodMidRest = rodMid != null ? rodMid.localPosition : Vector3.zero;
             }
 
             upper = upperLink;
@@ -202,8 +210,13 @@ namespace IronLiturgy.Mech
             Init();
         }
 
-        /// <summary>The path (builders and tests): stowed, the middle stops, out, each joint straight between stops.</summary>
-        public void SetPath(Vector4 stowed, Vector4 deployed, float liftOut, float[] stops = null, Vector4[] poses = null, float[] lifts = null)
+        /// <summary>
+        /// The path (builders and tests): stowed, the middle stops, out, each joint straight between stops.
+        /// <paramref name="drops"/> and <paramref name="dropOut"/> slide it straight down (the overhead hatch mount);
+        /// stowed never drops.
+        /// </summary>
+        public void SetPath(Vector4 stowed, Vector4 deployed, float liftOut, float[] stops = null, Vector4[] poses = null, float[] lifts = null,
+            float[] drops = null, float dropOut = 0f)
         {
             stowedPose = stowed;
             deployedPose = deployed;
@@ -211,6 +224,8 @@ namespace IronLiturgy.Mech
             midStops = stops ?? Array.Empty<float>();
             midPoses = poses ?? Array.Empty<Vector4>();
             midLifts = lifts ?? Array.Empty<float>();
+            midDrops = drops ?? Array.Empty<float>();
+            deployedDrop = dropOut;
             _ready = false;
             Init();
         }
@@ -240,7 +255,7 @@ namespace IronLiturgy.Mech
             float upperLength = hasLift ? foreMount.localPosition.magnitude
                 : fore != null && upper != null ? upper.InverseTransformPoint(fore.position).magnitude : 0.22f;
             float foreLength = yoke != null ? yoke.localPosition.magnitude : 0.20f;
-            _path = new ArmPath(Mathf.Max(upperLength, 1e-3f), Mathf.Max(foreLength, 1e-3f), Stops(), Poses(hasLift))
+            _path = new ArmPath(Mathf.Max(upperLength, 0f), Mathf.Max(foreLength, 0f), Stops(), Poses(hasLift))
             {
                 HandleOffset = handle,
                 ScreenPivot = screen != null ? Quaternion.Inverse(yokeRest) * screen.localPosition : Vector3.zero,
@@ -296,13 +311,14 @@ namespace IronLiturgy.Mech
         {
             int mids = MidsGood() ? midStops.Length : 0;
             var p = new ArmPose[mids + 2];
-            p[0] = ToPose(stowedPose, 0f);
-            for (int i = 0; i < mids; i++) p[i + 1] = ToPose(midPoses[i], hasLift ? midLifts[i] : 0f);
-            p[mids + 1] = ToPose(deployedPose, hasLift ? deployedLift : 0f);
+            bool drops = midDrops != null && midDrops.Length == mids;
+            p[0] = ToPose(stowedPose, 0f, 0f);
+            for (int i = 0; i < mids; i++) p[i + 1] = ToPose(midPoses[i], hasLift ? midLifts[i] : 0f, drops ? midDrops[i] : 0f);
+            p[mids + 1] = ToPose(deployedPose, hasLift ? deployedLift : 0f, deployedDrop);
             return p;
         }
 
-        static ArmPose ToPose(Vector4 v, float liftDeg) => new ArmPose(v.x, liftDeg, v.y, v.z, v.w);
+        static ArmPose ToPose(Vector4 v, float liftDeg, float drop) => new ArmPose(v.x, liftDeg, v.y, v.z, v.w, drop);
 
         // ---- the grab seam -----------------------------------------------------------------------
 
@@ -367,7 +383,24 @@ namespace IronLiturgy.Mech
             _path.SendHome();
         }
 
-        /// <summary>Ends a trip home where it is.</summary>
+        /// <summary>Sends it out by itself to latch (about <see cref="HomeSeconds"/> end to end; the menu button). Ignored while held.</summary>
+        public void SendOut()
+        {
+            Init();
+            if (_holder >= 0) return;
+            _path.SendOut();
+        }
+
+        /// <summary>The menu button: out if stowed or going home, else home. Ignored while held.</summary>
+        public void Toggle()
+        {
+            Init();
+            if (_holder >= 0) return;
+            if (IsStowed || IsHomeBound) _path.SendOut();
+            else _path.SendHome();
+        }
+
+        /// <summary>Ends a trip home or out where it is.</summary>
         public void Stop()
         {
             Init();
@@ -469,6 +502,8 @@ namespace IronLiturgy.Mech
             _posed = v;
             ArmPose p = _path.Pose();
             upper.localRotation = upperRest * Quaternion.Euler(0f, p.ShoulderYaw, 0f);
+            upper.localPosition = upperRestPosition + upperRest * (Vector3.down * p.Drop);
+            if (rodMid != null) rodMid.localPosition = rodMidRest + upperRest * (Vector3.down * (p.Drop * 0.5f));
             if (lift != null && foreMount != null)
             {
                 lift.localRotation = liftRest * Quaternion.Euler(-p.Lift, 0f, 0f);

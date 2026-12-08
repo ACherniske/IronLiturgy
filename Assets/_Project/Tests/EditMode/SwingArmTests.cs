@@ -343,6 +343,126 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(0, _stowed);
         }
 
+        // ---- Task 18a (overhead design 7): the hatch mount's drop, the trip out and the toggle -------------
+
+        Transform _rodMid;
+        static readonly Vector3 HatchGrip = new Vector3(0f, -0.12f, -0.03f);   // the pull bar, in the screen's frame
+
+        // The hatch mount: a ceiling frame (the bracket), the slide (Upper) straight under it, empty Fore and Yoke,
+        // the screen on its side pivots; RodMid beside the slide. Drops 0.125 m, tilts 90 to -37 (design 7).
+        void BuildHatch()
+        {
+            if (_root != null) Object.DestroyImmediate(_root);
+            _root = new GameObject("HatchArmTest");
+            _root.transform.SetPositionAndRotation(new Vector3(0.1f, 3.6f, 0.06f), Quaternion.Euler(3f, 10f, -2f));
+            _bracket = Child("Bracket", _root.transform, Vector3.zero);
+            _rodMid = Child("RodMid", _bracket, new Vector3(0.138f, -0.04f, 0f));
+            _upper = Child("Upper", _bracket, new Vector3(0f, -0.045f, 0f));
+            _fore = Child("Fore", _upper, Vector3.zero);
+            _yoke = Child("Yoke", _fore, Vector3.zero);
+            _screen = Child("Screen", _yoke, Vector3.zero);
+            _arm = _root.AddComponent<SwingArm>();
+            _arm.Bind(_upper, _fore, _yoke, _screen, HatchGrip);
+            _arm.SetPath(new Vector4(0f, 0f, 0f, 90f), new Vector4(0f, 0f, 0f, -37f), 0f,
+                new[] { 0.30f, 0.55f }, new[] { new Vector4(0f, 0f, 0f, 90f), new Vector4(0f, 0f, 0f, 45f) }, new[] { 0f, 0f },
+                new[] { 0.075f, 0.125f }, 0.125f);
+            _arm.Value = 0f;
+            _stowed = 0;
+            _latched = 0;
+            _arm.Stowed += () => _stowed++;
+            _arm.Latched += () => _latched++;
+        }
+
+        [Test]
+        public void Drop_GripWorld_MatchesThePosedHandle()
+        {
+            BuildHatch();
+            Vector3 stowedPivot = _screen.position;
+            foreach (float v in new[] { 0f, 0.3f, 0.55f, 1f })
+            {
+                Vector3 predicted = _arm.GripWorld(v);
+                _arm.Value = v;
+                Assert.LessOrEqual(Vector3.Distance(predicted, _screen.TransformPoint(HatchGrip)), 1e-3f, "at " + v);
+            }
+            Assert.AreEqual(0.125f, Vector3.Distance(stowedPivot, _screen.position), 1e-4f, "the pivot dropped all the way");
+            Assert.AreEqual(0.125f, Vector3.Dot(stowedPivot - _screen.position, _bracket.up), 1e-4f, "straight down the frame");
+        }
+
+        [Test]
+        public void Drop_RodMid_MovesHalfway()
+        {
+            BuildHatch();
+            Vector3 rest = _rodMid.position;
+            _arm.Value = 0.3f;
+            Assert.AreEqual(0.0375f, Vector3.Dot(rest - _rodMid.position, _bracket.up), 1e-4f, "half of 0.075");
+            Assert.Less(Vector3.ProjectOnPlane(rest - _rodMid.position, _bracket.up).magnitude, 1e-5f, "only down");
+            _arm.Value = 1f;
+            Assert.AreEqual(0.0625f, Vector3.Dot(rest - _rodMid.position, _bracket.up), 1e-4f, "half of 0.125");
+            _arm.Value = 0f;
+            Assert.Less(Vector3.Distance(rest, _rodMid.position), 1e-5f, "back home");
+        }
+
+        [Test]
+        public void Toggle_Stowed_SendsOut_Out_SendsHome()
+        {
+            BuildHatch();
+            _arm.Toggle();
+            _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsOut, "stowed: it goes out");
+            for (int k = 1; k < 66; k++) _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsLatched, "out in about a second");
+            _arm.Toggle();
+            Assert.IsTrue(_arm.IsHomeBound, "out: it goes home");
+            for (int k = 0; k < 66; k++) _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsStowed);
+            Assert.AreEqual(1, _latched);
+            Assert.AreEqual(1, _stowed);
+        }
+
+        [Test]
+        public void Toggle_MidTripOut_TurnsHome()
+        {
+            BuildHatch();
+            _arm.Toggle();
+            for (int k = 0; k < 24; k++) _arm.Tick(Dt);
+            Assert.Greater(_arm.Value, 0.2f, "the rig: part way out");
+            _arm.Toggle();
+            Assert.IsTrue(_arm.IsHomeBound, "a second press turns it home");
+            for (int k = 0; k < 66; k++) _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsStowed);
+            Assert.AreEqual(1, _stowed, "one clunk home");
+            Assert.AreEqual(0, _latched, "and never latched");
+        }
+
+        [Test]
+        public void Toggle_WhileHeld_Ignored()
+        {
+            BuildHatch();
+            Assert.IsTrue(_arm.BeginGrab(Hand.Right, _screen.TransformPoint(HatchGrip)));
+            _arm.Toggle();
+            _arm.SendOut();
+            Hold(Hand.Right, _screen.TransformPoint(HatchGrip), 1f);
+            Assert.AreEqual(0f, _arm.Value, "the hand keeps it");
+            Assert.IsFalse(_arm.IsOut);
+        }
+
+        [Test]
+        public void SendOut_LatchedFiresOnce()
+        {
+            BuildHatch();
+            var haptics = WireHaptics();
+            int kicks = 0;
+            haptics.Pulsed += (h, a, d) => kicks++;
+            _arm.SendOut();
+            for (int k = 0; k < 120; k++) _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsLatched);
+            Assert.AreEqual(1, _latched, "Latched raised once");
+            Assert.AreEqual(0, kicks, "no hand to kick");
+            _arm.SendOut();
+            for (int k = 0; k < 30; k++) _arm.Tick(Dt);
+            Assert.AreEqual(1, _latched, "sent out again when out: nothing");
+        }
+
         [Test]
         public void GoneHome_KicksTheHandThatLetGo()
         {

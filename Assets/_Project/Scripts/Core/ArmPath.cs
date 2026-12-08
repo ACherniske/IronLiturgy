@@ -16,15 +16,22 @@ namespace IronLiturgy.Core
         public float ScreenTilt;
         /// <summary>The parallelogram's lift, 0 (level) up: it raises the elbow and keeps the forearm level.</summary>
         public float Lift;
+        /// <summary>The whole arm's slide straight down the bracket's -Y, metres (the overhead hatch mount, design 7).</summary>
+        public float Drop;
 
         public ArmPose(float shoulderYaw, float elbowYaw, float screenYaw, float screenTilt)
         {
-            ShoulderYaw = shoulderYaw; ElbowYaw = elbowYaw; ScreenYaw = screenYaw; ScreenTilt = screenTilt; Lift = 0f;
+            ShoulderYaw = shoulderYaw; ElbowYaw = elbowYaw; ScreenYaw = screenYaw; ScreenTilt = screenTilt; Lift = 0f; Drop = 0f;
         }
 
         public ArmPose(float shoulderYaw, float lift, float elbowYaw, float screenYaw, float screenTilt)
         {
-            ShoulderYaw = shoulderYaw; ElbowYaw = elbowYaw; ScreenYaw = screenYaw; ScreenTilt = screenTilt; Lift = lift;
+            ShoulderYaw = shoulderYaw; ElbowYaw = elbowYaw; ScreenYaw = screenYaw; ScreenTilt = screenTilt; Lift = lift; Drop = 0f;
+        }
+
+        public ArmPose(float shoulderYaw, float lift, float elbowYaw, float screenYaw, float screenTilt, float drop)
+        {
+            ShoulderYaw = shoulderYaw; ElbowYaw = elbowYaw; ScreenYaw = screenYaw; ScreenTilt = screenTilt; Lift = lift; Drop = drop;
         }
 
         public static ArmPose Lerp(ArmPose a, ArmPose b, float t) => new ArmPose(
@@ -34,6 +41,7 @@ namespace IronLiturgy.Core
             a.ScreenTilt + (b.ScreenTilt - a.ScreenTilt) * t)
         {
             Lift = a.Lift + (b.Lift - a.Lift) * t,
+            Drop = a.Drop + (b.Drop - a.Drop) * t,
         };
     }
 
@@ -83,19 +91,33 @@ namespace IronLiturgy.Core
         /// <summary>On its way home by itself (<see cref="SendHome"/>).</summary>
         public bool IsHoming { get; private set; }
 
+        /// <summary>On its way out by itself (<see cref="SendOut"/>).</summary>
+        public bool IsSendingOut { get; private set; }
+
         /// <summary>Sends it home by itself at <see cref="HomeSpeed"/>. Ignored while grabbed.</summary>
         public void SendHome()
         {
             if (_grabbed || IsStowed) return;
+            IsSendingOut = false;
             IsHoming = true;
             Goal = 0f;
         }
 
-        /// <summary>Stops a trip home where it is.</summary>
+        /// <summary>Sends it out by itself at <see cref="HomeSpeed"/>, to latch at 1 (the menu button). Ignored while grabbed or latched.</summary>
+        public void SendOut()
+        {
+            if (_grabbed || IsLatched) return;
+            IsHoming = false;
+            IsSendingOut = true;
+            Goal = 1f;
+        }
+
+        /// <summary>Stops a trip home or out where it is.</summary>
         public void Stop()
         {
-            if (!IsHoming) return;
+            if (!IsHoming && !IsSendingOut) return;
             IsHoming = false;
+            IsSendingOut = false;
             Goal = _value;
         }
 
@@ -132,6 +154,7 @@ namespace IronLiturgy.Core
                 IsLatched = _value >= 1f;
                 IsStowed = _value <= 0f;
                 IsHoming = false;
+                IsSendingOut = false;
             }
         }
 
@@ -167,8 +190,8 @@ namespace IronLiturgy.Core
             var p = PoseAt(t);
             float lift = p.Lift * Mathf.Deg2Rad;
             var q = Quaternion.Euler(0f, p.ShoulderYaw, 0f);
-            // The parallelogram: the elbow rises on a circle and the forearm stays level.
-            var at = q * new Vector3(0f, _upper * Mathf.Sin(lift), _upper * Mathf.Cos(lift));
+            // The parallelogram: the elbow rises on a circle and the forearm stays level; the drop slides it all down.
+            var at = new Vector3(0f, -p.Drop, 0f) + q * new Vector3(0f, _upper * Mathf.Sin(lift), _upper * Mathf.Cos(lift));
             q *= Quaternion.Euler(0f, p.ElbowYaw, 0f);
             at += q * new Vector3(0f, 0f, _fore);
             q *= Quaternion.Euler(0f, p.ScreenYaw, 0f);
@@ -183,6 +206,7 @@ namespace IronLiturgy.Core
             if (!Finite(localHand)) return;
             _grabbed = true;
             IsHoming = false;
+            IsSendingOut = false;
             Goal = _value;   // a hand taking it mid-trip holds it where it is
             _grabOffset = localHand - HandleAt(_value);
             _handT = _value;
@@ -212,7 +236,7 @@ namespace IronLiturgy.Core
         {
             if (!(dt > 0f) || float.IsInfinity(dt)) return;
             float before = _value;
-            float step = (IsHoming ? HomeSpeed : MaxSpeed) * dt;
+            float step = (IsHoming || IsSendingOut ? HomeSpeed : MaxSpeed) * dt;
             _value = Goal > _value ? Math.Min(Goal, _value + step) : Math.Max(Goal, _value - step);
 
             if (_value > before && _value >= LatchAt)
@@ -220,6 +244,7 @@ namespace IronLiturgy.Core
                 _value = 1f;
                 Goal = 1f;
                 IsLatched = true;
+                IsSendingOut = false;
             }
             else if (_value < 1f) IsLatched = false;
 

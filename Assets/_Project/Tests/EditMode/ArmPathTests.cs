@@ -395,6 +395,112 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(v, arm.Value, 1e-3f, "a still hand holds it there");
         }
 
+        // ---- Task 18a (overhead design 7): the drop and the trip out ---------------------------------------
+
+        static ArmPath Dropping(float value = 0f)
+        {
+            // The hatch mount's shape: drop to 0.6 by 0.30, all of it by 0.55; the tilt turns from 0.30 on.
+            var arm = new ArmPath(0f, 0f, new[] { 0f, 0.30f, 0.55f, 1f }, new[]
+            {
+                new ArmPose(0f, 0f, 0f, 0f, 90f, 0f),
+                new ArmPose(0f, 0f, 0f, 0f, 90f, 0.075f),
+                new ArmPose(0f, 0f, 0f, 0f, 45f, 0.125f),
+                new ArmPose(0f, 0f, 0f, 0f, -37f, 0.125f),
+            }) { HandleOffset = new Vector3(0f, -0.12f, 0f) };
+            arm.Value = value;
+            return arm;
+        }
+
+        [Test]
+        public void HandleAt_Drop_LowersTheHandle()
+        {
+            var still = new ArmPath(0.22f, 0.2f, new[] { 0f, 1f }, new[] { new ArmPose(30f, 20f, 10f, 5f, 15f, 0f), new ArmPose(30f, 20f, 10f, 5f, 15f, 0f) });
+            var down = new ArmPath(0.22f, 0.2f, new[] { 0f, 1f }, new[] { new ArmPose(30f, 20f, 10f, 5f, 15f, 0f), new ArmPose(30f, 20f, 10f, 5f, 15f, 0.125f) });
+            Vector3 d = down.HandleAt(1f) - still.HandleAt(1f);
+            Assert.AreEqual(-0.125f, d.y, 1e-3f, "the whole arm slides down by the drop");
+            Assert.AreEqual(0f, d.x, 1e-5f);
+            Assert.AreEqual(0f, d.z, 1e-5f);
+        }
+
+        [Test]
+        public void PoseAt_Drop_LerpsBetweenStops()
+        {
+            var arm = Dropping();
+            Assert.AreEqual(0.0375f, arm.PoseAt(0.15f).Drop, 1e-5f, "half way to the first stop");
+            Assert.AreEqual(0.1f, arm.PoseAt(0.425f).Drop, 1e-5f, "half way between the stops");
+            Assert.AreEqual(0.125f, arm.PoseAt(0.8f).Drop, 1e-5f, "all of it past 0.55");
+            Assert.AreEqual(0f, new ArmPose(1f, 2f, 3f, 4f).Drop, "the old constructors drop nothing");
+            Assert.AreEqual(0f, new ArmPose(1f, 2f, 3f, 4f, 5f).Drop);
+        }
+
+        [Test]
+        public void SendOut_OneSecondEndToEnd_ThenLatched()
+        {
+            var arm = Dropping();
+            arm.SendOut();
+            Assert.IsTrue(arm.IsSendingOut);
+            Run(arm, 0.5f);
+            Assert.AreEqual(0.5f, arm.Value, 0.03f, "half way in half a second");
+            Assert.IsFalse(arm.IsLatched);
+            Run(arm, 0.6f);
+            Assert.IsTrue(arm.IsLatched, "out in a second");
+            Assert.IsFalse(arm.IsSendingOut, "the trip is over");
+        }
+
+        [Test]
+        public void SendOut_WhileGrabbed_Ignored()
+        {
+            var arm = Dropping();
+            arm.BeginGrab(arm.HandleAt(0f));
+            arm.SendOut();
+            Assert.IsFalse(arm.IsSendingOut);
+            Run(arm, 1f);
+            Assert.AreEqual(0f, arm.Value, "a held arm stays under the hand");
+            var latched = Dropping(1f);
+            latched.SendOut();
+            Assert.IsFalse(latched.IsSendingOut, "already out");
+        }
+
+        [Test]
+        public void Grab_DuringSendOut_HoldsWhereItIs()
+        {
+            var arm = Dropping();
+            arm.SendOut();
+            Run(arm, 0.4f);
+            float v = arm.Value;
+            arm.BeginGrab(arm.HandleAt(v));
+            Assert.IsFalse(arm.IsSendingOut, "a hand takes it from the trip");
+            Run(arm, 0.5f);
+            Assert.AreEqual(v, arm.Value, 1e-3f, "a still hand holds it there");
+        }
+
+        [Test]
+        public void Stop_EndsTheTripOut()
+        {
+            var arm = Dropping();
+            arm.SendOut();
+            Run(arm, 0.3f);
+            float v = arm.Value;
+            arm.Stop();
+            Assert.IsFalse(arm.IsSendingOut);
+            Run(arm, 1f);
+            Assert.AreEqual(v, arm.Value, 1e-6f, "stopped, it stays");
+        }
+
+        [Test]
+        public void SendHome_DuringSendOut_TurnsBack()
+        {
+            var arm = Dropping();
+            arm.SendOut();
+            Run(arm, 0.4f);
+            arm.SendHome();
+            Assert.IsFalse(arm.IsSendingOut);
+            Assert.IsTrue(arm.IsHoming);
+            Run(arm, 0.6f);
+            Assert.IsTrue(arm.IsStowed, "home from where it turned");
+            Assert.IsFalse(arm.IsLatched);
+        }
+
         [Test]
         public void BadPath_Throws()
         {
