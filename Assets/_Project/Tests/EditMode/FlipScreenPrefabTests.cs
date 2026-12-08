@@ -358,5 +358,52 @@ namespace IronLiturgy.Tests
             Assert.IsNotNull(so.FindProperty("title").objectReferenceValue, "the title line");
             Assert.IsNotNull(so.FindProperty("cursor").objectReferenceValue, "the cursor");
         }
+
+        // Headset check (owner, 2026-12-08): "There is z fighting on the bottom surfaces of screen connectors and
+        // pistons". No two triangles anywhere in the unit lie in one plane facing the same way and overlap, stowed
+        // or down: each pair would flicker (the back glands flush in the tube's back, a collar's bottom on its tube's).
+        [Test]
+        public void Flip_NoTwoFacesInOnePlane()
+        {
+            var found = new System.Collections.Generic.List<string>();
+            foreach (float value in new[] { 0f, 1f })
+            {
+                _arm.Value = value;
+                var tris = new System.Collections.Generic.List<(string who, Vector3 a, Vector3 b, Vector3 c, Vector3 n, float d)>();
+                foreach (var f in _root.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (f.sharedMesh == null || f.GetComponent<TMP_Text>() != null) continue;
+                    var vs = f.sharedMesh.vertices;
+                    var ix = f.sharedMesh.triangles;
+                    for (int i = 0; i < ix.Length; i += 3)
+                    {
+                        Vector3 a = f.transform.TransformPoint(vs[ix[i]]), b = f.transform.TransformPoint(vs[ix[i + 1]]), c = f.transform.TransformPoint(vs[ix[i + 2]]);
+                        Vector3 n = Vector3.Cross(b - a, c - a);
+                        if (n.sqrMagnitude < 1e-14f) continue;
+                        n.Normalize();
+                        tris.Add((f.name, a, b, c, n, Vector3.Dot(n, a)));
+                    }
+                }
+
+                tris.Sort((p, q) => p.d.CompareTo(q.d));
+                for (int i = 0; i < tris.Count; i++)
+                for (int j = i + 1; j < tris.Count && tris[j].d - tris[i].d <= 5e-5f; j++)
+                {
+                    var p = tris[i];
+                    var q = tris[j];
+                    if (Vector3.Dot(p.n, q.n) < 0.9995f) continue;
+                    Vector3 cp = (p.a + p.b + p.c) / 3f, cq = (q.a + q.b + q.c) / 3f;
+                    if (!Inside(cq, p.a, p.b, p.c, p.n) && !Inside(cp, q.a, q.b, q.c, q.n)) continue;
+                    string hit = $"value {value}: {p.who} / {q.who} facing {p.n:F2} at {cp:F3}";
+                    if (found.Count < 8 && !found.Exists(s => s.StartsWith($"value {value}: {p.who} / {q.who} facing {p.n:F2}")))
+                        found.Add(hit);
+                }
+            }
+            Assert.IsEmpty(found, "faces in one plane:\n" + string.Join("\n", found));
+        }
+
+        static bool Inside(Vector3 x, Vector3 a, Vector3 b, Vector3 c, Vector3 n) =>
+            Vector3.Dot(Vector3.Cross(b - a, x - a), n) > 0f && Vector3.Dot(Vector3.Cross(c - b, x - b), n) > 0f &&
+            Vector3.Dot(Vector3.Cross(a - c, x - c), n) > 0f;
     }
 }
