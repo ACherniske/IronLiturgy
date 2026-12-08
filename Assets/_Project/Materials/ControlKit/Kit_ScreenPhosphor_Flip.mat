@@ -43,6 +43,6 @@ Material:
     m_Colors:
     - _Base: {r: 0.012, g: 0.01, b: 0.008, a: 1}
     - _Color: {r: 1, g: 0.62, b: 0.16, a: 1}
-    - _Rect: {r: 0, g: -0.113000005, b: 0.149, a: 0.169}
+    - _Rect: {r: 0, g: 0, b: 0.149, a: 0.169}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

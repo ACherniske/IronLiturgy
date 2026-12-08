@@ -7,19 +7,21 @@ using UnityEngine;
 namespace IronLiturgy.Tests
 {
     /// <summary>
-    /// The settings screen's overhead flip-down part (settings screen plan Task 17, design 13.1): Kit_FlipScreen.prefab.
-    /// The same SwingArm drives it with zero-length links, so only the screen's tilt moves: stowed flat under the
-    /// overhead plate, face up against the roof; down, turned DownTilt about the hinge line and facing the pilot (-Z).
-    /// The bracket frame is the prefab's: the hinge line along +X through the origin, +Y up to the roof, -Z toward
-    /// the pilot. What the tests check is read off the posed transforms and meshes, not the arm's own maths.
+    /// The settings screen in a ceiling hatch (settings screen plan Task 18b; overhead design 2026-12-08 section 7,
+    /// replacing Task 17's hinge): Kit_FlipScreen.prefab. The same SwingArm drives it: the slide (Upper) drops
+    /// Drop straight down on telescoping rods, then the screen turns about its side pivots: stowed glass up just
+    /// under the ceiling, its back and label toward the pilot; down, turned DownTilt and facing the pilot (-Z).
+    /// The bracket frame is the prefab's: the hatch opening's centre on the ceiling plane at the origin, +Y up into
+    /// the roof, -Z toward the pilot. What the tests check is read off the posed transforms and meshes.
     /// </summary>
     public class FlipScreenPrefabTests
     {
         const string PrefabPath = "Assets/_Project/Prefabs/ControlKit/Kit_FlipScreen.prefab";
         const float Dt = 1f / 60f;
-        const float DownTilt = 105f;        // stowed to down, degrees (Task 18 may retune it)
-        const float PlateTop = 0.020f;      // the overhead plate's top, flush with the roof, above the hinge line
-        const float PlateUnder = 0.014f;    // its underside
+        const float DownTilt = 127f;        // stowed (+90) to down (-37), degrees (Task 18d retunes it in place)
+        const float Drop = 0.125f;          // the slide's drop, metres
+        const float Ceiling = 0f;           // the ceiling plane, in the bracket's frame
+        static readonly Vector2 OpeningHalf = new Vector2(0.150f, 0.140f);   // the hatch opening: x, z
         const int MaxTris = 2000;
 
         GameObject _root;
@@ -92,39 +94,101 @@ namespace IronLiturgy.Tests
 
         Vector3 Grip => _screen.Find("Grip").GetComponent<BoxCollider>().bounds.center;
 
+        // The pivot axis's middle: the screen's origin.
+        Vector3 Pivot => _screen.position;
+
+        // A part's mesh bounds in the bracket's frame (only for parts that never turn against it).
+        Bounds Local(string name)
+        {
+            Transform t = Find(_root.transform, name);
+            Assert.IsNotNull(t, name);
+            Bounds m = t.GetComponent<MeshFilter>().sharedMesh.bounds;
+            return new Bounds(_bracket.InverseTransformPoint(t.TransformPoint(m.center)), m.size);
+        }
+
+        static float Overlap(Bounds a, Bounds b) => Mathf.Min(a.max.y, b.max.y) - Mathf.Max(a.min.y, b.min.y);
+
         [Test]
-        public void Flip_OnlyTheTiltMoves()
+        public void Flip_DropsThenTurns()
         {
             _arm.Value = 0f;
-            Vector2 bracketAt = OwnHeights(_bracket);
-            Bounds bracketBox = _bracket.GetComponent<MeshRenderer>().bounds;
-            Vector3 a0 = _screen.TransformPoint(new Vector3(-0.1f, 0f, 0f)), b0 = _screen.TransformPoint(new Vector3(0.1f, 0f, 0f));
-            Vector3 face0 = -_screen.forward;
-            for (int i = 0; i <= 20; i++)
+            Vector3 stowedPivot = Pivot;
+            Quaternion stowedTurn = _screen.rotation;
+            Bounds frame = _bracket.GetComponent<MeshRenderer>().bounds;
+            for (int i = 0; i <= 30; i++)
             {
-                _arm.Value = i / 20f;
-                Assert.AreEqual(bracketBox.center, _bracket.GetComponent<MeshRenderer>().bounds.center, "the bracket stays put at " + _arm.Value);
-                Assert.Less(Vector3.Distance(a0, _screen.TransformPoint(new Vector3(-0.1f, 0f, 0f))), 0.001f, "the hinge line's left end stays at " + _arm.Value);
-                Assert.Less(Vector3.Distance(b0, _screen.TransformPoint(new Vector3(0.1f, 0f, 0f))), 0.001f, "the hinge line's right end stays at " + _arm.Value);
-                Assert.Less(Vector3.Angle(_screen.right, _bracket.right), 0.5f, "the screen turns about the hinge line only, at " + _arm.Value);
+                _arm.Value = 0.30f * i / 30f;
+                Assert.Less(Quaternion.Angle(stowedTurn, _screen.rotation), 0.5f, "no turn before 0.30, at " + _arm.Value);
+                Assert.Less(Vector3.ProjectOnPlane(Pivot - stowedPivot, Vector3.up).magnitude, 0.001f, "straight down, at " + _arm.Value);
             }
-            Assert.Greater(Vector3.Angle(face0, -_screen.forward), 90f, "and it does turn");
-            Assert.AreEqual(bracketAt, OwnHeights(_bracket), "the plate's mesh unmoved");
+            Assert.Greater(stowedPivot.y - Pivot.y, 0.05f, "it dropped before turning");
+            _arm.Value = 0.55f;
+            Vector3 dropped = Pivot;
+            for (int i = 0; i <= 30; i++)
+            {
+                _arm.Value = 0.55f + 0.45f * i / 30f;
+                Assert.Less(Vector3.Distance(dropped, Pivot), 0.001f, "no drop after 0.55, at " + _arm.Value);
+                Assert.Less(Vector3.Angle(_screen.right, _bracket.right), 0.5f, "it turns about the side pivots only, at " + _arm.Value);
+            }
+            Assert.AreEqual(Drop, stowedPivot.y - Pivot.y, 0.002f, "the whole drop");
+            Assert.AreEqual(frame.center, _bracket.GetComponent<MeshRenderer>().bounds.center, "the frame stays put");
         }
 
         [Test]
-        public void Flip_Stowed_FlatUnderThePlate()
+        public void Flip_Stowed_GlassUp_BackShowing()
         {
             _arm.Value = 0f;
-            Assert.Greater(Vector3.Dot(-_screen.forward, Vector3.up), 0.996f, "stowed, the face looks up at the roof");
-            Vector2 plate = OwnHeights(_bracket);
-            Assert.AreEqual(PlateTop, plate.y, 0.001f, "the plate's top flush with the roof");
+            Assert.Greater(Vector3.Dot(-_screen.forward, Vector3.up), 0.99f, "stowed, the glass looks up at the ceiling");
+            Transform label = Find(_screen, "HazardLabel");
+            Assert.Greater(Vector3.Dot(-label.forward, Vector3.down), 0.5f, "the label looks down at the pilot");
             float top = float.NegativeInfinity;
             foreach (Transform c in _screen)
-                top = Mathf.Max(top, Heights(c).y);
-            top = Mathf.Max(top, _screen.GetComponent<MeshRenderer>().bounds.max.y);
-            Assert.LessOrEqual(top, PlateUnder, "nothing on the screen pokes up past the plate's underside");
-            Assert.Greater(top, PlateUnder - 0.006f, "the screen sits up close under the plate");
+                if (c.name != "CablePorts") top = Mathf.Max(top, Heights(c).y);
+            top = Mathf.Max(top, Heights(_screen).y);
+            Assert.LessOrEqual(top, Ceiling, "nothing on it pokes into the roof");
+            Assert.Greater(top, Ceiling - 0.008f, "it stows up close under the ceiling");
+        }
+
+        [Test]
+        public void Flip_StowedInsideTheFrame()
+        {
+            _arm.Value = 0f;
+            foreach (var r in _screen.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.GetComponent<TMP_Text>() != null) continue;
+                foreach (var v in r.GetComponent<MeshFilter>().sharedMesh.vertices)
+                {
+                    Vector3 q = _bracket.InverseTransformPoint(r.transform.TransformPoint(v));
+                    Assert.LessOrEqual(Mathf.Abs(q.x), OpeningHalf.x, r.name + " inside the opening across: " + q.ToString("F3"));
+                    Assert.LessOrEqual(Mathf.Abs(q.z), OpeningHalf.y, r.name + " inside the opening fore and aft: " + q.ToString("F3"));
+                }
+            }
+        }
+
+        [Test]
+        public void Flip_StaysUnderTheCeiling()
+        {
+            for (int i = 0; i <= 20; i++)
+            {
+                _arm.Value = i / 20f;
+                foreach (var r in _root.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (r.GetComponent<TMP_Text>() != null) continue;
+                    Assert.LessOrEqual(_bracket.InverseTransformPoint(r.bounds.max).y, Ceiling + 0.002f, r.name + " under the ceiling at " + _arm.Value);
+                }
+            }
+        }
+
+        [Test]
+        public void Flip_RodsStayNested()
+        {
+            for (int i = 0; i <= 20; i++)
+            {
+                _arm.Value = i / 20f;
+                Bounds sleeve = Local("Sleeves"), mid = Local("RodMid"), slide = Local("Slide");
+                Assert.GreaterOrEqual(Overlap(sleeve, mid), 0.010f, "the sleeve holds the middle tube at " + _arm.Value);
+                Assert.GreaterOrEqual(Overlap(mid, slide), 0.010f, "the middle tube holds the rod at " + _arm.Value);
+            }
         }
 
         [Test]
@@ -135,7 +199,8 @@ namespace IronLiturgy.Tests
             _arm.Value = 1f;
             Assert.IsTrue(_arm.IsOut, "at 1 it is out");
             Assert.AreEqual(DownTilt, Quaternion.Angle(stowed, _screen.rotation), 0.5f, "stowed to down");
-            Assert.Less(Vector3.Dot(-_screen.forward, Vector3.forward), -0.9f, "down, the face looks back at the pilot");
+            Assert.Greater(Vector3.Dot(-_screen.forward, Vector3.back), 0.7f, "down, the face looks back at the pilot");
+            Assert.Greater(Vector3.Dot(-_screen.forward, Vector3.down), 0.4f, "and down to the seat");
             Vector3 glass = Find(_screen, "Display").GetComponent<MeshRenderer>().bounds.center;
             Assert.Less(Vector3.Distance(_arm.FaceCentreWorld, glass), 0.01f, "the arm's face centre is the tube's face (fitting tests aim with it)");
         }
@@ -235,10 +300,11 @@ namespace IronLiturgy.Tests
             Assert.Greater(Mathf.Min(paint.r, Mathf.Min(paint.g, paint.b)), 0.75f, "white paint");
             Assert.Less(Mathf.Max(ink.r, Mathf.Max(ink.g, ink.b)), 0.1f, "black lettering");
 
-            // In the screen's frame the tube's lower face slopes from the housing's back (y -0.178, z 0.0225) to
-            // the tube's back (y -0.148, z 0.068), 0.220 wide at the first and 0.150 at the second.
-            var front = new Vector3(0f, -0.178f, 0.0225f);
-            var back = new Vector3(0f, -0.148f, 0.068f);
+            // In the screen's frame (Task 18b: origin on the pivot axis) the tube's lower face slopes from the
+            // housing's back (y -0.065, z -0.0095) to the tube's back (y -0.035, z 0.036), 0.220 wide at the first
+            // and 0.150 at the second.
+            var front = new Vector3(0f, -0.065f, -0.0095f);
+            var back = new Vector3(0f, -0.035f, 0.036f);
             Vector3 up = (front - back).normalized;                    // toward the housing: up from the seat when stowed
             float slope = Vector3.Distance(front, back);
             Vector3 outward = Vector3.Cross(up, Vector3.right);        // away from the tube: (0, -0.835, 0.550)
