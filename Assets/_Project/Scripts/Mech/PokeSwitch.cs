@@ -92,6 +92,9 @@ namespace IronLiturgy.Mech
 
         void Awake()
         {
+            // A switch inside a prefab (the throttle's AUX toggles) can't name the scene's rig: empty, it
+            // takes the scene's Fingertips (headset check, owner 2026-12-08).
+            if (fingertips == null) fingertips = FindAnyObjectByType<Fingertips>();
             Init();
             Set(startOn, false);
         }

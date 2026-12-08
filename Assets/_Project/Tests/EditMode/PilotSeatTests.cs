@@ -35,9 +35,10 @@ namespace IronLiturgy.Tests
             origin.Camera = cam;
             head = cam.transform;
 
-            // A seated pilot: head 1.2 m above the floor, off to one side, turned 70 degrees.
+            // A seated pilot: head 1.2 m above the floor, off to one side, turned 70 degrees, level
+            // (a tilted head lands off the eye point on purpose: see the pitched test).
             head.localPosition = new Vector3(0.3f, 1.2f, 0.1f);
-            head.localRotation = Quaternion.Euler(10f, 70f, 0f);
+            head.localRotation = Quaternion.Euler(0f, 70f, 0f);
 
             seat = root.AddComponent<PilotSeat>();
             var so = new SerializedObject(seat);
@@ -84,6 +85,40 @@ namespace IronLiturgy.Tests
 
             Assert.That(Vector3.Distance(head.position, eye.position), Is.LessThan(1e-3f));
             Assert.That(Vector3.Angle(Flat(head.forward), Flat(eye.forward)), Is.LessThan(0.1f));
+        }
+
+        [Test]
+        public void NeckOffset_Default()
+        {
+            var so = new SerializedObject(seat);
+            Assert.AreEqual(new Vector3(0f, -0.116f, -0.034f), so.FindProperty("neckOffset").vector3Value);
+        }
+
+        [Test]
+        public void Recenter_HeadPitched45Down_LandsLikeTheNaturalSample()
+        {
+            // Looking down at the sticks at the hold: the head turns about the neck, so it sits
+            // forward and low of the eye point, where the owner's "pretty natural" pose had it
+            // (head vs eye point, eye frame: x -0.028, y -0.058, z +0.072; 2026-12-07).
+            head.localRotation = Quaternion.Euler(45f, 70f, 0f);
+
+            seat.Recenter();
+
+            Vector3 rel = eye.InverseTransformPoint(head.position);
+            Assert.That(Mathf.Abs(rel.x), Is.LessThan(0.002f), "x " + rel.x);
+            Assert.That(Mathf.Abs(rel.y - -0.058f), Is.LessThan(0.002f), "y " + rel.y);
+            Assert.That(Mathf.Abs(rel.z - 0.072f), Is.LessThan(0.002f), "z " + rel.z);
+            Assert.That(Vector3.Angle(Flat(head.forward), Flat(eye.forward)), Is.LessThan(0.1f));
+        }
+
+        [Test]
+        public void ReseatWhenSteady_IsPublic_ForAFutureMenu()
+        {
+            // A later in-game floating menu reseats the pilot on close (owner, 2026-12-07).
+            var m = typeof(PilotSeat).GetMethod("ReseatWhenSteady", System.Type.EmptyTypes);
+            Assert.IsNotNull(m, "PilotSeat.ReseatWhenSteady()");
+            Assert.IsTrue(m.IsPublic);
+            seat.ReseatWhenSteady();
         }
 
         [Test]

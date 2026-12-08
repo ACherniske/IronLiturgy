@@ -32,6 +32,8 @@ namespace IronLiturgy.Mech
         [SerializeField] float[] bandEdges = { 0f, 0.3f };
         [Tooltip("The gate, inside the first band.")]
         [SerializeField] float gateEdge = 0.15f;
+        [Tooltip("The gate turned round: it stops the lever coming back from the band in front into the first band unless lifted (the throttle's Reverse); off, it stops the way out of the first band (K8).")]
+        [SerializeField] bool gateBack;
         [Tooltip("How far the hand must lift along the lever to open the gate, metres.")]
         [SerializeField] float liftToOpen = 0.015f;
         [Tooltip("How far the lever itself rises with the lift, in the part's own metres (its pawl clears the gate tooth at any scale).")]
@@ -79,6 +81,10 @@ namespace IronLiturgy.Mech
 
         bool _driven;
 
+        /// <summary>The gate stays shut even to a lift (the throttle in a drive scheme with no reverse gear,
+        /// <see cref="GearScheme"/>). The grip still rises with the hand; the lever just can't pass.</summary>
+        public bool GateLocked { get; set; }
+
         /// <summary>Moves the lever from code (the showcase demo) to <paramref name="normalized"/>, as a
         /// hand would (held at the gate unless <paramref name="lifted"/>; same bands and clicks), no haptics.
         /// Ignored while a hand holds it. <see cref="EndDrive"/> lets go.</summary>
@@ -88,9 +94,10 @@ namespace IronLiturgy.Mech
             if (_holder >= 0 || float.IsNaN(normalized)) return;
             _driven = true;
             _settleTo = float.NaN;
-            _value = _rule.Clamp(normalized, lifted);
+            bool open = lifted && !GateLocked;
+            _value = _rule.Clamp(normalized, open);
             _rise = lifted ? liftShown : 0f;
-            if (_rule.Update(_value, lifted)) Changed(Hand.Left, false);
+            if (_rule.Update(_value, open)) Changed(Hand.Left, false);
             Pose();
         }
 
@@ -143,7 +150,7 @@ namespace IronLiturgy.Mech
         {
             if (_ready) return;
             _ready = true;
-            _rule = new GatedDetents(bandEdges, 0.03f, 0, gateEdge);
+            _rule = new GatedDetents(bandEdges, 0.03f, 0, gateEdge, gateBack);
             _arc = new LeverArc(maxAngle, 0f);
             _value = _rule.Release(start);
             _settleTo = float.NaN;
@@ -196,7 +203,7 @@ namespace IronLiturgy.Mech
             _arc.Drag(local);
             float k = WorldPerLocal();
             float lift = (Radius(local) - _grabRadius) * k;   // metres in the world, at any part scale
-            bool lifted = lift >= liftToOpen;
+            bool lifted = lift >= liftToOpen && !GateLocked;
             _value = _rule.Clamp(_arc.Normalized, lifted);
             _rise = Mathf.Clamp01(lift / liftToOpen) * liftShown;   // the model's own: its pawl clears its tooth at any size
             if (_rule.Update(_value, lifted)) Changed(hand, true);

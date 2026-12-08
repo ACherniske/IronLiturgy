@@ -68,6 +68,17 @@ namespace IronLiturgy.Tests
             return s;
         }
 
+        // Headset check (owner, 2026-12-08): a switch inside a prefab (the throttle's AUX toggles) can't name
+        // the scene's Fingertips; empty, it finds them when it wakes.
+        [Test]
+        public void EmptyFingertips_FindsTheScenesOnAwake()
+        {
+            var s = Make(-25f, 25f, false, ToggleCentre, new Vector3(0.06f, 0.06f, 0.06f), out _);
+            typeof(PokeSwitch).GetField("fingertips", F).SetValue(s, null);
+            typeof(PokeSwitch).GetMethod("Awake", F).Invoke(s, null);
+            Assert.AreSame(_root.GetComponent<Fingertips>(), typeof(PokeSwitch).GetField("fingertips", F).GetValue(s));
+        }
+
         PokeSwitch Toggle(out Transform lever) =>
             Make(-25f, 25f, false, ToggleCentre, new Vector3(0.06f, 0.06f, 0.06f), out lever);
 

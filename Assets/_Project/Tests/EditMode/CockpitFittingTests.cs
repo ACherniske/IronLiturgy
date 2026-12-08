@@ -22,10 +22,11 @@ namespace IronLiturgy.Tests
         const string ProvingGround = "Assets/_Project/Scenes/ProvingGround.unity";
         const string MaterialsDir = "Assets/_Project/Materials/Cockpit/";
         const string GlassPath = MaterialsDir + "Shell_Glass.mat";
+        const string ChairPrefab = "Assets/_Project/Prefabs/Cockpit/PilotChair.prefab";
         const float FloorY = 2.05f;
         static readonly Vector3 Eye = new Vector3(0f, 3.20f, -0.25f);
         static readonly string[] Pieces =
-            { "Body", "Footwell", "FrontPanel", "Console_L", "Console_R", "WindowFrame", "Glass", "Overhead", "Chair" };
+            { "Body", "Footwell", "FrontPanel", "Console_L", "Console_R", "WindowFrame", "Glass", "Overhead" };
 
         Scene _scene;
         bool _opened;
@@ -62,8 +63,25 @@ namespace IronLiturgy.Tests
             return t;
         }
 
+        // Headset check (owner, 2026-12-08): the throttle's AUX toggles couldn't be flicked: the fitting
+        // scene's rig had no fingertips. One Fingertips on the rig, on both poke points and grab hands.
         [Test]
-        public void Shell_HasTheNinePieces()
+        public void Rig_HasFingertips_OnBothPokePoints()
+        {
+            var tips = All<Fingertips>();
+            Assert.AreEqual(1, tips.Length, "one Fingertips in the fitting scene");
+            var so = new SerializedObject(tips[0]);
+            foreach (string side in new[] { "left", "right" })
+            {
+                var tip = so.FindProperty(side).objectReferenceValue as Transform;
+                Assert.IsNotNull(tip, side + " tip");
+                Assert.AreEqual("Poke Point", tip.name, side + " tip is a poke point");
+                Assert.IsNotNull(so.FindProperty(side + "Hand").objectReferenceValue, side + " grab hand");
+            }
+        }
+
+        [Test]
+        public void Shell_HasTheEightPieces()
         {
             var shellMats = new[] { "Shell_Paint", "Shell_Steel", "Shell_Glass" }
                 .Select(n => AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + n + ".mat")).ToArray();
@@ -75,6 +93,24 @@ namespace IronLiturgy.Tests
                 foreach (Material m in r.sharedMaterials)
                     Assert.Contains(m, shellMats, p + " uses " + (m == null ? "no material" : m.name) + ", not a Shell_ material");
             }
+            Transform shell = _fitting.Find("Shell");
+            Assert.AreEqual(Pieces.Length, shell.childCount, "only the eight pieces (the chair is its own model)");
+        }
+
+        [Test]
+        public void Chair_IsThePrefabAtTheOrigin()
+        {
+            Transform chair = _fitting.Find("PilotChair");
+            Assert.IsNotNull(chair, "Fitting/PilotChair");
+            Assert.AreEqual(ChairPrefab, PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(chair.gameObject), "an instance of the chair prefab");
+            Assert.Less(chair.position.magnitude, 0.001f, "at the origin: " + chair.position.ToString("F3"));
+            Assert.Less(Quaternion.Angle(chair.rotation, Quaternion.identity), 0.01f, "not turned");
+            Transform body = chair.Find("Model/Chair");
+            Assert.IsNotNull(body, "PilotChair/Model/Chair");
+            var r = body.GetComponent<MeshRenderer>();
+            Assert.IsNotNull(r, "the chair renders");
+            var names = r.sharedMaterials.Select(m => m == null ? "none" : m.name).OrderBy(n => n).ToArray();
+            CollectionAssert.AreEqual(new[] { "Shell_Paint", "Shell_Steel" }, names, "the chair's materials");
         }
 
         [Test]
@@ -96,16 +132,28 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void NoControls()
+        public void OnlyTheChairAndStripControls()
         {
-            Assert.IsEmpty(All<XRGrabInteractable>(), "grab parts");
-            Assert.IsEmpty(All<PokeSwitch>(), "poke switches");
-            Assert.IsEmpty(All<KitPart>(), "kit parts");
+            // Pilot chair plan Task 5's swap, brought forward to Task 4 (owner, 2026-12-07): the chair now
+            // carries the sticks, the gear lever and the fold; the overhead strip (Task 5) is the only other home.
+            // Settings-screen plan Task 18 (design 13.1): and the settings flip-down under the left overhead.
+            Transform chair = _fitting.Find("PilotChair");
+            Transform strip = _fitting.Find("OverheadStrip");
+            Transform flip = _fitting.Find("FlipScreen");
+            Assert.IsNotNull(chair, "Fitting/PilotChair");
+            bool Home(Component c) =>
+                c.transform.IsChildOf(chair) || (strip != null && c.transform.IsChildOf(strip)) || (flip != null && c.transform.IsChildOf(flip));
+            string[] Stray<T>() where T : Component =>
+                All<T>().Where(c => c != null && !Home(c)).Select(c => typeof(T).Name + " on " + c.name).ToArray();
+            Assert.IsEmpty(Stray<XRBaseInteractable>(), "interactables");
+            Assert.IsEmpty(Stray<PokeSwitch>(), "poke switches");
+            Assert.IsEmpty(Stray<KitPart>(), "kit parts");
             var allowed = new[] { typeof(PilotSeat), typeof(Fingertips) };
             var mech = All<MonoBehaviour>()
-                .Where(c => c != null && c.GetType().Namespace == "IronLiturgy.Mech" && !allowed.Contains(c.GetType()))
+                .Where(c => c != null && c.GetType().Namespace == "IronLiturgy.Mech" && !allowed.Contains(c.GetType()) && !Home(c))
                 .Select(c => c.GetType().Name + " on " + c.name).ToArray();
             Assert.IsEmpty(mech, "mech parts");
+            Assert.IsNotEmpty(chair.GetComponentsInChildren<XRBaseInteractable>(true), "the chair's controls (the guard sees them)");
         }
 
         [Test]
@@ -159,6 +207,8 @@ namespace IronLiturgy.Tests
             var origins = All<XROrigin>();
             Assert.AreEqual(1, origins.Length, "one XR Origin");
             Assert.AreEqual(origins[0], so.FindProperty("origin").objectReferenceValue, "origin");
+            Assert.AreEqual(XROrigin.TrackingOriginMode.Device, origins[0].RequestedTrackingOriginMode,
+                "head-relative tracking, so Meta's recenter moves the rig");
         }
 
         [Test]

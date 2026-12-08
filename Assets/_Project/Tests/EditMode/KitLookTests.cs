@@ -42,6 +42,16 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void KitLabel_Compiles()
+        {
+            // Design 13.2 (owner, 2026-12-08): the chipped hazard label's paint.
+            var shader = Shader.Find("IronLiturgy/KitLabel");
+            Assert.IsNotNull(shader, "KitLabel shader found");
+            Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "KitLabel has no compile errors");
+            Assert.IsTrue(shader.isSupported, "KitLabel runs on this pipeline");
+        }
+
+        [Test]
         public void Toggle_SlotsMapToKitMaterials()
         {
             var go = AssetDatabase.LoadAssetAtPath<GameObject>(Toggle);

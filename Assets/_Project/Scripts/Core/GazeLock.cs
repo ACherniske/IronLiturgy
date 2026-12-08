@@ -13,6 +13,15 @@ namespace IronLiturgy.Core
         Locked,
     }
 
+    /// <summary>How the pilot aims (the settings screen's AIM row).</summary>
+    public enum AimMode
+    {
+        /// <summary>Default: the stick swings and twists; the head nudges, locks and (head-led) pitches.</summary>
+        StickHeadLock,
+        /// <summary>The stick does all the aiming: no head lock, nudge, head pitch or range flick.</summary>
+        StickOnly,
+    }
+
     /// <summary>
     /// Lets the pilot nudge the aim with the head and lock onto a target by looking at it.
     /// A smaller cone enters a state and a larger one leaves it, so a gaze resting on the
@@ -66,6 +75,12 @@ namespace IronLiturgy.Core
                 && Mathf.Abs(gaze.y - centre.y) <= ZoneHalfPitch + margin;
         }
 
+        /// <summary>
+        /// Off (stick-only aim): the head neither nudges nor locks, so <see cref="State"/> is
+        /// <see cref="AimState.Free"/> from the next <see cref="Update"/>, whatever the inputs.
+        /// </summary>
+        public bool Enabled { get; set; } = true;
+
         /// <summary>What the effective aim is following.</summary>
         public AimState State { get; private set; }
 
@@ -90,7 +105,8 @@ namespace IronLiturgy.Core
 
             bool boxed = ZoneHalfYaw > 0f && ZoneHalfPitch > 0f;
             bool lockable = hasTarget && targetInWindow;
-            bool locked = State == AimState.Locked
+            bool locked = !Enabled ? false
+                : State == AimState.Locked
                 ? lockable && stick < BreakStick && AimMath.Separation(gaze, target) <= ReleaseCone
                 : lockable && _armed
                     && (boxed ? InZone(gaze, baseAim, false) : AimMath.Separation(gaze, Aim) <= LockCone)
@@ -104,9 +120,9 @@ namespace IronLiturgy.Core
             else
             {
                 bool leaving = State == AimState.Nudge;
-                bool near = boxed
+                bool near = Enabled && (boxed
                     ? InZone(gaze, baseAim, leaving)
-                    : AimMath.Separation(gaze, baseAim) <= (leaving ? ReleaseCone : LockCone);
+                    : AimMath.Separation(gaze, baseAim) <= (leaving ? ReleaseCone : LockCone));
                 State = near ? AimState.Nudge : AimState.Free;
             }
 

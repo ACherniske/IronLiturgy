@@ -55,7 +55,7 @@ namespace IronLiturgy.Mech
         [SerializeField] InputActionReference laseAction;
         [SerializeField] InputActionReference rangeStickAction;
         [SerializeField] InputActionReference rangeModeAction;
-        [Tooltip("B (the Recenter action): with the stick in hand it winds the torso back to centre.")]
+        [Tooltip("B (the ReturnTorso action): with the stick in hand it winds the torso back to centre.")]
         [SerializeField] InputActionReference returnTorsoAction;
 
         [Header("Feedback")]
@@ -171,6 +171,65 @@ namespace IronLiturgy.Mech
         /// </summary>
         public float TwistDeltaThisFrame { get; private set; }
 
+        AimMode _mode;
+        float _lockScale = 1f;
+
+        /// <summary>
+        /// The AIM setting. Stick only: no head lock, nudge or torso assist, the stick pitches the gun
+        /// and a forward-back flick does not step the range. Back to stick + head lock restores the
+        /// Inspector's head-led pitch. A value pushed at run time wins over the Inspector.
+        /// </summary>
+        public AimMode Mode
+        {
+            get => _mode;
+            set
+            {
+                _mode = value;
+                PushSettings();
+            }
+        }
+
+        /// <summary>The INVERT PITCH setting: stick pitch only; on, push forward to aim up.</summary>
+        public bool InvertPitch
+        {
+            get => invertPitch;
+            set => invertPitch = value;
+        }
+
+        /// <summary>
+        /// The LOCK CONE setting: multiplies the take-over box (half yaw, half pitch, margin) and the
+        /// lock and release cones. 1 is the Inspector's sizes; anything not above 0 (or not finite) is 1.
+        /// </summary>
+        public float LockScale
+        {
+            get => _lockScale;
+            set
+            {
+                _lockScale = value > 0f && !float.IsInfinity(value) ? value : 1f;
+                PushSettings();
+            }
+        }
+
+        /// <summary>The TWIST setting: smooth or snap torso twist (passed to <see cref="AimSwing.TwistMode"/>).</summary>
+        public TurnMode TwistMode
+        {
+            get { Init(); return Swing.TwistMode; }
+            set { Init(); Swing.TwistMode = value; }
+        }
+
+        /// <summary>Degrees of one snap twist step (passed to <see cref="AimSwing.SnapDegrees"/>).</summary>
+        public float SnapDegrees
+        {
+            get { Init(); return Swing.SnapDegrees; }
+            set { Init(); Swing.SnapDegrees = value; }
+        }
+
+        /// <summary>
+        /// True on the frame a snap twist stepped the torso (or, at the stop in Modern, the legs). The
+        /// thud plays; the vignette counts it as a snap. Never true on a dead or paused frame.
+        /// </summary>
+        public bool SnappedThisFrame { get; private set; }
+
         bool _ready;
 
         void Awake() => Init();
@@ -244,6 +303,7 @@ namespace IronLiturgy.Mech
         {
             Init();
             TwistDeltaThisFrame = 0f;
+            SnappedThisFrame = false;
 
             // A paused frame moves nothing (and the hull's rate below would divide by 0).
             if (!(dt > 0f))
@@ -285,16 +345,18 @@ namespace IronLiturgy.Mech
             if (powered)
             {
                 Swing.Update(swingStick, hullRate, dt);
+                SnappedThisFrame = Swing.SnappedThisFrame;
             }
 
             TwistDeltaThisFrame = Swing.Twist - _lastTwist;
             _lastTwist = Swing.Twist;
             torso.localRotation = Quaternion.Euler(0f, Swing.Twist, 0f);
 
-            // At the twist stop the legs step round so the torso, and the view, keep turning.
+            // At the twist stop the legs step round so the torso, and the view, keep turning. A snap
+            // step's overflow is a snap for the legs too, so the gait lands it as one (owner, 2026-12-05).
             if (modern)
             {
-                mover.TurnLegs(powered ? Swing.LegDrag : 0f);
+                mover.TurnLegs(powered ? Swing.LegDrag : 0f, SnappedThisFrame);
             }
 
             Gaze = AimMath.YawPitch(torso.InverseTransformDirection(head.forward));
@@ -315,8 +377,9 @@ namespace IronLiturgy.Mech
                 Swing.HoldAim(Lock.Aim);
             }
 
-            // Dead: nothing is offered, so nothing locks and a held lock drops (silently, below).
-            Lockable offered = _tracker.Offer(powered ? Candidate() : null);
+            // Dead, or stick only: nothing is offered, so nothing locks, the torso assist has nothing to
+            // turn toward, and a held lock drops (silently when dead, below).
+            Lockable offered = _tracker.Offer(powered && _mode != AimMode.StickOnly ? Candidate() : null);
             bool hasTarget = offered != null;
             Vector2 targetAim = hasTarget
                 ? AimMath.YawPitch(torso.InverseTransformDirection(offered.AimPoint - eyePoint.position))
@@ -527,7 +590,8 @@ namespace IronLiturgy.Mech
                 Pulse(Hand.Right, 0.15f, 0.03f);
             }
 
-            if (_servoFeedback.TwistStopHit)
+            // The torso stop, and each snap twist step, land with the thud.
+            if (_servoFeedback.TwistStopHit || SnappedThisFrame)
             {
                 knock.PlayOneShot(_thud);
                 Pulse(Hand.Left, 0.3f, 0.08f);
@@ -548,8 +612,11 @@ namespace IronLiturgy.Mech
             }
         }
 
+        // The Inspector's values plus the ones pushed at run time (Mode, LockScale), which win.
         void PushSettings()
         {
+            bool stickOnly = _mode == AimMode.StickOnly;
+            bool headPitch = pitchFromHead && !stickOnly;
             if (Swing != null)
             {
                 Swing.YawLimit = yawLimit;
@@ -562,7 +629,7 @@ namespace IronLiturgy.Mech
                 Swing.TwistDegreesPerSecond = twistDegreesPerSecond;
                 Swing.TwistEaseSeconds = twistEaseSeconds;
                 Swing.ViewRateCap = viewRateCap;
-                Swing.PitchFollowsHead = pitchFromHead;
+                Swing.PitchFollowsHead = headPitch;
                 Swing.HeadHoldBelow = headHoldBelow;
                 Swing.HeadPitchSeconds = headPitchSeconds;
                 Swing.HeadStartBand = headStartBand;
@@ -572,15 +639,16 @@ namespace IronLiturgy.Mech
                 Swing.AssistInset = assistInset;
             }
 
-            _controls.StickFlicksRange = pitchFromHead;
+            _controls.StickFlicksRange = headPitch;
 
             if (Lock != null)
             {
-                Lock.ZoneHalfYaw = zoneHalfYaw;
-                Lock.ZoneHalfPitch = zoneHalfPitch;
-                Lock.ZoneMargin = zoneMargin;
-                Lock.LockCone = lockCone;
-                Lock.ReleaseCone = releaseCone;
+                Lock.Enabled = !stickOnly;
+                Lock.ZoneHalfYaw = zoneHalfYaw * _lockScale;
+                Lock.ZoneHalfPitch = zoneHalfPitch * _lockScale;
+                Lock.ZoneMargin = zoneMargin * _lockScale;
+                Lock.LockCone = lockCone * _lockScale;
+                Lock.ReleaseCone = releaseCone * _lockScale;
                 Lock.BreakStick = breakStick;
                 Lock.RearmStick = rearmStick;
                 Lock.PullDegreesPerSecond = pullDegreesPerSecond;

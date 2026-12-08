@@ -3,6 +3,7 @@ using System.Reflection;
 using IronLiturgy.Core;
 using IronLiturgy.Mech;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
@@ -450,6 +451,91 @@ namespace IronLiturgy.Tests
             var r = part.gameObject.AddComponent<RotaryKnob>();
             r.Bind(knob, positions, step, start: 0, springFrom: springFrom);
             return r;
+        }
+            [Test]
+        public void KitDemo_SwingScreen_CarriedOut_WorksTheKeys_LetGoHome()
+        {
+            // Settings screen Task 13 (owner ruling 2026-12-06, the free route): one loop takes the handle as a hand
+            // would and carries the screen out to spot A, lets go, steps TWIST up twice and back down twice on its keys
+            // while it's live, takes it again, carries it back to the wall and lets go near home: the return assist
+            // stows it. No dull clicks: no key is pressed while the screen is stowed, held or moving.
+            var unitRoot = PrefabUtility.LoadPrefabContents("Assets/_Project/Prefabs/ControlKit/Kit_SwingScreen.prefab");
+            try
+            {
+                var arm = unitRoot.GetComponent<SwingArm>();
+                var screen = unitRoot.GetComponent<SettingsScreen>();
+                var model = new SettingsModel();
+                screen.Bind(model, arm, null);   // no MechPower: powered (the showcase stand)
+                var keys = unitRoot.GetComponentsInChildren<PushButton>(true);
+                var joint = unitRoot.transform.Find("Bracket/Upper/Lift/ForeMount/Fore/Yoke/Screen");
+                var grip = (Vector3)typeof(SwingArm).GetField("handle", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(arm);
+                Vector3 spotA = arm.GripWorld(1f);
+                var demo = unitRoot.AddComponent<KitDemo>();
+                demo.Bind(new Component[] { arm }, 6f);
+
+                bool carried = false, leftAtA = false, wentHome = false, set = false;
+                float lastValue = arm.Value;
+                int maxTwist = 0, changes = 0;
+                model.Changed += id => changes++;
+                int frames = Mathf.CeilToInt(6f / Dt) + 1;
+                for (int f = 0; f < frames; f++)
+                {
+                    demo.Tick(Dt);
+                    foreach (var k in keys) k.Tick(Dt);
+                    arm.Tick(Dt);   // as XRI does each frame
+                    screen.Tick(Dt);
+                    carried |= arm.IsHeld && !arm.IsHandHeld && arm.IsMoving;
+                    leftAtA |= !arm.IsHeld && arm.IsOut && Vector3.Distance(spotA, joint.TransformPoint(grip)) <= 0.02f;
+                    wentHome |= arm.IsHomeBound && !arm.IsHeld;
+                    set |= arm.Value != lastValue && !arm.IsMoving;   // under a hand the path number moves too: a placement is a change that isn't a move
+                    lastValue = arm.Value;
+                    maxTwist = Mathf.Max(maxTwist, model.Get(SettingId.Twist));
+                }
+
+                Assert.IsTrue(carried, "carried by the demo's hand");
+                Assert.IsFalse(set, "never placed by Value: it moves as under a hand");
+                Assert.IsTrue(leftAtA, "let go out at spot A");
+                Assert.AreEqual(2, maxTwist, "TWIST stepped up twice (SNAP 45)");
+                Assert.AreEqual(0, model.Get(SettingId.Twist), "and back down to where it was");
+                Assert.AreEqual(4, changes, "four steps");
+                Assert.AreEqual(0, screen.DullClicks, "no key pressed while it wasn't live");
+                Assert.IsTrue(wentHome, "let go near home: it went home by itself");
+                Assert.IsTrue(arm.IsStowed, "stowed at the loop's end");
+                Assert.IsFalse(arm.IsHeld, "and let go");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(unitRoot);
+            }
+        }
+
+        [Test]
+        public void KitDemo_SwingScreen_SwitchedOffMidCarry_LetsGo()
+        {
+            // The DEMO switch goes off while the demo carries the screen: it lets go where it is (held, the screen
+            // would never go live under a pilot's finger).
+            var unitRoot = PrefabUtility.LoadPrefabContents("Assets/_Project/Prefabs/ControlKit/Kit_SwingScreen.prefab");
+            try
+            {
+                var arm = unitRoot.GetComponent<SwingArm>();
+                var demo = unitRoot.AddComponent<KitDemo>();
+                demo.Bind(new Component[] { arm }, 6f);
+                for (int f = 0; f < Mathf.CeilToInt(0.9f / Dt); f++)
+                {
+                    demo.Tick(Dt);
+                    arm.Tick(Dt);
+                }
+
+                Assert.IsTrue(arm.IsHeld && !arm.IsHandHeld, "the demo carries it");
+                demo.Running = false;
+                Assert.IsFalse(arm.IsHeld, "let go");
+                for (int f = 0; f < 30; f++) arm.Tick(Dt);
+                Assert.IsTrue(arm.IsOut, "out where it was let go");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(unitRoot);
+            }
         }
     }
 }

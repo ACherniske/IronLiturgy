@@ -56,6 +56,7 @@ namespace IronLiturgy.Core
         public float Update(Vector2 stick, float hullYawRate, float dt)
         {
             LegDrag = 0f;
+            SnappedThisFrame = false;
 
             // A paused frame changes nothing (and an instant ease times dt 0 would be NaN).
             if (!(dt > 0f)) return 0f;
@@ -79,6 +80,14 @@ namespace IronLiturgy.Core
             // A swing past centre ends once the torso stops heading home (it may come to rest
             // just short of centre, and then winds home as a normal return).
             if (_swingPast && Math.Sign(TwistRate) != -Math.Sign(Twist)) _swingPast = false;
+
+            // Snap twist: the torso moves only by whole steps (and by B's smooth return).
+            // The trigger hears every Snap frame, the return's too, so a let-go always rearms it.
+            if (TwistMode == TurnMode.Snap)
+            {
+                bool fire = _snapTrigger.Update(YawPinned ? Math.Abs(sx) : 0f);
+                if (!Returning) return SnapStep(sx, fire);
+            }
 
             float assist = AssistRate(dt);
             float target = YawPinned ? sx * TwistDegreesPerSecond
@@ -140,6 +149,63 @@ namespace IronLiturgy.Core
 
             Twist = Mathf.Clamp(next, -TwistLimit, TwistLimit);
             TwistRate = Math.Abs(Twist) >= TwistLimit && Math.Sign(rate) == Math.Sign(Twist) ? 0f : rate;
+            return Twist - before;
+        }
+
+        /// <summary>
+        /// Smooth: the stick at the stop turns the torso at an eased rate. Snap (settings D6.4):
+        /// each tilt past 75 % turns it one <see cref="SnapDegrees"/> step at once; the next step
+        /// waits for the stick to come back under 25 %. B's return is smooth in both.
+        /// </summary>
+        public TurnMode TwistMode
+        {
+            get => _twistMode;
+            set
+            {
+                if (value == _twistMode) return;
+                _twistMode = value;
+                // A tilt already held into the stop when the mode changes is not a snap: the next
+                // step needs a fresh one. Otherwise the trigger starts ready.
+                _snapTrigger.SetArmed(!YawPinned);
+            }
+        }
+
+        TurnMode _twistMode = TurnMode.Smooth;
+
+        /// <summary>Snap twist: degrees per step.</summary>
+        public float SnapDegrees { get; set; } = 30f;
+
+        /// <summary>A snap step happened this frame (for the thud and the vignette).</summary>
+        public bool SnappedThisFrame { get; private set; }
+
+        readonly ThresholdTrigger _snapTrigger = new ThresholdTrigger(0.75f, 0.25f);
+
+        // One snap frame (fire: the trigger fired; only a pinned arm feeds it the stick, an unpinned
+        // one reads 0, which rearms it). No ease, no comfort cap, no torso assist: the torso holds
+        // between steps.
+        float SnapStep(float sx, bool fire)
+        {
+            TwistRate = 0f;
+            _assisting = false;
+            _assistHeld = 0f;
+
+            if (!fire) return 0f;
+
+            float before = Twist;
+            float next = Twist + Math.Sign(sx) * SnapDegrees;
+            if (LegsFollowAtStop && Math.Abs(next) > TwistLimit)
+            {
+                float stop = Math.Sign(next) * TwistLimit;
+                LegDrag = next - stop;
+                Twist = stop;
+            }
+            else
+            {
+                Twist = Mathf.Clamp(next, -TwistLimit, TwistLimit);
+            }
+
+            // A step that could not move (on a hard stop) is no snap: no thud, no vignette.
+            SnappedThisFrame = Twist != before || LegDrag != 0f;
             return Twist - before;
         }
 

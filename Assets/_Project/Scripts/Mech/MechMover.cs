@@ -78,7 +78,7 @@ namespace IronLiturgy.Mech
         /// <summary>Leg yaw applied this frame in degrees; positive turns right.</summary>
         public float YawDeltaThisFrame { get; private set; }
 
-        /// <summary>True on the frame a snap turn happened (Classic).</summary>
+        /// <summary>True on the frame a snap turn happened (Classic), or the legs took a snap twist step's overflow (Modern).</summary>
         public bool SnappedThisFrame { get; private set; }
 
         void Awake() => Init();
@@ -213,9 +213,23 @@ namespace IronLiturgy.Mech
         /// (<see cref="AimSwing.LegDrag"/>). The torso turns with them, so the view keeps turning.
         /// The gait (<see cref="MechGait"/>) turns this into steps.
         /// </summary>
-        public void TurnLegs(float degrees)
+        /// <param name="degrees">Leg yaw this frame, positive right.</param>
+        /// <param name="snapped">The turn is a snap twist step's overflow: the gait lands it as a snap, and the vignette counts it as one.</param>
+        public void TurnLegs(float degrees, bool snapped = false)
         {
             RotateLegs(degrees);
+            if (snapped && degrees != 0f) SnappedThisFrame = true;
+        }
+
+        /// <summary>
+        /// The DRIVE setting. A change holds the mech still until the gear lever passes through Stop
+        /// again (the neutral interlock), so switching schemes while moving never lurches.
+        /// </summary>
+        public void SetScheme(DriveScheme s)
+        {
+            if (s == scheme) return;
+            scheme = s;
+            _interlock.Rearm();
         }
 
         void RotateLegs(float degrees)

@@ -126,5 +126,15 @@ namespace IronLiturgy.Tests
             r.Lase(75.3f);
             Assert.IsTrue(r.Step(-1)); Assert.AreEqual(50f, r.Target);
         }
+            [Test]
+        public void ToggleMode_RaisesModeChanged_WithTheNewMode()
+        {
+            var r = new RangeSetting();
+            var seen = new System.Collections.Generic.List<RangeMode>();
+            r.ModeChanged += m => seen.Add(m);
+            r.ToggleMode();
+            r.ToggleMode();
+            CollectionAssert.AreEqual(new[] { RangeMode.Manual, RangeMode.Auto }, seen);
+        }
     }
 }
