@@ -188,6 +188,8 @@ namespace IronLiturgy.Tests
             var origins = All<XROrigin>();
             Assert.AreEqual(1, origins.Length, "one XR Origin");
             Assert.AreEqual(origins[0], so.FindProperty("origin").objectReferenceValue, "origin");
+            Assert.AreEqual(XROrigin.TrackingOriginMode.Device, origins[0].RequestedTrackingOriginMode,
+                "head-relative tracking, so Meta's recenter moves the rig");
         }
 
         [Test]

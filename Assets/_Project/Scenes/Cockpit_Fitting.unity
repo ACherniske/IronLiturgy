@@ -221,6 +221,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1178791450436251564, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
+      propertyPath: m_RequestedTrackingOriginMode
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 1717954561962503725, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
       propertyPath: m_Name
       value: XR Origin (XR Rig)
@@ -1201,10 +1205,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PilotSeat
   origin: {fileID: 135124567}
   eyePoint: {fileID: 1648830319}
-  recenterAction: {fileID: -8335493898148795375, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
   aimStick: {fileID: 0}
   moveStick: {fileID: 0}
-  autoRecenterSettle: 0.2
+  neckOffset: {x: 0, y: -0.116, z: -0.034}
 --- !u!1001 &1292926597
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1260,7 +1263,16 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8982843751604842908, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8079752195215492594, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2585139096440907307, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: be886c883e9c3fb408571fbc9cecb022, type: 3}
 --- !u!4 &1292926598 stripped
 Transform:

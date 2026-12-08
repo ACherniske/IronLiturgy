@@ -4104,6 +4104,9 @@ MonoBehaviour:
   returnSpeed: 0.6
   fireAt: 0.85
   rearmBelow: 0.2
+  latching: 0
+  latchAt: 0.8
+  oneHand: 0
   onPulled:
     m_PersistentCalls:
       m_Calls: []
@@ -16160,6 +16163,9 @@ MonoBehaviour:
   returnSpeed: 0.6
   fireAt: 0.85
   rearmBelow: 0.2
+  latching: 0
+  latchAt: 0.8
+  oneHand: 0
   onPulled:
     m_PersistentCalls:
       m_Calls: []
@@ -28471,6 +28477,9 @@ MonoBehaviour:
   returnSpeed: 0.6
   fireAt: 0.9
   rearmBelow: 0.2
+  latching: 0
+  latchAt: 0.8
+  oneHand: 0
   onPulled:
     m_PersistentCalls:
       m_Calls: []
@@ -40121,10 +40130,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PilotSeat
   origin: {fileID: 4479485244183981781}
   eyePoint: {fileID: 8347617059297770347}
-  recenterAction: {fileID: -8335493898148795375, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
   aimStick: {fileID: 8385275095472824432}
   moveStick: {fileID: 6752283181763202501}
-  autoRecenterSettle: 0.2
+  neckOffset: {x: 0, y: -0.116, z: -0.034}
 --- !u!114 &1714964745007635368
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -40329,7 +40337,7 @@ MonoBehaviour:
   laseAction: {fileID: 7527111847404567613, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
   rangeStickAction: {fileID: -7669549629941476028, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
   rangeModeAction: {fileID: -1107957427439773793, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
-  returnTorsoAction: {fileID: 3563020029909371008, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  returnTorsoAction: {fileID: -8335493898148795375, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
   servo: {fileID: 6877629216753995105}
   knock: {fileID: 0}
   haptics: {fileID: 1714964745007635368}
@@ -42493,7 +42501,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1178791450436251564, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
       propertyPath: m_RequestedTrackingOriginMode
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1717954561962503725, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
       propertyPath: m_Name

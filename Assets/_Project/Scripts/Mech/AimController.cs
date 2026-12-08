@@ -55,7 +55,7 @@ namespace IronLiturgy.Mech
         [SerializeField] InputActionReference laseAction;
         [SerializeField] InputActionReference rangeStickAction;
         [SerializeField] InputActionReference rangeModeAction;
-        [Tooltip("B (the Recenter action): with the stick in hand it winds the torso back to centre.")]
+        [Tooltip("B (the ReturnTorso action): with the stick in hand it winds the torso back to centre.")]
         [SerializeField] InputActionReference returnTorsoAction;
 
         [Header("Feedback")]
