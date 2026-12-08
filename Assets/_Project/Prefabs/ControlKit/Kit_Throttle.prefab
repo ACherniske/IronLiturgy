@@ -769,6 +769,7 @@ GameObject:
   - component: {fileID: 545295920622439944}
   - component: {fileID: 6029073309297999843}
   - component: {fileID: 3484678679004812038}
+  - component: {fileID: 6807743676383054584}
   m_Layer: 0
   m_Name: Kit_Throttle
   m_TagString: Untagged
@@ -916,6 +917,37 @@ MonoBehaviour:
   leverRest: {x: 0.043619387, y: 0, z: -0, w: 0.99904823}
   leverRestPosition: {x: -0.06, y: 0.01, z: 0}
   hasRest: 1
+--- !u!114 &6807743676383054584
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3902285678167218784}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf30717f3a522c34cbb736568a28e0f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.GripBindings
+  bindings:
+  - control: {fileID: 2706340290277209096}
+    motion: 1
+    input: 1
+    amount: 0.0012
+  - control: {fileID: 868964752381710918}
+    motion: 3
+    input: 2
+    amount: 20
+  - control: {fileID: 2368207770422262973}
+    motion: 4
+    input: 5
+    amount: 180
+  holder: {fileID: 3484678679004812038}
+  trigger: {fileID: -1792289256285694308, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  primary: {fileID: -6223011482332864268, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  secondary: {fileID: -2943138760984402162, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  stick: {fileID: -3091329015879832558, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  stickClick: {fileID: 7813083391705679922, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
 --- !u!1 &5475959841472343419
 GameObject:
   m_ObjectHideFlags: 0
@@ -1720,6 +1752,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1867430837355753425}
   m_SourcePrefab: {fileID: 100100000, guid: df1c7ecbb399510468d4ed2059718887, type: 3}
+--- !u!4 &868964752381710918 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2761725499708321377, guid: df1c7ecbb399510468d4ed2059718887, type: 3}
+  m_PrefabInstance: {fileID: 3052508587458608167}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2328584940322612692 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -8499282292059121165, guid: df1c7ecbb399510468d4ed2059718887, type: 3}
@@ -1742,9 +1779,19 @@ MonoBehaviour:
   colour: {r: 1, g: 0.55, b: 0.12, a: 1}
   intensity: 2
   startMode: 0
+--- !u!4 &2368207770422262973 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 756921432500994202, guid: df1c7ecbb399510468d4ed2059718887, type: 3}
+  m_PrefabInstance: {fileID: 3052508587458608167}
+  m_PrefabAsset: {fileID: 0}
 --- !u!23 &2680586686610499155 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: -8111006015681209740, guid: df1c7ecbb399510468d4ed2059718887, type: 3}
+  m_PrefabInstance: {fileID: 3052508587458608167}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2706340290277209096 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1140090498485078063, guid: df1c7ecbb399510468d4ed2059718887, type: 3}
   m_PrefabInstance: {fileID: 3052508587458608167}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &2998338293173655678 stripped

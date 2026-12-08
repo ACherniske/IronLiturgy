@@ -65,6 +65,7 @@ GameObject:
   - component: {fileID: 3120159851827542207}
   - component: {fileID: 7209001905035966347}
   - component: {fileID: 7314039654954546207}
+  - component: {fileID: 4947520861875282646}
   m_Layer: 0
   m_Name: Kit_Stick_L
   m_TagString: Untagged
@@ -115,6 +116,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitGrabFilter
   hands: 0
   fallbackRadius: 0.1
+  reach: 0
 --- !u!114 &7314039654954546207
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -198,6 +200,45 @@ MonoBehaviour:
   hand: 0
   pulseAmplitude: 0.3
   pulseDuration: 0.04
+--- !u!114 &4947520861875282646
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4392324388616606936}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf30717f3a522c34cbb736568a28e0f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.GripBindings
+  bindings:
+  - control: {fileID: 4908024206176509896}
+    motion: 0
+    input: 0
+    amount: 12
+  - control: {fileID: 5763768894858709393}
+    motion: 1
+    input: 1
+    amount: 0.0003
+  - control: {fileID: 1939251403359400068}
+    motion: 1
+    input: 2
+    amount: 0.001
+  - control: {fileID: 4446072684590727609}
+    motion: 2
+    input: 3
+    amount: 10
+  - control: {fileID: 4893304685900367207}
+    motion: 1
+    input: 4
+    amount: 0.001
+  holder: {fileID: 7314039654954546207}
+  trigger: {fileID: -1792289256285694308, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  primary: {fileID: -6223011482332864268, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  secondary: {fileID: -2943138760984402162, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  stick: {fileID: -3091329015879832558, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
+  stickClick: {fileID: 7813083391705679922, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
 --- !u!1001 &7684766516876356795
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -258,6 +299,31 @@ PrefabInstance:
       addedObject: {fileID: 4679157415856265190}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 832cfa81bfd4e254f8f5916da8180d2e, type: 3}
+--- !u!4 &1939251403359400068 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8091944395555806271, guid: 832cfa81bfd4e254f8f5916da8180d2e, type: 3}
+  m_PrefabInstance: {fileID: 7684766516876356795}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4446072684590727609 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6275301960512056578, guid: 832cfa81bfd4e254f8f5916da8180d2e, type: 3}
+  m_PrefabInstance: {fileID: 7684766516876356795}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4893304685900367207 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6247261508466398756, guid: 832cfa81bfd4e254f8f5916da8180d2e, type: 3}
+  m_PrefabInstance: {fileID: 7684766516876356795}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4908024206176509896 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5856640578152795277, guid: 832cfa81bfd4e254f8f5916da8180d2e, type: 3}
+  m_PrefabInstance: {fileID: 7684766516876356795}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5763768894858709393 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6532256666337614550, guid: 832cfa81bfd4e254f8f5916da8180d2e, type: 3}
+  m_PrefabInstance: {fileID: 7684766516876356795}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &5864235921563241699 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4306626441399230552, guid: 832cfa81bfd4e254f8f5916da8180d2e, type: 3}

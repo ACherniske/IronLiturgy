@@ -115,6 +115,34 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Prefab_SticksAndLever_CarryTheirBindings()
+        {
+            foreach (var (holder, rows) in new (XRBaseInteractable, int)[]
+                     {
+                         (Stick("StickL"), 5), (Stick("StickR"), 5),
+                         (_chair.transform.Find("GearLever").GetComponent<KitLever>(), 3),
+                     })
+            {
+                var gb = holder.GetComponent<GripBindings>();
+                Assert.IsNotNull(gb, holder.name + " has GripBindings");
+                var so = new SerializedObject(gb);
+                Assert.AreSame(holder, so.FindProperty("holder").objectReferenceValue, holder.name + " holder is its own grip");
+                var list = so.FindProperty("bindings");
+                Assert.AreEqual(rows, list.arraySize, holder.name + " bindings");
+                for (int i = 0; i < rows; i++)
+                {
+                    var c = list.GetArrayElementAtIndex(i).FindPropertyRelative("control").objectReferenceValue as Transform;
+                    Assert.IsNotNull(c, holder.name + " row " + i + " control");
+                    Assert.IsTrue(c.IsChildOf(holder.transform), holder.name + " row " + i + " control is its own");
+                }
+
+                foreach (var mod in PrefabUtility.GetPropertyModifications(holder.gameObject) ?? new PropertyModification[0])
+                    if (mod.target is GripBindings)
+                        Assert.Fail(holder.name + " overrides the prefab's bindings: " + mod.propertyPath);
+            }
+        }
+
+        [Test]
         public void Prefab_HasTwoSticksOnThePads_AndTheLever()
         {
             Assert.IsNotNull(_fold, "ChairFold on the root");
