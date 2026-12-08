@@ -136,11 +136,13 @@ namespace IronLiturgy.Tests
         {
             // Pilot chair plan Task 5's swap, brought forward to Task 4 (owner, 2026-12-07): the chair now
             // carries the sticks, the gear lever and the fold; the overhead strip (Task 5) is the only other home.
+            // Settings-screen plan Task 18 (design 13.1): and the settings flip-down under the left overhead.
             Transform chair = _fitting.Find("PilotChair");
             Transform strip = _fitting.Find("OverheadStrip");
+            Transform flip = _fitting.Find("FlipScreen");
             Assert.IsNotNull(chair, "Fitting/PilotChair");
             bool Home(Component c) =>
-                c.transform.IsChildOf(chair) || (strip != null && c.transform.IsChildOf(strip));
+                c.transform.IsChildOf(chair) || (strip != null && c.transform.IsChildOf(strip)) || (flip != null && c.transform.IsChildOf(flip));
             string[] Stray<T>() where T : Component =>
                 All<T>().Where(c => c != null && !Home(c)).Select(c => typeof(T).Name + " on " + c.name).ToArray();
             Assert.IsEmpty(Stray<XRBaseInteractable>(), "interactables");
