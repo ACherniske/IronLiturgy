@@ -45,6 +45,12 @@ namespace IronLiturgy.Mech
         [Tooltip("The rope's hanging segments (2026-12-07: 14; 16 shook where a hang runs near straight, at a 60 Hz "
                  + "frame's 8.3 ms sub-step; 10 and 12 pinched where a wire drapes). Fewer is steadier, coarser.")]
         [SerializeField, Range(4, 32)] int segments = 14;
+        [Tooltip("Optional: a plane the rope stays a radius under, through this transform, its up out of the cabin "
+                 + "(settings-screen plan Task 18d: the hatch's cables). Not read for a wire a LiveLoom owns.")]
+        [SerializeField] Transform ceiling;
+        [Tooltip("Optional: parts the rope stays a radius out of, each its mesh's box (at most WireRope.MaxBoxes; "
+                 + "Task 18d: the tube and its back cover). Not read for a wire a LiveLoom owns.")]
+        [SerializeField] Transform[] keepOut;
 
         const int Sub = 4;     // centre-line samples per rope span
         const int Curve = 8;   // centre-line samples per port Bezier
@@ -52,6 +58,7 @@ namespace IronLiturgy.Mech
         Vector3[] _path;     // the rope points, this transform's space
         Vector3[] _dense;    // the centre line
         float[] _cost;       // arc length plus ringTurn x turning, at each centre-line sample
+        Bounds[] _keep = new Bounds[0];   // each keepOut part's mesh bounds, its own space (read once in Init)
         int _count;          // centre-line samples in use
         Vector3[] _verts;
         Vector3[] _normals;
@@ -102,6 +109,13 @@ namespace IronLiturgy.Mech
             if (_ready || plateEnd == null || chairEnd == null) return;
             _ready = true;
             Rope = new WireRope(hangLength, bend, chairBend, segments) { MinBendRadius = minBendRadius };
+            _keep = new Bounds[keepOut == null ? 0 : keepOut.Length];
+            for (int k = 0; k < _keep.Length; k++)
+            {
+                var mf = keepOut[k] != null ? keepOut[k].GetComponent<MeshFilter>() : null;
+                _keep[k] = mf != null && mf.sharedMesh != null ? mf.sharedMesh.bounds : new Bounds();
+            }
+
             Rope.Place(plateEnd.position, AxisA, chairEnd.position, AxisB);
             _path = new Vector3[Rope.Count];
             _dense = new Vector3[Rope.Count * Sub + 2 * Curve + 4];
@@ -140,6 +154,20 @@ namespace IronLiturgy.Mech
         {
             Init();
             if (!_ready || !(dt > 0f)) return;
+            if (ceiling != null) Rope.SetCeiling(ceiling.position, ceiling.up, radius);
+            else Rope.ClearCeiling();
+            Rope.ClearBoxes();
+            for (int k = 0; k < _keep.Length; k++)
+            {
+                Transform part = keepOut[k];
+                if (part == null) continue;
+                Vector3 s = part.lossyScale;
+                s = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+                Bounds b = _keep[k];
+                Rope.AddBox(Matrix4x4.TRS(part.position, part.rotation, Vector3.one), Vector3.Scale(b.center, part.lossyScale),
+                    Vector3.Scale(b.extents, s), radius);
+            }
+
             Rope.Tick(plateEnd.position, AxisA, chairEnd.position, AxisB, dt);
             Redraw();
         }

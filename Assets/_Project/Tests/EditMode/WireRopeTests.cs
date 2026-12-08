@@ -289,5 +289,96 @@ namespace IronLiturgy.Tests
             AssertOnAnchors(r, A, Axis, far, Axis, "pulled taut");
             for (int i = 0; i < r.Count; i++) Assert.IsFalse(float.IsNaN(r[i].x), "point " + i);
         }
+
+        // Settings-screen plan Task 18d: the hatch's cables hang from ports 8 mm under the ceiling; a jolt (the
+        // ports 4 cm out and down for three frames, then back) throws the loop up. Returns the highest free point's
+        // height above the ceiling over the second after the jolt.
+        static float Jolted(bool ceiling)
+        {
+            const float Top = 3.60f, Clear = 0.0055f;
+            Vector3 roof = new Vector3(0f, Top - 0.008f, 0.16f), back = new Vector3(0f, 3.501f, 0.037f);   // the fitting's, screen down
+            Vector3 out_ = new Vector3(0f, 0.62f, 0.78f);   // the tube's back port, up and out
+            var r = new WireRope(0.256f, 0.012f, 14);   // the thin black wire's hang, limp
+            r.Place(back, out_, roof, Vector3.down);
+            void Tick(Vector3 o)
+            {
+                if (ceiling) r.SetCeiling(new Vector3(0f, Top, 0f), Vector3.up, Clear);
+                r.Tick(back + o, out_, roof + o, Vector3.down, Dt);
+            }
+
+            for (int i = 0; i < 144; i++) Tick(Vector3.zero);
+            for (int i = 0; i < 3; i++) Tick(new Vector3(0.04f, -0.04f, 0f));
+            float high = float.MinValue;
+            for (int i = 0; i < 72; i++)
+            {
+                Tick(Vector3.zero);
+                for (int j = 0; j < r.Count; j++)
+                    if (r.InvMass(j) > 0f) high = Mathf.Max(high, r[j].y - Top);
+            }
+
+            return high;
+        }
+
+        [Test]
+        public void Ceiling_KeepsTheFreePointsUnderIt_ThroughAJolt()
+        {
+            float without = Jolted(false), with = Jolted(true);
+            TestContext.WriteLine($"highest above the ceiling: {without * 1000f:F1} mm without, {with * 1000f:F1} mm with");
+            Assert.Greater(without, 0f, "control: with no ceiling the jolt throws the wire through it");
+            Assert.LessOrEqual(with, -0.0055f + 1e-4f, "with one, no free point closer to it than the clearance");
+        }
+
+        [Test]
+        public void Ceiling_Cleared_LetsItRiseAgain()
+        {
+            var r = Rope();
+            r.SetCeiling(A + new Vector3(0f, -0.5f, 0f), Vector3.up, 0f);   // far below: would pin the rope down
+            r.ClearCeiling();
+            Run(r, 1f);
+            float low = float.MaxValue;
+            for (int i = 0; i < r.Count; i++) low = Mathf.Min(low, r[i].y);
+            Assert.Greater(low, A.y - 0.2f, "no ceiling once cleared: it hangs as before");
+        }
+
+        // Settings-screen plan Task 18d: the hatch's hoses hang from the tube's back, which faces up when the
+        // screen is down, so their slack falls onto it. A rope between two ports over a box tilted 30 degrees
+        // (the back cover, about), settled: the deepest a free point gets into the box grown by the clearance
+        // (positive is in).
+        static float IntoTheBox(bool box)
+        {
+            const float Clear = 0.0055f;
+            var at = Matrix4x4.TRS(new Vector3(0f, 2.62f, 0.04f), Quaternion.Euler(30f, 0f, 0f), Vector3.one);
+            Vector3 half = new Vector3(0.10f, 0.02f, 0.08f);
+            Vector3 a = new Vector3(-0.06f, 2.70f, 0f), b = new Vector3(0.06f, 2.70f, 0.06f);
+            var r = new WireRope(0.30f, 0.01f, 14);
+            r.Place(a, Vector3.down, b, Vector3.down);
+            Matrix4x4 to = at.inverse;
+            float deepest = float.MinValue;
+            for (int i = 0; i < 216; i++)
+            {
+                r.ClearBoxes();
+                if (box) r.AddBox(at, Vector3.zero, half, Clear);
+                r.Tick(a, Vector3.down, b, Vector3.down, Dt);
+            }
+
+            for (int j = 0; j < r.Count; j++)
+            {
+                if (r.InvMass(j) <= 0f) continue;
+                Vector3 q = to.MultiplyPoint3x4(r[j]);
+                float d = Mathf.Min(half.x + Clear - Mathf.Abs(q.x), Mathf.Min(half.y + Clear - Mathf.Abs(q.y), half.z + Clear - Mathf.Abs(q.z)));
+                deepest = Mathf.Max(deepest, d);
+            }
+
+            return deepest;
+        }
+
+        [Test]
+        public void Box_KeepsTheFreePointsOutOfIt()
+        {
+            float without = IntoTheBox(false), with = IntoTheBox(true);
+            TestContext.WriteLine($"deepest into the box: {without * 1000f:F1} mm without, {with * 1000f:F1} mm with");
+            Assert.Greater(without, 0.005f, "control: with no box the slack falls into it");
+            Assert.LessOrEqual(with, 1e-4f, "with one, no free point in it or nearer than the clearance");
+        }
     }
 }

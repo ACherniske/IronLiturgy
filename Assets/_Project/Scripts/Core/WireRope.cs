@@ -58,6 +58,12 @@ namespace IronLiturgy.Core
         Vector3 _fall;
         float _minBend;
         float _minSkip;
+        bool _ceiling;
+        Vector3 _cPoint, _cUp;
+        float _cClear;
+        readonly Matrix4x4[] _boxFrom = new Matrix4x4[MaxBoxes], _boxTo = new Matrix4x4[MaxBoxes];
+        readonly Vector3[] _boxCentre = new Vector3[MaxBoxes], _boxHalf = new Vector3[MaxBoxes];
+        int _boxes;
 
         /// <param name="hangLength">The hanging part's length, lead to lead.</param>
         /// <param name="bend">How far each end runs straight out of its port before it hangs.</param>
@@ -198,6 +204,8 @@ namespace IronLiturgy.Core
         {
             if (_minBend > 0f) Stiffen();
             Solve();
+            if (_ceiling) Ceil();
+            if (_boxes > 0) Boxes();
         }
 
         /// <summary>Ends a frame stepped from outside: the pins exactly on the ports, a NaN never kept.</summary>
@@ -251,6 +259,83 @@ namespace IronLiturgy.Core
         {
             float m = v.magnitude;
             return m > 1e-6f ? v / m : Vector3.forward;
+        }
+
+        /// <summary>
+        /// A plane the free points stay under (settings-screen plan Task 18d: the hatch's cables hang 8 mm under
+        /// the ceiling): through <paramref name="point"/>, <paramref name="up"/> out of the cabin, each free point
+        /// kept <paramref name="clearance"/> (the tube's radius) below it, its motion into it stopped. World space;
+        /// set it each frame the plane moves. The ports and their leads are the caller's to place under it.
+        /// </summary>
+        public void SetCeiling(Vector3 point, Vector3 up, float clearance)
+        {
+            _ceiling = true;
+            _cPoint = point;
+            _cUp = up.normalized;
+            _cClear = Math.Max(0f, clearance);
+        }
+
+        /// <summary>No ceiling (the default).</summary>
+        public void ClearCeiling() => _ceiling = false;
+
+        /// <summary>The most boxes <see cref="AddBox"/> keeps; more are ignored.</summary>
+        public const int MaxBoxes = 4;
+
+        /// <summary>No boxes (the default; a caller whose boxes move clears and adds them each frame).</summary>
+        public void ClearBoxes() => _boxes = 0;
+
+        /// <summary>
+        /// A box the free points stay out of (settings-screen plan Task 18d: the hatch's hoses rest on the tube's
+        /// back, not through it): <paramref name="centre"/> and <paramref name="half"/> its extents in the frame
+        /// <paramref name="localToWorld"/> maps to world space (rotation and translation; unit scale), grown by
+        /// <paramref name="clearance"/> (the tube's radius). A point inside goes out the nearest face, its motion
+        /// into that face stopped. At most <see cref="MaxBoxes"/>.
+        /// </summary>
+        public void AddBox(Matrix4x4 localToWorld, Vector3 centre, Vector3 half, float clearance)
+        {
+            if (_boxes >= MaxBoxes) return;
+            _boxFrom[_boxes] = localToWorld;
+            _boxTo[_boxes] = localToWorld.inverse;
+            _boxCentre[_boxes] = centre;
+            _boxHalf[_boxes] = half + Vector3.one * Math.Max(0f, clearance);
+            _boxes++;
+        }
+
+        void Boxes()
+        {
+            int n = _p.Length;
+            for (int k = 0; k < _boxes; k++)
+            {
+                Matrix4x4 to = _boxTo[k], from = _boxFrom[k];
+                Vector3 c = _boxCentre[k], e = _boxHalf[k];
+                for (int i = 2; i < n - 2; i++)
+                {
+                    Vector3 q = to.MultiplyPoint3x4(_p[i]) - c;
+                    float dx = e.x - Math.Abs(q.x), dy = e.y - Math.Abs(q.y), dz = e.z - Math.Abs(q.z);
+                    if (dx <= 0f || dy <= 0f || dz <= 0f) continue;
+                    Vector3 face;
+                    if (dx <= dy && dx <= dz) { face = new Vector3(q.x < 0f ? -1f : 1f, 0f, 0f); q.x = face.x * e.x; }
+                    else if (dy <= dz) { face = new Vector3(0f, q.y < 0f ? -1f : 1f, 0f); q.y = face.y * e.y; }
+                    else { face = new Vector3(0f, 0f, q.z < 0f ? -1f : 1f); q.z = face.z * e.z; }
+                    _p[i] = from.MultiplyPoint3x4(q + c);
+                    Vector3 outward = from.MultiplyVector(face);
+                    float into = Vector3.Dot(_p[i] - _prev[i], outward);
+                    if (into < 0f) _prev[i] += outward * into;   // it stops on the face, no bounce
+                }
+            }
+        }
+
+        void Ceil()
+        {
+            int n = _p.Length;
+            for (int i = 2; i < n - 2; i++)
+            {
+                float d = Vector3.Dot(_p[i] - _cPoint, _cUp) + _cClear;
+                if (d <= 0f) continue;
+                _p[i] -= _cUp * d;
+                float into = Vector3.Dot(_p[i] - _prev[i], _cUp);
+                if (into > 0f) _prev[i] += _cUp * into;   // it stops against the ceiling, no bounce
+            }
         }
 
         static float Mass(int i, int n) => i <= 1 || i >= n - 2 ? 0f : 1f;   // inverse mass: leads pinned
