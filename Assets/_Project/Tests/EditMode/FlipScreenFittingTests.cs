@@ -403,6 +403,48 @@ namespace IronLiturgy.Tests
             }
         }
 
+        // Headset check (owner, 2026-12-08): "I cant push the buttons on the screen". The rig's own fingertip,
+        // put on a key's cap and pushed 5 mm in, picks that key's row.
+        [Test]
+        public void Keys_PushedByTheRigsFingertip()
+        {
+            var rig = _scene.GetRootGameObjects().Select(g => g.GetComponent<Fingertips>()).FirstOrDefault(t => t != null);
+            Assert.IsNotNull(rig, "the rig's Fingertips");
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var tip = (Transform)typeof(Fingertips).GetField("right", flags).GetValue(rig);
+            Assert.IsNotNull(tip, "the right poke point");
+            Vector3 tipWas = tip.position;
+            var aux2 = Aux2();
+            bool was = aux2.IsOn;
+            try
+            {
+                aux2.Set(true, false);
+                _arm.SendOut();
+                for (int k = 0; k < 108; k++) _arm.Tick(Dt);
+                _screen.Tick(Dt);
+                Assert.IsTrue(_screen.Live, "down, still and live");
+                foreach (var which in new[] { ScreenKey.Row2, ScreenKey.Row4 })
+                {
+                    var key = _screen.Key(which);
+                    var cap = (Transform)typeof(PushButton).GetField("cap", flags).GetValue(key);
+                    Vector3 top = cap.position, up = cap.parent.up;
+                    tip.position = top + up * 0.01f;   // over the cap
+                    for (int k = 0; k < 3; k++) key.Tick(Dt);
+                    tip.position = top - up * 0.005f;   // 5 mm in
+                    for (int k = 0; k < 3; k++) key.Tick(Dt);
+                    tip.position = top + up * 0.02f;   // off again
+                    for (int k = 0; k < 3; k++) key.Tick(Dt);
+                    Assert.AreEqual((int)which, _screen.Menu.Picked, which + " pushed by the fingertip picks its row");
+                }
+            }
+            finally
+            {
+                tip.position = tipWas;
+                aux2.Set(was, false);
+                _screen.Tick(Dt);
+            }
+        }
+
         [Test]
         public void MenuButton_DropsIt_OnlyWithPower()
         {
@@ -455,6 +497,35 @@ namespace IronLiturgy.Tests
             {
                 aux2.Set(was, false);
             }
+        }
+
+        // Headset check (owner, 2026-12-08): "Pulling straight down causes the screen to not open all the way ...
+        // It should follow its set path on a pull straight down." Then pushed straight up, it goes home.
+        [Test]
+        public void HandPull_StraightDown_Latches_StraightUp_Stows()
+        {
+            _arm.Value = 0f;
+            Vector3 start = _arm.GripWorld(0f);
+            Assert.IsTrue(_arm.BeginGrab(Hand.Right, start), "a hand on the pull bar");
+            for (int k = 1; k <= 140; k++)   // 0.45 m down over ~1.25 s, then held
+            {
+                _arm.Drag(Hand.Right, start + Vector3.down * Mathf.Min(0.45f, k * 0.005f));
+                _arm.Tick(Dt);
+            }
+            _arm.EndGrab(Hand.Right);
+            for (int k = 0; k < 36; k++) _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsLatched, $"a straight pull down latches it (value {_arm.Value:F3})");
+
+            Vector3 low = _arm.GripWorld(1f);
+            Assert.IsTrue(_arm.BeginGrab(Hand.Right, low), "the bar again, down");
+            for (int k = 1; k <= 140; k++)
+            {
+                _arm.Drag(Hand.Right, low + Vector3.up * Mathf.Min(0.45f, k * 0.005f));
+                _arm.Tick(Dt);
+            }
+            _arm.EndGrab(Hand.Right);
+            for (int k = 0; k < 72; k++) _arm.Tick(Dt);
+            Assert.IsTrue(_arm.IsStowed, $"a straight push up stows it (value {_arm.Value:F3})");
         }
 
         [Test]
