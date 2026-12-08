@@ -117,6 +117,8 @@ namespace IronLiturgy.Mech
 
         /// <summary>The standby page's text brightness, a share of the menu's (owner, 2026-12-06).</summary>
         public const float StandbyDim = 0.45f;
+        /// <summary>A row that doesn't count now (LOCK CONE under STICK, design 13.2): its line at this share of the menu's brightness.</summary>
+        public const float InactiveDim = 0.33f;
 
         /// <summary>Lit and showing the standby page (design 12.2): stowed or on its way home. As of the last
         /// <see cref="Tick"/> or bind.</summary>
@@ -279,6 +281,9 @@ namespace IronLiturgy.Mech
             {
                 case MenuResult.None:
                     return result;
+                case MenuResult.Unavailable:   // a row that doesn't count now (design 13.2): the click alone
+                    DullClick();
+                    break;
                 case MenuResult.AtEnd:
                     DullClick();
                     if (key != ScreenKey.Reset)   // RESET with nothing to do: the click alone (owner, 2026-12-05)
@@ -484,6 +489,13 @@ namespace IronLiturgy.Mech
                 return;
             }
 
+            // A row that doesn't count now is drawn dim (design 13.2); only on a change: TMP rebuilds its colours.
+            if (_bright != null && slot < _bright.Length - 1)
+            {
+                Color want = _menu.Model.IsActive(_menu.CurrentPage.Rows[slot]) ? _bright[slot] : Inactive(_bright[slot]);
+                if (text.color != want) text.color = want;
+            }
+
             if (slot == _doneSlot) WriteDone(slot, buf);
             if (slot == _flashSlot && !_flash.Visible)
             {
@@ -516,6 +528,7 @@ namespace IronLiturgy.Mech
         }
 
         static Color Dimmed(Color c) => new Color(c.r * StandbyDim, c.g * StandbyDim, c.b * StandbyDim, c.a);
+        static Color Inactive(Color c) => new Color(c.r * InactiveDim, c.g * InactiveDim, c.b * InactiveDim, c.a);
 
         // An action row's line is its label alone: put "[DONE]" at the right edge, with leaders.
         void WriteDone(int slot, char[] buf)

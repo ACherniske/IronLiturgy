@@ -454,6 +454,41 @@ namespace IronLiturgy.Tests
             AssertStandby("powered up stowed", bright);
         }
 
+        static Color Inactive(Color c) => new Color(c.r * SettingsScreen.InactiveDim, c.g * SettingsScreen.InactiveDim, c.b * SettingsScreen.InactiveDim, c.a);
+
+        [Test]
+        public void Line_InactiveRow_Dim_AndBrightAgain()
+        {
+            // Design 13.2 (owner, 2026-12-08): with AIM on STICK the LOCK CONE row is dim and won't pick.
+            MakeLive();
+            Color bright = _lines[3].color;
+            _unit.Press(ScreenKey.Row2);
+            Assert.AreEqual(MenuResult.Changed, _unit.Press(ScreenKey.Up), "AIM to STICK");
+            _unit.Tick(Dt);
+            AssertColour(Inactive(bright), _lines[3].color, "LOCK CONE dim");
+            AssertColour(bright, _lines[2].color, "AIM itself bright");
+            StringAssert.EndsWith("[MEDIUM]", _lines[3].text, "its value still shown");
+
+            int dull = _unit.DullClicks;
+            Assert.AreEqual(MenuResult.Unavailable, _unit.Press(ScreenKey.Row3));
+            Assert.AreEqual(dull + 1, _unit.DullClicks, "the dull click");
+            StringAssert.StartsWith("> AIM", _lines[2].text, "the pick stays on AIM");
+
+            _unit.Press(ScreenKey.Page);   // page 2's fourth row (VIGNETTE) counts: the dim follows the row, not the slot
+            _unit.Tick(Dt);
+            AssertColour(bright, _lines[3].color, "page 2, row 4 bright");
+            _unit.Press(ScreenKey.Page);
+            _unit.Press(ScreenKey.Page);   // back to page 1
+            _unit.Tick(Dt);
+            AssertColour(Inactive(bright), _lines[3].color, "page 1 again: LOCK CONE still dim");
+
+            _unit.Press(ScreenKey.Row2);
+            Assert.AreEqual(MenuResult.Changed, _unit.Press(ScreenKey.Down), "AIM back to STICK+LOCK");
+            _unit.Tick(Dt);
+            AssertColour(bright, _lines[3].color, "LOCK CONE bright again");
+            Assert.AreEqual(MenuResult.Picked, _unit.Press(ScreenKey.Row3), "and it picks");
+        }
+
         [Test]
         public void Tick_NoGarbage_OutsideRewrites()
         {
@@ -490,6 +525,7 @@ namespace IronLiturgy.Tests
                         if (n % 100 == 0) _unit.Press((n / 100) % 4 < 2 ? ScreenKey.Up : ScreenKey.Down);
                         if (n % 100 == 50) _model.Step(SettingId.Twist, (n / 100) % 2 == 0 ? +1 : -1);
                         if (n % 100 == 75) _unit.Press(ScreenKey.Page);
+                        if (n % 100 == 25) _model.Step(SettingId.Aim, (n / 100) % 2 == 0 ? +1 : -1);   // LOCK CONE dims and lights (design 13.2)
                         int redraws = _unit.Redraws;
                         bool typing = _unit.TypingOn, shown = _unit.CursorShown;
                         long before = gc.CurrentValue;
@@ -508,8 +544,8 @@ namespace IronLiturgy.Tests
                 Assert.GreaterOrEqual(typeTicks, 100, "type-on ticks measured (10 page changes, ~15 ticks each)");
                 Assert.GreaterOrEqual(blinkEdges, 40, "blink edges measured");
                 Assert.AreEqual(0, least, "bytes allocated by the ticks that write no text (least of 3 runs)");
-                // 10 outside steps, and five or six flashes of 3 changes each inside Tick (lit, dark, lit).
-                Assert.LessOrEqual(writeTicks, 40, "text written only on the change frames");
+                // 10 + 10 outside steps (TWIST, AIM), and five or six flashes of 3 changes each inside Tick (lit, dark, lit).
+                Assert.LessOrEqual(writeTicks, 50, "text written only on the change frames");
                 Assert.GreaterOrEqual(writeTicks, 10, "the outside steps redraw in Tick");
             }
         }

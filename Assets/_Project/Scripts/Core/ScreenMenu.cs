@@ -7,7 +7,7 @@ namespace IronLiturgy.Core
     public enum ScreenKey { Row0, Row1, Row2, Row3, Row4, Up, Down, Spare, Page, Reset }
 
     /// <summary>What a key press did, for the screen's flash, click and sound.</summary>
-    public enum MenuResult { None, Picked, Changed, AtEnd, Ran, Paged, ResetDone }
+    public enum MenuResult { None, Picked, Changed, AtEnd, Ran, Paged, ResetDone, Unavailable }
 
     /// <summary>One page of the screen: a title for the footer and up to five rows. Pages are data.</summary>
     public sealed class ScreenPage
@@ -30,7 +30,8 @@ namespace IronLiturgy.Core
     /// The settings screen's keys (design D6.2). A row key picks the row beside it; ▲ ▼ step the picked
     /// row (an action row runs either way); the spare does nothing; PAGE goes to the next page, wrapping,
     /// and picks its first row; RESET puts the picked row, and only it, back to its default. Nothing is
-    /// picked until a row key or PAGE is pressed. Whether the keys are live (latched open, powered) is the
+    /// picked until a row key or PAGE is pressed. A row that doesn't count now (<see cref="SettingsModel.IsActive"/>,
+    /// design 13.2) won't pick, and ▲ ▼ RESET leave it alone: <see cref="MenuResult.Unavailable"/>. Whether the keys are live (latched open, powered) is the
     /// screen unit's call, not this class's.
     /// </summary>
     public sealed class ScreenMenu
@@ -75,6 +76,7 @@ namespace IronLiturgy.Core
                 case ScreenKey.Row4:
                     int slot = key - ScreenKey.Row0;
                     if (slot >= CurrentPage.Rows.Length) return MenuResult.None;
+                    if (!Model.IsActive(CurrentPage.Rows[slot])) return MenuResult.Unavailable;   // design 13.2: it stays unpicked
                     Picked = slot;
                     return MenuResult.Picked;
 
@@ -82,6 +84,7 @@ namespace IronLiturgy.Core
                 case ScreenKey.Down:
                     var id = PickedId;
                     if (id == null) return MenuResult.None;
+                    if (!Model.IsActive(id.Value)) return MenuResult.Unavailable;
                     switch (Model.Step(id.Value, key == ScreenKey.Up ? +1 : -1))
                     {
                         case StepResult.Changed: return MenuResult.Changed;
@@ -97,6 +100,7 @@ namespace IronLiturgy.Core
                 case ScreenKey.Reset:
                     var rid = PickedId;
                     if (rid == null) return MenuResult.None;
+                    if (!Model.IsActive(rid.Value)) return MenuResult.Unavailable;
                     // Already at its default (or the RECENTER action): nothing moved, so the dull click.
                     return Model.Reset(rid.Value) ? MenuResult.ResetDone : MenuResult.AtEnd;
 

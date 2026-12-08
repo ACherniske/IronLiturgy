@@ -178,5 +178,32 @@ namespace IronLiturgy.Tests
             Assert.Throws<System.ArgumentException>(() => new ScreenPage("X",
                 SettingId.Drive, SettingId.Twist, SettingId.Aim, SettingId.LockCone, SettingId.Range, SettingId.Sway));
         }
+
+        [Test]
+        public void RowKey_InactiveRow_Unavailable_NothingPicked()
+        {
+            var menu = NewMenu(out var m);
+            m.Set(SettingId.Aim, 1);   // STICK: LOCK CONE (row 3) doesn't count
+            Assert.AreEqual(MenuResult.Unavailable, menu.Press(ScreenKey.Row3));
+            Assert.AreEqual(-1, menu.Picked, "nothing picked");
+            Assert.AreEqual(MenuResult.Picked, menu.Press(ScreenKey.Row2));
+            Assert.AreEqual(MenuResult.Unavailable, menu.Press(ScreenKey.Row3));
+            Assert.AreEqual(2, menu.Picked, "the pick stays on AIM");
+            Assert.AreEqual(MenuResult.Changed, menu.Press(ScreenKey.Down), "AIM back to STICK+LOCK");
+            Assert.AreEqual(MenuResult.Picked, menu.Press(ScreenKey.Row3), "and LOCK CONE picks again");
+        }
+
+        [Test]
+        public void Step_InactivePicked_Unavailable()
+        {
+            var menu = NewMenu(out var m);
+            menu.Press(ScreenKey.Row3);
+            Assert.AreEqual(MenuResult.Changed, menu.Press(ScreenKey.Up));   // MEDIUM -> LARGE
+            m.Set(SettingId.Aim, 1);   // AIM changed under it (a load)
+            Assert.AreEqual(MenuResult.Unavailable, menu.Press(ScreenKey.Down));
+            Assert.AreEqual(MenuResult.Unavailable, menu.Press(ScreenKey.Up));
+            Assert.AreEqual(MenuResult.Unavailable, menu.Press(ScreenKey.Reset));
+            Assert.AreEqual(2, m.Get(SettingId.LockCone), "nothing changed it");
+        }
     }
 }

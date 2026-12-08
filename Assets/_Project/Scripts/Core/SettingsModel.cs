@@ -78,6 +78,9 @@ namespace IronLiturgy.Core
 
         public int Get(SettingId id) => _values[(int)id];
 
+        /// <summary>Whether a row counts now (design 13.2): LOCK CONE only with AIM on STICK+LOCK. Its value is kept either way.</summary>
+        public bool IsActive(SettingId id) => id != SettingId.LockCone || Get(SettingId.Aim) == 0;   // Aim 0: STICK+LOCK
+
         /// <summary>One step up (+1) or down (-1). An action row runs either way.</summary>
         public StepResult Step(SettingId id, int dir)
         {

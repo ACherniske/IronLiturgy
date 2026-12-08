@@ -110,5 +110,29 @@ namespace IronLiturgy.Tests
             Assert.IsFalse(m.Change(SettingId.Range, 1), "same value: no change");
             Assert.AreEqual(1, count, "and nothing raised");
         }
+
+        [Test]
+        public void IsActive_LockCone_FollowsAim()
+        {
+            var m = new SettingsModel();
+            Assert.IsTrue(m.IsActive(SettingId.LockCone), "STICK+LOCK by default: the cone counts");
+            m.Set(SettingId.Aim, 1);   // STICK
+            Assert.IsFalse(m.IsActive(SettingId.LockCone), "STICK alone: no lock, no cone");
+            foreach (var row in m.Rows)
+                if (row.Id != SettingId.LockCone) Assert.IsTrue(m.IsActive(row.Id), row.Label + " always counts");
+            m.Set(SettingId.Aim, 0);
+            Assert.IsTrue(m.IsActive(SettingId.LockCone), "STICK+LOCK again: it counts again");
+        }
+
+        [Test]
+        public void LockCone_Inactive_KeepsItsValue()
+        {
+            var m = new SettingsModel();
+            m.Set(SettingId.LockCone, 2);
+            m.Set(SettingId.Aim, 1);
+            Assert.AreEqual(2, m.Get(SettingId.LockCone), "kept while it doesn't count");
+            m.Set(SettingId.Aim, 0);
+            Assert.AreEqual(2, m.Get(SettingId.LockCone), "and there when it counts again");
+        }
     }
 }
