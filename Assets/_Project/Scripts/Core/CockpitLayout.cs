@@ -356,8 +356,8 @@ namespace IronLiturgy.Core
                     C("HATCH", KitKind.HatchHandle, 0,
                         "Optional step (SEAL): pull down and forward until it clunks into its latch; drags the roof hatch shut and drives the pins in",
                         "OPEN", "SHUT"),
-                    C("LATCH PINS", KitKind.Sculpt, 1, "Two indicator pins that pop flush when the hatch is sealed"),
-                    C("SEAL HOSE", KitKind.Sculpt, 1, "Ribbed hose from the latch along the pod into the roof")),
+                    C("LATCH PINS", KitKind.Sculpt, 0, "Two indicator pins that pop flush when the hatch is sealed"),   // beside the handle, run up the panel (Task 11: a row of their own overran the pod)
+                    C("SEAL HOSE", KitKind.Sculpt, 0, "Ribbed hose from the latch along the pod into the roof")),
 
                 new PanelZone("Slot", "SLOT", CockpitSurface.Slot, -0.20f, 0.20f, 0.32f, 0.70f,   // behind the settings hatch bracket (owner)
                     C("PURGE", KitKind.Chain, 0, "Striped pull: vents the coolant pressure, only while the pump is on"),

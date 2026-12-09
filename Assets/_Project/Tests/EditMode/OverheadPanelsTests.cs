@@ -64,6 +64,11 @@ namespace IronLiturgy.Tests
         [TestCase("Master")]
         [TestCase("EndL")]
         [TestCase("EndR")]
+        [TestCase("Comms")]
+        [TestCase("Breakers")]
+        [TestCase("Armament")]
+        [TestCase("Environment")]
+        [TestCase("Hatch")]
         public void Zone_FlushAndInside(string zoneId)
         {
             PanelZone z = CockpitLayout.Zone(zoneId);
@@ -92,6 +97,11 @@ namespace IronLiturgy.Tests
         [TestCase("Master")]
         [TestCase("EndL")]
         [TestCase("EndR")]
+        [TestCase("Comms")]
+        [TestCase("Breakers")]
+        [TestCase("Armament")]
+        [TestCase("Environment")]
+        [TestCase("Hatch")]
         public void Zone_EveryControlPlaced(string zoneId)
         {
             PanelZone z = CockpitLayout.Zone(zoneId);
@@ -125,6 +135,47 @@ namespace IronLiturgy.Tests
                 {
                     Assert.Contains(PanelPacker.Printed(z, c), printed, $"{zoneId}: {c.Id} labelled");
                 }
+            }
+        }
+
+        [Test]
+        public void Breakers_SixteenIn_KeyInItsClip()
+        {
+            PanelZone z = CockpitLayout.Zone("Breakers");
+            Transform panel = Panel(z);
+            var breakers = z.Controls.Where(c => c.Kit == KitKind.Breaker).ToArray();
+            Assert.AreEqual(16, breakers.Length, "sixteen breakers in the layout");
+            foreach (PanelControl c in breakers)
+            {
+                var cb = panel.Find(c.Id)?.GetComponent<CircuitBreaker>();
+                Assert.IsNotNull(cb, c.Id + ": a circuit breaker");
+                Assert.IsTrue(cb.IsIn, c.Id + ": pushed in at start");
+            }
+            PanelControl clip = z.Controls.Single(c => c.Kit == KitKind.Sculpt);
+            Transform hook = panel.Find(clip.Id);
+            Assert.IsNotNull(hook, "the key's hook");
+            Assert.IsNotNull(hook.GetComponent<HangingKey>(), "the key hangs on it");
+            Renderer key = hook.GetComponentsInChildren<Renderer>(true).FirstOrDefault(r => r.name == "Key");
+            Assert.IsNotNull(key, "the key");
+            Assert.IsTrue(key.enabled && key.gameObject.activeInHierarchy, "the key shows on its hook");
+        }
+
+        [Test]
+        public void Hatch_HandleOpen_PinsAndHosePlaced()
+        {
+            PanelZone z = CockpitLayout.Zone("Hatch");
+            Transform panel = Panel(z);
+            var lever = panel.Find("HATCH")?.GetComponent<KitLever>();
+            Assert.IsNotNull(lever, "the hatch handle");
+            Assert.AreEqual(0, lever.Band, "OPEN at start");
+            foreach (string id in new[] { "LATCH_PINS", "SEAL_HOSE" })
+            {
+                Transform piece = panel.Find(id);
+                Assert.IsNotNull(piece, id + " placed");
+                var mf = piece.GetComponent<MeshFilter>();
+                Assert.IsNotNull(mf, id + ": a mesh");
+                Assert.Greater(mf.sharedMesh.vertexCount, 0, id + ": not empty");
+                Assert.IsTrue(piece.GetComponent<Renderer>().enabled, id + " shows");
             }
         }
 
