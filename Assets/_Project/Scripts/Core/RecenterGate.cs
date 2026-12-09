@@ -28,7 +28,12 @@ namespace IronLiturgy.Core
         }
 
         /// <summary>Advance one frame. Returns true only on the frame the seat should place the pilot.</summary>
-        public bool Update(bool headWorn, Vector3 headLocalPos, float headLocalYaw, float dt)
+        public bool Update(bool headWorn, Vector3 headLocalPos, float headLocalYaw, float dt) =>
+            Update(headWorn, true, headLocalPos, headLocalYaw, dt);
+
+        /// <summary>As <see cref="Update(bool, Vector3, float, float)"/>, but the head must also be level (looking
+        /// ahead): a head looking down or up restarts the still window without re-arming a seat already made.</summary>
+        public bool Update(bool headWorn, bool headLevel, Vector3 headLocalPos, float headLocalYaw, float dt)
         {
             if (!headWorn)
             {
@@ -37,6 +42,11 @@ namespace IronLiturgy.Core
                 return false;
             }
             if (_fired) return false;
+            if (!headLevel)
+            {
+                _stillFor = -1f;
+                return false;
+            }
 
             bool moved = _stillFor < 0f
                 || (headLocalPos - _anchorPos).sqrMagnitude > _stillMetres * _stillMetres

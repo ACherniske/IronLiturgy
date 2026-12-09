@@ -147,6 +147,7 @@ namespace IronLiturgy.Mech
             Mounted = null;
             box.Item.Grab.interactionLayers = InteractionLayerMask.GetMask("Default", "AmmoBox");
             _feed.Clear();
+            box.SetFeeding(false);
             if (lid != null) lid.Set(true, false);
         }
 
@@ -238,6 +239,7 @@ namespace IronLiturgy.Mech
 
             Mounted = box;
             box.Item.Grab.interactionLayers = _lockedLayers;   // hands (Default) can no longer take it
+            box.SetFeeding(true);
             sfx.PlayOneShot(_seat);
             if (haptics != null) haptics.Pulse(box.Item.LastHand, 0.6f, 0.08f);
             BoxMounted?.Invoke();

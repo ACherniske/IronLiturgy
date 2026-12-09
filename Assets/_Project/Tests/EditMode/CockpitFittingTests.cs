@@ -215,9 +215,10 @@ namespace IronLiturgy.Tests
                             Assert.IsTrue(zone.Controls.Any(c => c.Id == part.name), $"{p.name}/{part.name} is one of {zone.Id}'s controls");
                 }
             Transform views = _fitting.Find("Views");   // cockpit move plan Phase 1: the old cockpit's parts, moved in on purpose
+            Transform ammo = _fitting.Find("Ammo");     // cockpit move plan Task 2: the ammo rack and feed
             bool Home(Component c) =>
                 c.transform.IsChildOf(chair) || (strip != null && c.transform.IsChildOf(strip)) || (flip != null && c.transform.IsChildOf(flip))
-                || (views != null && c.transform.IsChildOf(views)) || OnAPanel(c);
+                || (views != null && c.transform.IsChildOf(views)) || (ammo != null && c.transform.IsChildOf(ammo)) || OnAPanel(c);
             string[] Stray<T>() where T : Component =>
                 All<T>().Where(c => c != null && !Home(c)).Select(c => typeof(T).Name + " on " + c.name).ToArray();
             Assert.IsEmpty(Stray<XRBaseInteractable>(), "interactables");

@@ -146,5 +146,200 @@ namespace IronLiturgy.Tests
                 colour.Set(wasAmber);
             }
         }
+
+        // Cockpit move plan Task 2 (design 10): the ammo rack and feed at the right shoulder, finished art.
+        static readonly Vector3 Shoulder = new Vector3(0.20f, 2.95f, -0.25f);   // the eye (0, 3.20, -0.25) + (0.20, -0.25, 0)
+        const float Wall = 0.48f, ChairEdge = 0.28f;
+        static string P(Vector3 v) => v.ToString("F3");
+
+        Transform Ammo(string path)
+        {
+            var t = _fitting.Find("Ammo/" + path);
+            Assert.IsNotNull(t, "Fitting/Ammo/" + path);
+            return t;
+        }
+
+        [Test]
+        public void Ammo_AtTheRightShoulder()
+        {
+            var mount = Ammo("Feed/BoxMount");
+            var box = mount.GetComponent<BoxCollider>();
+            Vector3 centre = box != null ? mount.TransformPoint(box.center) : mount.position;
+            Assert.Less(Vector3.Distance(centre, Shoulder), 0.30f, "the cradle within 0.30 m of the right shoulder: " + P(centre));
+            // Design 10a: a roof chute where the rack stood; Slot_0 is its mouth and the slots run up it.
+            var slots = Enumerable.Range(0, 4).Select(i => Ammo("AmmoRack/Slot_" + i)).ToArray();
+            Assert.Less(Vector3.Distance(slots[0].position, Shoulder), 0.45f, "the chute's mouth within 0.45 m of the shoulder: " + P(slots[0].position));
+            for (int i = 1; i < 4; i++)
+                Assert.Greater(slots[i].position.y, slots[i - 1].position.y + 0.2f, "Slot_" + i + " above Slot_" + (i - 1) + " in the chute");
+            Assert.IsTrue(new UnityEditor.SerializedObject(Ammo("AmmoRack").GetComponent<AmmoRack>()).FindProperty("stacked").boolValue, "the cans drop down the chute");
+            foreach (var r in _fitting.Find("Ammo").GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name == "OutsideChute") continue;
+                Assert.GreaterOrEqual(r.bounds.min.x, ChairEdge + 0.01f, r.name + " clear of the chair's edge");
+                Assert.LessOrEqual(r.bounds.max.x, Wall + 0.002f, r.name + " inside the wall");
+            }
+        }
+
+        static readonly string[] MechSide = { "mover", "haptics", "power", "cockpit", "fingertips", "sfx", "sound", "m_InteractionManager", "m_CustomReticle", "m_ParentInteractableObject" };
+
+        [Test]
+        public void Ammo_FeedWired()
+        {
+            var ammo = _fitting.Find("Ammo");
+            Assert.IsNotNull(ammo, "Fitting/Ammo");
+            int checkedRefs = 0;
+            foreach (var mb in ammo.GetComponentsInChildren<MonoBehaviour>(true).Where(m => m.GetType().Namespace == "IronLiturgy.Mech"))
+            {
+                var so = new UnityEditor.SerializedObject(mb);
+                var it = so.GetIterator();
+                while (it.NextVisible(true))
+                {
+                    if (it.propertyType != UnityEditor.SerializedPropertyType.ObjectReference || it.name == "m_Script") continue;
+                    if (MechSide.Any(n => it.propertyPath.StartsWith(n))) continue;
+                    var o = it.objectReferenceValue;
+                    Assert.IsNotNull(o, mb.GetType().Name + " on " + mb.name + ": " + it.propertyPath);
+                    var t = o is Component c ? c.transform : o is GameObject g ? g.transform : null;
+                    if (t != null) Assert.IsTrue(t.IsChildOf(ammo), mb.GetType().Name + "." + it.propertyPath + " inside Fitting/Ammo");
+                    checkedRefs++;
+                }
+            }
+            Assert.Greater(checkedRefs, 20, "the feed's and rack's references");
+            Assert.IsNotNull(ammo.GetComponentInChildren<FeedMechanism>(true), "a FeedMechanism");
+            Assert.IsNotNull(ammo.GetComponentInChildren<AmmoRack>(true), "an AmmoRack");
+        }
+
+        [Test]
+        public void Ammo_SeatedCanFeedsTheBreech()
+        {
+            var attach = Ammo("Feed/BoxMount/Attach");
+            var can = Ammo("AmmoRack/Slot_0").GetComponentInChildren<AmmoBox>(true).transform;
+            var canAttach = can.Find("Attach");
+            // The socket puts the can's Attach on its own: can pose = socket attach * inverse(can attach, local to the can).
+            Matrix4x4 local = can.worldToLocalMatrix * canAttach.localToWorldMatrix;
+            Matrix4x4 seated = attach.localToWorldMatrix * local.inverse;
+            Vector3 mouth = seated.MultiplyPoint3x4(can.InverseTransformPoint(can.Find("Mouth").position));
+            var path = Ammo("Feed/Chain");
+            Assert.Less(Vector3.Distance(mouth, path.Find("Path_0").position), 0.03f, "the seated can's mouth at the chain's start: " + P(mouth));
+            var last = path.Cast<Transform>().Where(n => n.name.StartsWith("Path_")).OrderBy(n => n.name).Last().position;
+            var throat = Ammo("Feed/Throat");
+            var tb = throat.GetComponent<BoxCollider>();
+            Assert.IsNotNull(tb, "the breech's Throat marks the feed tray's end");
+            Assert.IsTrue(new Bounds(throat.TransformPoint(tb.center), Vector3.Scale(tb.size, throat.lossyScale)).Contains(last), "the chain ends in the throat: " + P(last));
+            Assert.Greater(Ammo("Feed/ChuteExit").position.x, 0.54f, "the empty can leaves outside the hull");
+        }
+
+        [Test]
+        public void Ammo_FinishedArt_Mounted()
+        {
+            var ammo = _fitting.Find("Ammo");
+            Assert.IsNotNull(ammo, "Fitting/Ammo");
+            var renderers = ammo.GetComponentsInChildren<Renderer>(true);
+            Assert.Greater(renderers.Length, 10, "the art");
+            foreach (var r in renderers)
+                foreach (var m in r.sharedMaterials)
+                    Assert.IsTrue(m != null && m.name.StartsWith("Kit_"), r.name + ": a Kit material, not " + (m ? m.name : "none"));
+            foreach (var mf in ammo.GetComponentsInChildren<MeshFilter>(true))
+                Assert.IsTrue(UnityEditor.AssetDatabase.GetAssetPath(mf.sharedMesh).StartsWith("Assets/_Project/Models/ControlKit/Kit"), mf.name + ": a kit model");
+            foreach (var n in new[] { "Feed/FeederBase", "AmmoRack/ChuteFrame" })
+            {
+                var r = Ammo(n).GetComponent<Renderer>();
+                Assert.AreEqual(Wall, r.bounds.max.x, 0.01f, n + " fixed to the wall");
+            }
+            Assert.GreaterOrEqual(Ammo("AmmoRack/ChuteFrame").GetComponent<Renderer>().bounds.max.y, 3.59f, "the chute reaches the roof");
+            Assert.IsNotNull(Ammo("AmmoRack/MouthFloor").GetComponent<BoxCollider>(), "the mouth's floor holds a dropped can");
+        }
+
+        [Test]
+        public void Ammo_ClearOfTheChair()
+        {
+            var chair = _fitting.Find("PilotChair").GetComponentsInChildren<Renderer>(true).Select(r => r.bounds).ToArray();
+            Assert.IsNotEmpty(chair, "the chair");
+            foreach (var r in _fitting.Find("Ammo").GetComponentsInChildren<Renderer>(true))
+            {
+                var b = r.bounds;
+                b.Expand(0.02f);
+                foreach (var c in chair)
+                    Assert.IsFalse(b.Intersects(c) && b.min.x < c.max.x, r.name + " within 1 cm of the chair");
+            }
+        }
+
+        [Test]
+        public void Hud_StartsBright_DrawnAsAddedLight()
+        {
+            // Owner headset check, 2026-12-09: "looked dark not glowing". HUD BRT starts at its brightest, and
+            // the phosphor text and lines add light over the view (a collimated HUD's look), the knockout doesn't.
+            var brt = _fitting.Find("Panels/Panel_Avionics/HUD_BRT").GetComponent<RotaryKnob>();
+            var so = new UnityEditor.SerializedObject(brt);
+            Assert.AreEqual(so.FindProperty("positions").intValue - 1, so.FindProperty("start").intValue, "HUD BRT starts at its brightest");
+            var hud = _fitting.Find("Views").GetComponent<WindscreenHud>();
+            var hso = new UnityEditor.SerializedObject(hud);
+            var texts = hso.FindProperty("texts");
+            var marks = hso.FindProperty("marks");
+            Assert.Greater(texts.arraySize, 0);
+            for (int i = 0; i < texts.arraySize; i++)
+            {
+                var m = ((TMP_Text)texts.GetArrayElementAtIndex(i).objectReferenceValue).fontSharedMaterial;
+                Assert.AreEqual((float)UnityEngine.Rendering.BlendMode.One, m.GetFloat("_HudDstBlend"), m.name + " adds light");
+                Assert.GreaterOrEqual(m.GetFloat("_GlowOuter"), 0.5f, m.name + " glows");
+            }
+            for (int i = 0; i < marks.arraySize; i++)
+            {
+                var m = ((Renderer)marks.GetArrayElementAtIndex(i).objectReferenceValue).sharedMaterial;
+                Assert.AreEqual((float)UnityEngine.Rendering.BlendMode.One, m.GetFloat("_DstBlend"), m.name + " adds light");
+            }
+        }
+
+        [Test]
+        public void Rig_HandsReachTheAmmo()
+        {
+            // Owner headset check, 2026-12-09: only the breech lid worked. The hands' near-grab search has to
+            // include every layer the ammo's grab colliders are on, as the mech's rig does.
+            var casters = _scene.GetRootGameObjects()
+                .SelectMany(g => g.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.Casters.SphereInteractionCaster>(true)).ToArray();
+            Assert.IsNotEmpty(casters, "the rig's near-grab casters");
+            var layers = _fitting.Find("Ammo").GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable>(true)
+                .SelectMany(i => i.colliders.Count > 0 ? i.colliders.ToArray() : i.GetComponentsInChildren<Collider>(true))   // filled on Awake
+                .Where(c => c != null && !c.isTrigger).Select(c => c.gameObject.layer).Distinct().ToArray();
+            Assert.IsNotEmpty(layers, "the ammo's grab colliders");
+            foreach (var c in casters)
+                foreach (int l in layers)
+                    Assert.IsTrue((c.physicsLayerMask.value & (1 << l)) != 0, c.name + " finds " + LayerMask.LayerToName(l));
+        }
+
+        [Test]
+        public void Ammo_ClearOfTheStickFold()
+        {
+            // The right stick's plate folds up and out through x 0.05-0.43, y 2.67-2.93 (design 10a).
+            var fold = Object.FindObjectsByType<ChairFold>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(f => f.gameObject.scene == _scene);
+            var so = new UnityEditor.SerializedObject(fold);
+            var plate = (Transform)so.FindProperty("plateR").objectReferenceValue;
+            Vector3 axis = so.FindProperty("foldAxisR").vector3Value;
+            float deg = so.FindProperty("foldDegreesR").floatValue;
+            Collide("Ammo");
+            var ammo = new HashSet<Collider>(_fitting.Find("Ammo").GetComponentsInChildren<Collider>(true));
+            var parts = plate.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null).ToArray();
+            Quaternion rest = plate.localRotation;
+            var hits = new Collider[32];
+            try
+            {
+                for (int i = 0; i <= 30; i++)
+                {
+                    plate.localRotation = rest * Quaternion.AngleAxis(deg * i / 30f, axis);
+                    Physics.SyncTransforms();
+                    foreach (var f in parts)
+                    {
+                        Bounds b = f.sharedMesh.bounds;
+                        Vector3 half = Vector3.Scale(b.extents, f.transform.lossyScale) + Vector3.one * 0.01f;
+                        int n = Physics.OverlapBoxNonAlloc(f.transform.TransformPoint(b.center), half, hits, f.transform.rotation, ~0, QueryTriggerInteraction.Collide);
+                        for (int h = 0; h < n; h++)
+                            Assert.IsFalse(ammo.Contains(hits[h]), $"{f.name} within 1 cm of the ammo's {hits[h].name} at {i * 100 / 30}% folded");
+                    }
+                }
+            }
+            finally
+            {
+                plate.localRotation = rest;
+            }
+        }
     }
 }

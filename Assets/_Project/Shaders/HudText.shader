@@ -1,5 +1,6 @@
 // IronLiturgy: a copy of TextMesh Pro's Distance Field shader for the projected windscreen HUD (cockpit move plan
-// Task 1b): its depth test is a material setting (_HudZTest, Always for the HUD), where TMP's reads a global.
+// Task 1b): its depth test is a material setting (_HudZTest, Always for the HUD), where TMP's reads a global, and its
+// blend too (_HudSrcBlend/_HudDstBlend: One, One for phosphor that adds light; TMP's premultiplied blend by default).
 Shader "IronLiturgy/HudText" {
 
 Properties {
@@ -77,6 +78,8 @@ Properties {
 	_MaskSoftnessY		("Mask SoftnessY", float) = 0
 
 	_HudZTest		("HUD Depth Test", Float) = 8
+	_HudSrcBlend		("HUD Src Blend", Float) = 1
+	_HudDstBlend		("HUD Dst Blend", Float) = 10
 	_StencilComp		("Stencil Comparison", Float) = 8
 	_Stencil			("Stencil ID", Float) = 0
 	_StencilOp			("Stencil Operation", Float) = 0
@@ -110,7 +113,7 @@ SubShader {
 	Lighting Off
 	Fog { Mode Off }
 	ZTest [_HudZTest]
-	Blend One OneMinusSrcAlpha
+	Blend [_HudSrcBlend] [_HudDstBlend]
 	ColorMask [_ColorMask]
 
 	Pass {

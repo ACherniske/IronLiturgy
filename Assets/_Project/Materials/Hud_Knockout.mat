@@ -64,6 +64,8 @@ Material:
     - _GlowOuter: 0.05
     - _GlowPower: 0.75
     - _GradientScale: 7
+    - _HudDstBlend: 10
+    - _HudSrcBlend: 1
     - _HudZTest: 8
     - _LightAngle: 3.1416
     - _MaskSoftnessX: 0

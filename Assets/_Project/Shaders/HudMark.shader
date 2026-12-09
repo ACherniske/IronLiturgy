@@ -11,6 +11,9 @@ Shader "IronLiturgy/HudMark"
         // The windscreen HUD (cockpit move plan Task 1b) draws only inside the front window's stencil mask.
         _StencilRef ("Stencil Ref", Float) = 0
         [Enum(UnityEngine.Rendering.CompareFunction)] _StencilComp ("Stencil Comp", Float) = 8
+        // The windscreen HUD adds light (SrcAlpha, One); the default blends (SrcAlpha, OneMinusSrcAlpha).
+        [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src Blend", Float) = 5
+        [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst Blend", Float) = 10
     }
 
     SubShader
@@ -23,7 +26,7 @@ Shader "IronLiturgy/HudMark"
             Stencil { Ref [_StencilRef] Comp [_StencilComp] }
             ZWrite Off
             Cull Off
-            Blend SrcAlpha OneMinusSrcAlpha
+            Blend [_SrcBlend] [_DstBlend]
 
             HLSLPROGRAM
             #pragma vertex Vert
@@ -34,6 +37,8 @@ Shader "IronLiturgy/HudMark"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
                 float _ZTest;
+                float _SrcBlend;
+                float _DstBlend;
                 float _StencilRef;
                 float _StencilComp;
             CBUFFER_END

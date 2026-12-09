@@ -268,5 +268,19 @@ namespace IronLiturgy.Tests
             Fire();
             Assert.AreEqual(1, _feed.Mounted.Rounds);
         }
+
+        // Cockpit move plan Task 2 (owner headset check, 2026-12-09): the can's own mouth round and the chain's
+        // tail round sat in one place once seated, and fought. The chain carries it while the can feeds.
+        [Test]
+        public void Seated_TheCansMouthRoundHides_TheChainCarriesIt()
+        {
+            var mouth = Make("MouthRound", _a.transform);
+            typeof(AmmoBox).GetField("mouthRound", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(_a, mouth);
+            _a.Rounds = 12;
+            _feed.OnBoxSeated(_a);
+            Assert.IsFalse(mouth.activeSelf, "hidden while seated");
+            _feed.OnBoxLost(_a);
+            Assert.IsTrue(mouth.activeSelf, "taken out full: shown again");
+        }
     }
 }

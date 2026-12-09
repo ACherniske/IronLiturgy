@@ -27,6 +27,9 @@ namespace IronLiturgy.Mech
                  "sample (2026-12-07): looking 45 deg down put the eyes 7 cm forward and 6 cm down.")]
         [SerializeField] Vector3 neckOffset = new Vector3(0f, -0.116f, -0.034f);
 
+        [Tooltip("How far the head may pitch or roll (deg) and still count as level for the seat.")]
+        [SerializeField] float levelDegrees = 20f;
+
         readonly RecenterGate settle = new RecenterGate();
         readonly RecenterSnap reset = new RecenterSnap();
 
@@ -42,9 +45,18 @@ namespace IronLiturgy.Mech
             float yaw = cam.localEulerAngles.y;
 
             // Both run every frame so each keeps its own last pose.
-            bool settled = settle.Update(worn, pos, yaw, Time.unscaledDeltaTime);
+            // A level head only (owner, 2026-12-09: the spawn seat sat higher than the menu's, taken
+            // looking ahead): the neck model is least sure with the head pitched or rolled.
+            Vector3 tilt = cam.localEulerAngles;
+            bool level = Mathf.Abs(Mathf.DeltaAngle(0f, tilt.x)) <= levelDegrees && Mathf.Abs(Mathf.DeltaAngle(0f, tilt.z)) <= levelDegrees;
+            bool settled = settle.Update(worn, level, pos, yaw, Time.unscaledDeltaTime);
             bool wasReset = reset.Update(tracked, pos, yaw);
-            if (settled || wasReset) Recenter();
+            if (settled || wasReset)
+            {
+                float before = cam.position.y;
+                Recenter();
+                Debug.Log($"[PilotSeat] seated ({(settled ? "head settled" : "recenter")}): head local {pos:F3}, pitch {Mathf.DeltaAngle(0f, tilt.x):F0}, eye y {before:F3} -> {cam.position.y:F3}");
+            }
         }
 
         /// <summary>
