@@ -127,12 +127,13 @@ namespace IronLiturgy.Tests
 
         static string P(Vector3 v) => v.ToString("F3");
 
-        PokeSwitch Aux2()
+        // The chair's power: POWER's guarded BATT (overhead panels plan Task 8; it was the throttle's AUX 2).
+        PokeSwitch Batt()
         {
             var chair = _fitting.Find("PilotChair").GetComponent<ChairFold>();
-            var aux2 = new SerializedObject(chair).FindProperty("powerSwitch").objectReferenceValue as PokeSwitch;
-            Assert.IsNotNull(aux2, "the chair's power: AUX 2");
-            return aux2;
+            var batt = new SerializedObject(chair).FindProperty("battery").objectReferenceValue as GuardedToggle;
+            Assert.IsNotNull(batt, "the chair's power: BATT");
+            return batt.Toggle;
         }
 
         Vector3 LabelNormal => -_unit.Find("Bracket/Upper/Fore/Yoke/Screen/HazardLabel").forward;   // a Quad shows its -Z
@@ -170,7 +171,7 @@ namespace IronLiturgy.Tests
         public void Fitting_FlipClears_EverythingAround()
         {
             Colliders();
-            Vector3 light = _fitting.Find("CabinLight").position;
+            Vector3 light = CabinLamp().position;
             var parts = Parts().ToArray();
             var hits = new Collider[16];
             for (int i = 0; i < 200; i++)
@@ -250,10 +251,13 @@ namespace IronLiturgy.Tests
             Assert.Greater(Lowest(), 3.45f, "it hangs no lower than about 8 cm (plus the pull bar and the rods' collars)");
         }
 
+        // The cabin light: the slot dome's since overhead panels plan Task 9 (Fitting/CabinLight before).
+        Transform CabinLamp() => _fitting.GetComponentsInChildren<DomeLight>(true).Single().GetComponentInChildren<Light>(true).transform;
+
         [Test]
         public void Fitting_CabinLight_MovedBack()
         {
-            Transform light = _fitting.Find("CabinLight");
+            Transform light = CabinLamp();
             Assert.AreEqual(-0.22f, light.position.z, 0.03f, "moved back to about z -0.22 (design zone 12)");
             Assert.AreEqual(0f, light.position.x, 0.01f, "on the centre line");
             var head = Head;
@@ -375,19 +379,19 @@ namespace IronLiturgy.Tests
         [Test]
         public void ChairPower_LightsTheScreen()
         {
-            var aux2 = Aux2();
-            bool was = aux2.IsOn;
+            var batt = Batt();
+            bool was = batt.IsOn;
             try
             {
-                aux2.Set(true, false);
+                batt.Set(true, false);
                 _arm.SendOut();
                 for (int k = 0; k < 108; k++) _arm.Tick(Dt);
                 _screen.Tick(Dt);
-                Assert.IsTrue(_screen.Live, "AUX 2 on: down, still and live");
+                Assert.IsTrue(_screen.Live, "BATT on: down, still and live");
                 Assert.IsTrue(_screen.Lit, "the tube on");
-                aux2.Set(false, false);
+                batt.Set(false, false);
                 _screen.Tick(Dt);
-                Assert.IsFalse(_screen.Live, "AUX 2 off: the keys dead");
+                Assert.IsFalse(_screen.Live, "BATT off: the keys dead");
                 Assert.IsFalse(_screen.Lit, "the tube dark");
                 var model = _screen.Menu.Model;
                 var row = _screen.Menu.CurrentPage.Rows[0];
@@ -398,7 +402,7 @@ namespace IronLiturgy.Tests
             }
             finally
             {
-                aux2.Set(was, false);
+                batt.Set(was, false);
                 _screen.Tick(Dt);
             }
         }
@@ -414,11 +418,11 @@ namespace IronLiturgy.Tests
             var tip = (Transform)typeof(Fingertips).GetField("right", flags).GetValue(rig);
             Assert.IsNotNull(tip, "the right poke point");
             Vector3 tipWas = tip.position;
-            var aux2 = Aux2();
-            bool was = aux2.IsOn;
+            var batt = Batt();
+            bool was = batt.IsOn;
             try
             {
-                aux2.Set(true, false);
+                batt.Set(true, false);
                 _arm.SendOut();
                 for (int k = 0; k < 108; k++) _arm.Tick(Dt);
                 _screen.Tick(Dt);
@@ -440,7 +444,7 @@ namespace IronLiturgy.Tests
             finally
             {
                 tip.position = tipWas;
-                aux2.Set(was, false);
+                batt.Set(was, false);
                 _screen.Tick(Dt);
             }
         }
@@ -448,16 +452,16 @@ namespace IronLiturgy.Tests
         [Test]
         public void MenuButton_DropsIt_OnlyWithPower()
         {
-            var aux2 = Aux2();
-            bool was = aux2.IsOn;
+            var batt = Batt();
+            bool was = batt.IsOn;
             try
             {
-                aux2.Set(false, false);
+                batt.Set(false, false);
                 _arm.Value = 0f;
                 Assert.IsFalse(_call.Press(), "no power: the release does nothing");
                 for (int k = 0; k < 144; k++) _arm.Tick(Dt);
                 Assert.IsTrue(_arm.IsStowed, "still stowed after 2 s");
-                aux2.Set(true, false);
+                batt.Set(true, false);
                 Assert.IsTrue(_call.Press(), "powered: it goes");
                 for (int k = 0; k < 86; k++) _arm.Tick(Dt);
                 Assert.IsTrue(_arm.IsLatched, "latched down within 1.2 s");
@@ -467,18 +471,18 @@ namespace IronLiturgy.Tests
             }
             finally
             {
-                aux2.Set(was, false);
+                batt.Set(was, false);
             }
         }
 
         [Test]
         public void HandPull_DropsIt_EvenUnpowered_PageDark()
         {
-            var aux2 = Aux2();
-            bool was = aux2.IsOn;
+            var batt = Batt();
+            bool was = batt.IsOn;
             try
             {
-                aux2.Set(false, false);
+                batt.Set(false, false);
                 _arm.Value = 0f;
                 Assert.IsTrue(_arm.BeginGrab(Hand.Right, _arm.GripWorld(0f)), "a hand on the pull bar");
                 for (int k = 1; k <= 90; k++)
@@ -495,7 +499,7 @@ namespace IronLiturgy.Tests
             }
             finally
             {
-                aux2.Set(was, false);
+                batt.Set(was, false);
             }
         }
 
@@ -531,11 +535,11 @@ namespace IronLiturgy.Tests
         [Test]
         public void Flip_Tick_NoGarbage()
         {
-            var aux2 = Aux2();
-            bool was = aux2.IsOn;
+            var batt = Batt();
+            bool was = batt.IsOn;
             try
             {
-                aux2.Set(true, false);
+                batt.Set(true, false);
                 _arm.Value = 1f;
                 foreach (var w in _cables) w.Init();
                 void Frame()
@@ -585,7 +589,7 @@ namespace IronLiturgy.Tests
             }
             finally
             {
-                aux2.Set(was, false);
+                batt.Set(was, false);
             }
         }
     }
