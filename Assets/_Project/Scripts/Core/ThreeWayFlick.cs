@@ -20,15 +20,18 @@ namespace IronLiturgy.Core
     {
         readonly float _threshold;
         readonly bool _springCentre;
+        readonly bool _springDownOnly;
         bool _inside;
         bool _armed;
         float _low;    // the lowest the finger has been this pass: up travel counts from here
         float _high;   // the highest: down travel counts from here
 
-        public ThreeWayFlick(ThreeWay start, bool springCentre = false, float threshold = 0.015f)
+        /// <param name="springDownOnly">Down is momentary, up stays (a lamp test: TEST springs back, DIM holds).</param>
+        public ThreeWayFlick(ThreeWay start, bool springCentre = false, float threshold = 0.015f, bool springDownOnly = false)
         {
             State = start;
             _springCentre = springCentre;
+            _springDownOnly = springDownOnly;
             _threshold = threshold;
         }
 
@@ -52,7 +55,7 @@ namespace IronLiturgy.Core
         /// <summary>A spring-centre switch away from centre goes back to centre. True when it moved.</summary>
         public bool Release()
         {
-            if (!_springCentre || State == ThreeWay.Centre) return false;
+            if (State == ThreeWay.Centre || !(_springCentre || (_springDownOnly && State == ThreeWay.Down))) return false;
             State = ThreeWay.Centre;
             return true;
         }

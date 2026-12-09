@@ -25,6 +25,8 @@ namespace IronLiturgy.Mech
         [SerializeField] ThreeWay start = ThreeWay.Centre;
         [Tooltip("Momentary: springs back to centre when the finger leaves.")]
         [SerializeField] bool springCentre;
+        [Tooltip("Down is momentary, up stays (ANN LT: TEST springs back to BRT, DIM holds).")]
+        [SerializeField] bool springDownOnly;
         [SerializeField] Fingertips fingertips;
         [Tooltip("Centre of the touch zone in the bat's state frame: at its tip.")]
         [SerializeField] Vector3 zoneCentre = new Vector3(0f, 0.02f, 0f);
@@ -69,7 +71,10 @@ namespace IronLiturgy.Mech
         {
             if (_ready) return;
             _ready = true;
-            _rule = new ThreeWayFlick(start, springCentre);
+            // Placed from its prefab, it can't name the scene's rig: take the scene's Fingertips, as PokeSwitch does
+            // (look gate 2, owner 2026-12-09: breakers wouldn't push in, three-way switches and buttons did nothing).
+            if (fingertips == null) fingertips = FindAnyObjectByType<Fingertips>();
+            _rule = new ThreeWayFlick(start, springCentre, springDownOnly: springDownOnly);
             State = start;
             // The bat as authored, without its start tilt.
             if (lever != null) _rest = lever.localRotation * Quaternion.Inverse(Quaternion.Euler(Angle(start), 0f, 0f));

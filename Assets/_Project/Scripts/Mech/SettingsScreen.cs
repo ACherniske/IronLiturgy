@@ -31,7 +31,7 @@ namespace IronLiturgy.Mech
         [SerializeField] SwingArm arm;
         [Tooltip("The mech's power; found up the hierarchy when empty. None at all (the showcase) = powered.")]
         [SerializeField] MechPower power;
-        [Tooltip("With no mech power: the chair's (its battery, or AUX 2 for now; the fitting's flip-down, design 13.1).")]
+        [Tooltip("With no mech power: the chair's battery (POWER's BATT; the fitting's flip-down, design 13.1).")]
         [SerializeField] ChairFold chairPower;
         [SerializeField] TMP_Text title;
         [Tooltip("The five row lines, top to bottom.")]

@@ -41,6 +41,12 @@ namespace IronLiturgy.Mech
             }
         }
 
+        /// <summary>The lamp test (ANN LT at TEST): full on whatever its mode.</summary>
+        public bool Test { get; set; }
+
+        /// <summary>All the lamps turned down (ANN LT at DIM): 1 as they are.</summary>
+        public float Brightness { get; set; } = 1f;
+
         /// <summary>Sets the lens and colour from code (builders and tests).</summary>
         public void Bind(Renderer lens, int index, Color lampColour, float lampIntensity)
         {
@@ -69,7 +75,7 @@ namespace IronLiturgy.Mech
         {
             Init();
             if (target == null) return;
-            float level = _rule.Level(time);
+            float level = (Test ? 1f : _rule.Level(time)) * Brightness;
             if (level == _written) return;
             _written = level;
             Color c = colour * (level * intensity);
