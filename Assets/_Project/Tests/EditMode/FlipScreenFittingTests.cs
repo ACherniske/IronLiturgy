@@ -207,6 +207,30 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Views_ClearOfTheScreensSwing()
+        {
+            // Cockpit move plan Task 1: the HUD, aim glass and aim panel (Fitting/Views) clear of the screen's swing, 1 cm margin.
+            var views = PanelColliders("Views");
+            Assert.IsNotEmpty(views, "Fitting/Views");
+            var parts = Parts().ToArray();
+            var hits = new Collider[16];
+            for (int i = 0; i < 200; i++)
+            {
+                float v = i / 199f;
+                _arm.Value = v;
+                Physics.SyncTransforms();
+                foreach (var f in parts)
+                {
+                    Bounds b = f.sharedMesh.bounds;
+                    Vector3 half = Vector3.Scale(b.extents, f.transform.lossyScale) + Vector3.one * 0.01f;
+                    int n = Physics.OverlapBoxNonAlloc(f.transform.TransformPoint(b.center), half, hits, f.transform.rotation, ~0, QueryTriggerInteraction.Collide);
+                    for (int h = 0; h < n; h++)
+                        Assert.IsFalse(views.Contains(hits[h]), $"{f.name} within 1 cm of the views' {hits[h].name} at {v:F3}");
+                }
+            }
+        }
+
+        [Test]
         public void Fitting_FlipClears_EverythingAround()
         {
             Colliders();
