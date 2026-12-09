@@ -177,6 +177,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &2531912299121162739
 GameObject:
   m_ObjectHideFlags: 0
@@ -523,6 +525,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &2880401159562862899
 GameObject:
   m_ObjectHideFlags: 0
@@ -642,6 +646,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &2917273379832505647
 GameObject:
   m_ObjectHideFlags: 0
@@ -794,6 +800,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &4147625532299675673
 GameObject:
   m_ObjectHideFlags: 0
@@ -913,6 +921,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &4157674106091997323
 GameObject:
   m_ObjectHideFlags: 0
@@ -1032,6 +1042,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &5139880353964532853
 GameObject:
   m_ObjectHideFlags: 0
@@ -1151,6 +1163,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &5838810137340730039
 GameObject:
   m_ObjectHideFlags: 0
@@ -1200,7 +1214,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.ChairFold
   battery: {fileID: 0}
-  powerSwitch: {fileID: 463927043391308475}
+  powerSwitch: {fileID: 0}
   sticksSwitch: {fileID: 9179829435480413473}
   plateL: {fileID: 5131897929066935465}
   plateR: {fileID: 1379448624721283344}
@@ -1335,6 +1349,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &7066492741518239795
 GameObject:
   m_ObjectHideFlags: 0
@@ -1454,6 +1470,8 @@ MonoBehaviour:
   minBendRadius: 0.01
   owned: 1
   segments: 12
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &7441651078883310773
 GameObject:
   m_ObjectHideFlags: 0
@@ -1573,6 +1591,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &7482471031467369758
 GameObject:
   m_ObjectHideFlags: 0
@@ -1692,6 +1712,8 @@ MonoBehaviour:
   minBendRadius: 0
   owned: 1
   segments: 14
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &8381577068687532951
 GameObject:
   m_ObjectHideFlags: 0
@@ -1811,6 +1833,8 @@ MonoBehaviour:
   minBendRadius: 0.01
   owned: 1
   segments: 12
+  ceiling: {fileID: 0}
+  keepOut: []
 --- !u!1 &9078838815519664785
 GameObject:
   m_ObjectHideFlags: 0
@@ -1947,17 +1971,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6b3021b48aae10849b2a4b4a1f20f2cf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLamp
---- !u!114 &463927043391308475 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5285465075616664520, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}
-  m_PrefabInstance: {fileID: 5704245758716545395}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c0568790dd3cd3c468dc72d0dc541c2d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PokeSwitch
 --- !u!1 &2456502576026030818 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 7871954978242894737, guid: d823a0bfddb5195408dc551720a0ae0c, type: 3}

@@ -133,7 +133,7 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void OnlyTheChairAndStripControls()
+        public void Controls_AreTheLayoutsAndTheChairs()
         {
             // Pilot chair plan Task 5's swap, brought forward to Task 4 (owner, 2026-12-07): the chair now
             // carries the sticks, the gear lever and the fold; the overhead strip (Task 5) is the only other home.
@@ -143,7 +143,7 @@ namespace IronLiturgy.Tests
             Transform flip = _fitting.Find("FlipScreen");
             Assert.IsNotNull(chair, "Fitting/PilotChair");
             // Overhead panels plan Task 2: and a layout zone's panel (Fitting/Panels/Panel_<zone>), each part on it
-            // named for one of that zone's controls. (Task 8 turns this into Controls_AreTheLayoutsAndTheChairs.)
+            // named for one of that zone's controls (Task 8: POWER complete, its BATT the chair's battery).
             Transform panels = _fitting.Find("Panels");
             bool OnAPanel(Component c)
             {

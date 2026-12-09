@@ -97,7 +97,8 @@ namespace IronLiturgy.Tests
             return g;
         }
 
-        // The throttle's AUX toggles: AUX 1 lowers the sticks, AUX 2 the demo power (owner, 2026-12-08).
+        // The throttle's toggles: AUX 1 lowers the sticks; the second is FLOODS (overhead panels plan Task 8: it was
+        // the demo power; the chair's power is the battery master, POWER's BATT, wired in the scene).
         PokeSwitch Aux(int n) => _chair.transform.Find("GearLever/Toggles/Toggle" + (n - 1)).GetComponentInChildren<PokeSwitch>();
 
         KitLamp Lamp(int i) => _chair.transform.Find("GearLever/Model/Lamp" + i).GetComponent<KitLamp>();
@@ -247,26 +248,27 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void Aux_IsWired_OneLowersTheSticks_TwoIsDemoPower()
+        public void Aux_IsWired_OneLowersTheSticks_TwoIsFloods()
         {
             var so = new SerializedObject(_fold);
             Assert.IsNotNull(Aux(1), "AUX 1");
             Assert.AreSame(Aux(1), so.FindProperty("sticksSwitch").objectReferenceValue, "sticksSwitch is AUX 1");
-            Assert.AreSame(Aux(2), so.FindProperty("powerSwitch").objectReferenceValue, "powerSwitch is AUX 2");
+            Assert.IsNull(so.FindProperty("powerSwitch").objectReferenceValue, "no demo power: the battery master is the chair's power");
+            Assert.AreEqual("FLOODS", _chair.transform.Find("GearLever/Toggles/Toggle1").GetComponentInChildren<TMPro.TextMeshPro>(true).text);
         }
 
-        // No battery master (the fitting scene): AUX 2 stands in for it, lighting the lamps and letting
-        // AUX 1 fold the sticks in.
+        // The battery on lights the lamps and lets AUX 1 fold the sticks in.
         [Test]
-        public void NoBattery_Aux2AndAux1On_FoldsIn_AndLightsTheLamps()
+        public void BatteryAndAux1On_FoldsIn_AndLightsTheLamps()
         {
             var lamps = _chair.transform.Find("GearLever").GetComponent<ThrottleLamps>();
+            Battery(out PokeSwitch batt);
             _fold.Init();
-            Aux(2).Set(true, false);
+            batt.Set(true, false);
             Aux(1).Set(true, false);
             Run(1.6f);
             AssertPlates(_inL, _inR, "in");
-            Assert.IsTrue(_fold.BatteryOn, "AUX 2 powers the chair");
+            Assert.IsTrue(_fold.BatteryOn, "the battery powers the chair");
             Assert.IsTrue(_fold.SticksFree, "the sticks are free");
             lamps.Tick();
             Assert.AreEqual(LampMode.On, Lamp(1).Mode, "Stop lit");
@@ -276,8 +278,9 @@ namespace IronLiturgy.Tests
         public void Aux1Off_FoldsOut_TheLampsStayLit()
         {
             var lamps = _chair.transform.Find("GearLever").GetComponent<ThrottleLamps>();
+            Battery(out PokeSwitch batt);
             _fold.Init();
-            Aux(2).Set(true, false);
+            batt.Set(true, false);
             Aux(1).Set(true, false);
             Run(1.6f);
             Aux(1).Set(false, false);
@@ -289,14 +292,15 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void Aux2Off_DarkAndOut_WhateverAux1Says()
+        public void BatteryOff_DarkAndOut_WhateverAux1Says()
         {
             var lamps = _chair.transform.Find("GearLever").GetComponent<ThrottleLamps>();
+            Battery(out PokeSwitch batt);
             _fold.Init();
-            Aux(2).Set(true, false);
+            batt.Set(true, false);
             Aux(1).Set(true, false);
             Run(1.6f);
-            Aux(2).Set(false, false);
+            batt.Set(false, false);
             Run(1.6f);
             AssertPlates(OutL, OutR, "out");
             Assert.IsFalse(_fold.BatteryOn, "no power");
@@ -313,16 +317,27 @@ namespace IronLiturgy.Tests
             AssertPlates(OutL, OutR, "out");
         }
 
-        // In the mech the real battery master powers the chair: AUX 2 then does nothing.
+        // FLOODS (the second toggle, once AUX 2's demo power) powers nothing: no battery, nothing moves.
         [Test]
-        public void ARealBattery_TakesOverFromAux2()
+        public void Floods_PowersNothing()
+        {
+            _fold.Init();
+            Aux(2).Set(true, false);
+            Aux(1).Set(true, false);
+            Run(3f);
+            Assert.IsFalse(_fold.BatteryOn, "no battery: FLOODS doesn't power the chair");
+            AssertPlates(OutL, OutR, "out");
+        }
+
+        [Test]
+        public void TheBattery_FoldsThemIn_FloodsOrNot()
         {
             Battery(out PokeSwitch toggle);
             _fold.Init();
             Aux(2).Set(true, false);
             Aux(1).Set(true, false);
             Run(3f);
-            Assert.IsFalse(_fold.BatteryOn, "the battery is off: AUX 2 doesn't stand in");
+            Assert.IsFalse(_fold.BatteryOn, "the battery is off: FLOODS doesn't stand in");
             AssertPlates(OutL, OutR, "out");
             toggle.Set(true, false);
             Run(1.6f);

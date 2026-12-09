@@ -13,9 +13,9 @@ namespace IronLiturgy.Mech
     /// </summary>
     public class ChairFold : MonoBehaviour
     {
-        [Tooltip("The battery master: on folds the plates in. Empty reads as off.")]
+        [Tooltip("The battery master (in Cockpit_Fitting, POWER's guarded BATT): on folds the plates in. Empty reads as off.")]
         [SerializeField] GuardedToggle battery;
-        [Tooltip("Stands in for the battery while it is empty (the throttle's AUX 2, demo power until the chair is in the mech).")]
+        [Tooltip("Stands in for the battery while it is empty. Wired nowhere now: the throttle's AUX 2, once demo power, is FLOODS (overhead panels plan Task 8).")]
         [SerializeField] PokeSwitch powerSwitch;
         [Tooltip("Lowers the sticks: with power, on folds the plates in (the throttle's AUX 1). Empty: the battery alone.")]
         [SerializeField] PokeSwitch sticksSwitch;
@@ -59,8 +59,9 @@ namespace IronLiturgy.Mech
         public bool SticksFree => _rule != null && _rule.LockedIn && BatteryOn;
 
         /// <summary>
-        /// The chair has power: the battery master on, or with no battery the demo power switch (AUX 2) on;
-        /// both empty read as off. The throttle's lamps read it too.
+        /// The chair has power: the battery master on (POWER's BATT; it works without the MASTER KEY, design
+        /// 12.2), or with no battery a stand-in power switch on (none is wired now); both empty read as off.
+        /// The throttle's lamps and the fitting's settings screen read it too.
         /// </summary>
         public bool BatteryOn => battery != null ? battery.IsOn : powerSwitch != null && powerSwitch.IsOn;
 

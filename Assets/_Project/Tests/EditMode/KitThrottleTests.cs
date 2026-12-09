@@ -161,7 +161,7 @@ namespace IronLiturgy.Tests
             {
                 var label = _part.transform.Find("Toggles/Toggle" + i).GetComponentInChildren<TMPro.TextMeshPro>();
                 Assert.IsNotNull(label, "Toggle" + i + "'s label");
-                Assert.AreEqual("AUX " + (i + 1), label.text, "Toggle" + i);
+                Assert.AreEqual(i == 1 ? "FLOODS" : "AUX " + (i + 1), label.text, "Toggle" + i);   // the second: FLOODS (overhead panels plan Task 8)
             }
         }
 
