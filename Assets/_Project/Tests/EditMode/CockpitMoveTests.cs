@@ -39,6 +39,9 @@ namespace IronLiturgy.Tests
             if (_opened && _scene.IsValid()) EditorSceneManager.CloseScene(_scene, !_listed);
         }
 
+        // The shell's keep-out boxes (Task 3) stop hands, not sight: sight lines pass them.
+        static bool Seen(Collider c) => c.transform.parent == null || c.transform.parent.name != "ShellColliders";
+
         void Collide(string under, params string[] skip)
         {
             foreach (var mf in _fitting.Find(under).GetComponentsInChildren<MeshFilter>(true))
@@ -69,8 +72,8 @@ namespace IronLiturgy.Tests
             Collide("Shell", "Glass", "Wiper");
             Collide("Panels");
             Physics.SyncTransforms();
-            Assert.IsFalse(Physics.Raycast(eye, d.normalized, out RaycastHit hit, 2.5f),
-                "the eye sees the aim glass's centre" + (hit.collider ? ", not " + hit.collider.name : ""));
+            var hit = Physics.RaycastAll(eye, d.normalized, 2.5f).Where(h => Seen(h.collider)).OrderBy(h => h.distance).FirstOrDefault();
+            Assert.IsNull(hit.collider, "the eye sees the aim glass's centre" + (hit.collider ? ", not " + hit.collider.name : ""));
 
         }
     
@@ -339,6 +342,150 @@ namespace IronLiturgy.Tests
             finally
             {
                 plate.localRotation = rest;
+            }
+        }
+
+        // Task 3 (owner, 2026-12-09): armoured plates in rails bolted to the shell, rising together into one hood over
+        // the front and both sides (look gate 1: "Side glass has no shutters"). The front window's inner pane: z 0.63,
+        // x +-0.46 at y 2.95 narrowing to +-0.43 at y 3.30; the side panes: x +-0.485..0.525, y 2.97..3.28,
+        // z 0.05..0.68. The shell's faces: front z 0.68, sides x +-0.535.
+        const float ShellFront = 0.68f, ShellSide = 0.535f;
+
+        static IEnumerable<Vector3> ThroughTheWindows()
+        {
+            foreach (float y in new[] { 2.98f, 3.12f, 3.27f })
+            {
+                float half = Mathf.Lerp(0.46f, 0.43f, (y - 2.95f) / 0.35f) * 0.85f;
+                foreach (float f in new[] { -1f, 0f, 1f }) yield return new Vector3(f * half, y, 0.63f);
+            }
+            foreach (float y in new[] { 3.06f, 3.16f, 3.26f })     // the side panes, seen from the eye above their sills
+                foreach (float z in new[] { 0.12f, 0.36f, 0.60f })
+                    foreach (float sx in new[] { -1f, 1f }) yield return new Vector3(sx * 0.505f, y, z);
+        }
+
+        (Shutter shutter, Transform slabs, float travel) TheShutter()
+        {
+            var shutter = _fitting.Find("Shutter")?.GetComponent<Shutter>();
+            Assert.IsNotNull(shutter, "Fitting/Shutter with its Shutter");
+            var so = new UnityEditor.SerializedObject(shutter);
+            var slabs = (Transform)so.FindProperty("slabs").objectReferenceValue;
+            Assert.IsNotNull(slabs, "the shutter's slabs");
+            Assert.IsNotEmpty(slabs.GetComponentsInChildren<Renderer>(true), "the plate's art");
+            return (shutter, slabs, so.FindProperty("travel").floatValue);
+        }
+
+        [Test]
+        public void Shutter_ClosedCoversTheWindows()
+        {
+            var (shutter, slabs, travel) = TheShutter();
+            Collide("Shutter");
+            Collide("Shell", "Glass", "Wiper");
+            var plate = new HashSet<Collider>(slabs.GetComponentsInChildren<Collider>(true));
+            Vector3 eye = _fitting.Find("EyePoint").position;
+            Vector3 rest = slabs.localPosition;
+            try
+            {
+                foreach (bool open in new[] { false, true })
+                {
+                    slabs.localPosition = open ? rest + slabs.parent.InverseTransformDirection(shutter.transform.up) * travel : rest;
+                    Physics.SyncTransforms();
+                    foreach (Vector3 p in ThroughTheWindows())
+                    {
+                        Vector3 to = _fitting.TransformPoint(p);
+                        var hits = Physics.RaycastAll(eye, (to - eye).normalized, 5f, ~0, QueryTriggerInteraction.Ignore).Where(h => Seen(h.collider)).OrderBy(h => h.distance).ToArray();
+                        if (open)
+                        {
+                            Assert.IsFalse(hits.Any(h => plate.Contains(h.collider)), "open: the plate out of sight through " + P(p));
+                            continue;
+                        }
+                        Assert.IsNotEmpty(hits, "shut: something through " + P(p));
+                        Assert.IsTrue(plate.Contains(hits[0].collider), "shut: the plate first through " + P(p) + ", not " + hits[0].collider.name);
+                        Vector3 at = _fitting.InverseTransformPoint(hits[0].point);
+                        Assert.IsTrue(at.z > ShellFront || Mathf.Abs(at.x) > ShellSide, "the plate outside the shell: " + P(at));
+                    }
+                }
+            }
+            finally
+            {
+                slabs.localPosition = rest;
+                Physics.SyncTransforms();
+            }
+        }
+
+        [Test]
+        public void Shutter_RunsInRailsBoltedToTheShell()
+        {
+            var (shutter, slabs, travel) = TheShutter();
+            var frame = shutter.GetComponentsInChildren<Renderer>(true).Where(r => !r.transform.IsChildOf(slabs)).ToArray();
+            Assert.IsNotEmpty(frame, "the rails and housing");
+            Bounds b = frame[0].bounds;
+            foreach (var r in frame) b.Encapsulate(r.bounds);
+            Vector3 lo = _fitting.InverseTransformPoint(b.min), hi = _fitting.InverseTransformPoint(b.max);
+            Assert.Greater(hi.z, ShellFront, "the frame out in front of the shell");
+            Assert.Less(lo.z, 0.05f, "the frame back past the side windows");
+            Assert.Greater(hi.x, ShellSide, "the frame out beside the right wall");
+            Assert.Less(lo.x, -ShellSide, "the frame out beside the left wall");
+            var plates = slabs.GetComponentsInChildren<Renderer>(true);
+            Assert.AreEqual(3, plates.Length, "a plate for the front and each side window");
+            foreach (var r in plates)
+            {
+                Vector3 pl = _fitting.InverseTransformPoint(r.bounds.min), ph = _fitting.InverseTransformPoint(r.bounds.max);
+                Assert.Less(ph.y + travel, hi.y, r.name + ": open, inside the hood");
+                Assert.IsTrue(pl.x > lo.x && ph.x < hi.x && pl.z > lo.z && ph.z < hi.z, r.name + ": inside the rails and hood");
+            }
+            // Bolted on: the frame's standoffs on both faces of the shell (within a millimetre of each).
+            var shellRs = _fitting.Find("Shell").GetComponentsInChildren<Renderer>(true);
+            Assert.IsTrue(frame.Any(r => Mathf.Abs(_fitting.InverseTransformPoint(r.bounds.min).z - ShellFront) < 0.001f
+                || r.GetComponent<MeshFilter>().sharedMesh.vertices.Any(v => Mathf.Abs(_fitting.InverseTransformPoint(r.transform.TransformPoint(v)).z - ShellFront) < 0.001f)), "on the front face");
+            Assert.IsTrue(frame.Any(r => r.GetComponent<MeshFilter>().sharedMesh.vertices.Any(v => Mathf.Abs(Mathf.Abs(_fitting.InverseTransformPoint(r.transform.TransformPoint(v)).x) - ShellSide) < 0.001f)), "on the side faces");
+        }
+
+        [Test]
+        public void Shell_NoWiper_SwitchRunsTheShutter()
+        {
+            // Look gate 1 (owner, 2026-12-09): the wiper goes; WIPER becomes SHUTTER (CLOSE / AUTO / OPEN) and its breaker.
+            Assert.IsEmpty(_fitting.Find("Shell").GetComponentsInChildren<Transform>(true).Where(t => t.name.Contains("Wiper")).Select(t => t.name), "no wiper on the shell");
+            var panels = _fitting.Find("Panels");
+            Assert.IsEmpty(panels.GetComponentsInChildren<Transform>(true).Where(t => t.name.Contains("WIPER")).Select(t => t.parent.name + "/" + t.name), "no WIPER left");
+            var toggle = panels.Find("Panel_Comms/SHUTTER")?.GetComponent<ThreeWaySwitch>();
+            Assert.IsNotNull(toggle, "Panel_Comms/SHUTTER, a three-way toggle");
+            Assert.AreEqual("Centre", new UnityEditor.SerializedObject(toggle).FindProperty("start").enumNames[new UnityEditor.SerializedObject(toggle).FindProperty("start").enumValueIndex], "starts at AUTO");
+            Assert.IsNotNull(panels.Find("Panel_Breakers/SHUTTER")?.GetComponent<CircuitBreaker>(), "the SHUTTER breaker");
+            var names = panels.GetComponentsInChildren<TMP_Text>(true).Select(t => t.text.Trim()).ToArray();
+            foreach (string n in new[] { "SHUTTER", "CLOSE", "AUTO", "OPEN" })
+                Assert.Contains(n, names, "printed: " + n);
+        }
+
+        [Test]
+        public void ShellColliders_KeepHandsIn()
+        {
+            var root = _fitting.Find("ShellColliders");
+            Assert.IsNotNull(root, "Fitting/ShellColliders");
+            var cols = root.GetComponentsInChildren<BoxCollider>(true);
+            Assert.IsNotEmpty(cols, "the shell's boxes");
+            Assert.IsEmpty(root.GetComponentsInChildren<Renderer>(true), "colliders only");
+            int parts = LayerMask.NameToLayer("MechParts");
+            foreach (var c in cols) Assert.IsTrue(c.gameObject.layer == parts && !c.isTrigger, c.name + ": solid, on MechParts");
+            var shell = new HashSet<Collider>(cols);
+            Bounds bounds = _fitting.Find("Shell").GetComponentsInChildren<Renderer>(true).Select(r => r.bounds).Aggregate((a, c) => { a.Encapsulate(c); return a; });
+            Physics.SyncTransforms();
+            Vector3 eye = _fitting.Find("EyePoint").position;
+            foreach (Vector3 d in new[] { _fitting.right, -_fitting.right, _fitting.up, _fitting.forward })
+            {
+                var hit = Physics.SphereCastAll(eye, 0.05f, d, 3f, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(h => shell.Contains(h.collider)).OrderBy(h => h.distance).FirstOrDefault();
+                Assert.IsNotNull(hit.collider, "a shell box along " + P(d));
+                Assert.IsTrue(bounds.Contains(eye + d * hit.distance), "stopped inside the shell along " + P(d) + " at " + hit.distance.ToString("F2"));
+            }
+            var grabs = new HashSet<Collider>(_scene.GetRootGameObjects()
+                .SelectMany(g => g.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable>(true))
+                .SelectMany(i => i.GetComponentsInChildren<Collider>(true)).Where(c => !shell.Contains(c)));
+            Assert.IsNotEmpty(grabs, "the controls' grab colliders");
+            var over = new Collider[64];
+            foreach (var c in cols)
+            {
+                int n = Physics.OverlapBoxNonAlloc(c.transform.TransformPoint(c.center), Vector3.Scale(c.size, c.transform.lossyScale) / 2f, over, c.transform.rotation, ~0, QueryTriggerInteraction.Collide);
+                for (int h = 0; h < n; h++) Assert.IsFalse(grabs.Contains(over[h]), c.name + " overlaps the grab collider " + over[h].name);
             }
         }
     }

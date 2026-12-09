@@ -27,7 +27,7 @@ namespace IronLiturgy.Tests
         const float FloorY = 2.05f;
         static readonly Vector3 Eye = new Vector3(0f, 3.20f, -0.25f);
         static readonly string[] Pieces =
-            { "Body", "Footwell", "FrontPanel", "Console_L", "Console_R", "WindowFrame", "Glass", "Overhead", "Wiper" };   // the wiper since Task 0 (move plan)
+            { "Body", "Footwell", "FrontPanel", "Console_L", "Console_R", "WindowFrame", "Glass", "Overhead" };   // move plan Task 3: the wiper gone (the shutter closes over the glass)
 
         Scene _scene;
         bool _opened;
@@ -121,7 +121,7 @@ namespace IronLiturgy.Tests
                     for (int a = 0; a <= 45; a++)
                     {
                         Vector3 dir = Quaternion.Euler(0f, side * a, 0f) * Vector3.forward;
-                        bool hit = Physics.Raycast(eye, dir, 2.5f);
+                        bool hit = Physics.RaycastAll(eye, dir, 2.5f).Any(h => h.collider.transform.parent == null || h.collider.transform.parent.name != "ShellColliders");   // keep-out boxes stop hands, not sight
                         if (hit) { if (run == 0) runs++; run++; widest = Mathf.Max(widest, run); }
                         else run = 0;
                     }
@@ -136,7 +136,7 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void Windows_ArmouredFrames_WiperOutside()
+        public void Windows_ArmouredFrames()
         {
             Transform f = Piece("WindowFrame");
             Vector3[] v = f.GetComponent<MeshFilter>().sharedMesh.vertices.Select(p => f.TransformPoint(p)).ToArray();
@@ -145,9 +145,6 @@ namespace IronLiturgy.Tests
             foreach (int sx in new[] { -1, 1 })
                 Assert.IsTrue(v.Any(p => sx * p.x > 0f && Mathf.Abs(p.x) <= 0.475f - 0.08f && p.z < 0.40f && p.y > 2.9f),
                     $"side {sx}: the side frame stands 8 cm or more in from the wall");
-            Bounds wiper = Piece("Wiper").GetComponent<Renderer>().bounds;
-            Assert.Greater(wiper.min.z, 0.62f + 0.04f, "the wiper outside the front glass");
-            Assert.Less(wiper.max.y, 2.95f + 0.06f, "parked along the sill");
         }
 
         [Test]
@@ -216,9 +213,11 @@ namespace IronLiturgy.Tests
                 }
             Transform views = _fitting.Find("Views");   // cockpit move plan Phase 1: the old cockpit's parts, moved in on purpose
             Transform ammo = _fitting.Find("Ammo");     // cockpit move plan Task 2: the ammo rack and feed
+            Transform shutter = _fitting.Find("Shutter");   // cockpit move plan Task 3: the front window's shutter
             bool Home(Component c) =>
                 c.transform.IsChildOf(chair) || (strip != null && c.transform.IsChildOf(strip)) || (flip != null && c.transform.IsChildOf(flip))
-                || (views != null && c.transform.IsChildOf(views)) || (ammo != null && c.transform.IsChildOf(ammo)) || OnAPanel(c);
+                || (views != null && c.transform.IsChildOf(views)) || (ammo != null && c.transform.IsChildOf(ammo))
+                || (shutter != null && c.transform.IsChildOf(shutter)) || OnAPanel(c);
             string[] Stray<T>() where T : Component =>
                 All<T>().Where(c => c != null && !Home(c)).Select(c => typeof(T).Name + " on " + c.name).ToArray();
             Assert.IsEmpty(Stray<XRBaseInteractable>(), "interactables");
