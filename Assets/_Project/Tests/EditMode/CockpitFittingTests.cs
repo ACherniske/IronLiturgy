@@ -1,4 +1,5 @@
 using System.Linq;
+using IronLiturgy.Core;
 using IronLiturgy.Mech;
 using NUnit.Framework;
 using Unity.XR.CoreUtils;
@@ -141,8 +142,29 @@ namespace IronLiturgy.Tests
             Transform strip = _fitting.Find("OverheadStrip");
             Transform flip = _fitting.Find("FlipScreen");
             Assert.IsNotNull(chair, "Fitting/PilotChair");
+            // Overhead panels plan Task 2: and a layout zone's panel (Fitting/Panels/Panel_<zone>), each part on it
+            // named for one of that zone's controls. (Task 8 turns this into Controls_AreTheLayoutsAndTheChairs.)
+            Transform panels = _fitting.Find("Panels");
+            bool OnAPanel(Component c)
+            {
+                if (panels == null) return false;
+                foreach (Transform p in panels)
+                    if (p.name.StartsWith("Panel_") && CockpitLayout.Zone(p.name.Substring(6)) != null && c.transform.IsChildOf(p))
+                        return true;
+                return false;
+            }
+            if (panels != null)
+                foreach (Transform p in panels)
+                {
+                    PanelZone zone = p.name.StartsWith("Panel_") ? CockpitLayout.Zone(p.name.Substring(6)) : null;
+                    if (zone == null) continue;
+                    foreach (Transform part in p)
+                        if (part.GetComponent<KitPart>() != null && part.name != "Plate")
+                            Assert.IsTrue(zone.Controls.Any(c => c.Id == part.name), $"{p.name}/{part.name} is one of {zone.Id}'s controls");
+                }
             bool Home(Component c) =>
-                c.transform.IsChildOf(chair) || (strip != null && c.transform.IsChildOf(strip)) || (flip != null && c.transform.IsChildOf(flip));
+                c.transform.IsChildOf(chair) || (strip != null && c.transform.IsChildOf(strip)) || (flip != null && c.transform.IsChildOf(flip))
+                || OnAPanel(c);
             string[] Stray<T>() where T : Component =>
                 All<T>().Where(c => c != null && !Home(c)).Select(c => typeof(T).Name + " on " + c.name).ToArray();
             Assert.IsEmpty(Stray<XRBaseInteractable>(), "interactables");

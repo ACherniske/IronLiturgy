@@ -15,6 +15,8 @@ namespace IronLiturgy.Core
     {
         Toggle, Toggle3, Guarded, Button, Key, Rotary, RotarySpring, Gauge, THandle, Chain, Legend, LeverLock, Breaker,
         Counter, Attitude, HatchHandle, Dome, Sculpt,
+        /// <summary>A lit legend window you press (MASTER CAUTION / WARN): its text on its face.</summary>
+        LegendButton,
     }
 
     /// <summary>
@@ -43,12 +45,24 @@ namespace IronLiturgy.Core
     }
 
     /// <summary>One control on a panel: what it is called, what each position says, what it is for.</summary>
+    /// <summary>How the panel marks a part out (look gate 1, owner 2026-12-08).</summary>
+    public enum Emphasis
+    {
+        None,
+        /// <summary>Its label printed black on a white plate: the master switch.</summary>
+        Reversed,
+        /// <summary>A yellow and black striped ring round it: a spring-loaded start.</summary>
+        Hazard,
+    }
+
     public sealed class PanelControl
     {
         /// <summary>The label upper-cased, each run of other characters as one '_' (WHITE / RED -> WHITE_RED).</summary>
         public string Id { get; }
-        /// <summary>The text printed above it.</summary>
+        /// <summary>Its name in the design and the scene.</summary>
         public string Label { get; }
+        /// <summary>What the panel prints above it: the label, a short form, or two lines split by a newline.</summary>
+        public string Print { get; private set; }
         /// <summary>Every position's name, as the design writes them; empty for a one-state part.</summary>
         public string[] Positions { get; }
         /// <summary>What it does, or will do once its system is built.</summary>
@@ -58,16 +72,39 @@ namespace IronLiturgy.Core
         public bool Working { get; }
         /// <summary>0 = the panel's top row as read from the seat; within a row, left to right as listed.</summary>
         public int Row { get; }
+        /// <summary>The boxed group it belongs to, its title printed in the box's top line; null for none.</summary>
+        public string Group { get; private set; }
+        public Emphasis Emphasis { get; private set; }
 
         public PanelControl(string label, KitKind kit, int row, string purpose, bool working, params string[] positions)
         {
             Label = label;
+            Print = label;
             Id = CockpitLayout.IdFor(label);
             Kit = kit;
             Row = row;
             Purpose = purpose;
             Working = working;
             Positions = positions ?? new string[0];
+        }
+
+        /// <summary>Sets what the panel prints when the label won't fit as it is.</summary>
+        internal PanelControl Prints(string text)
+        {
+            Print = text;
+            return this;
+        }
+
+        internal PanelControl In(string group)
+        {
+            Group = group;
+            return this;
+        }
+
+        internal PanelControl Emphasised(Emphasis e)
+        {
+            Emphasis = e;
+            return this;
         }
     }
 
@@ -94,6 +131,16 @@ namespace IronLiturgy.Core
             V0 = v0;
             V1 = v1;
             Controls = controls;
+        }
+
+        readonly List<int> _rulesAfter = new List<int>();
+        /// <summary>The rows with a printed rule under them, between them and the next row.</summary>
+        public IReadOnlyList<int> RulesAfter => _rulesAfter;
+
+        internal PanelZone RuleAfter(int row)
+        {
+            _rulesAfter.Add(row);
+            return this;
         }
     }
 
@@ -199,9 +246,13 @@ namespace IronLiturgy.Core
             };
             var breakers = new PanelControl[breakerNames.Length + 1];
             for (int i = 0; i < breakerNames.Length; i++)
-                breakers[i] = C(breakerNames[i], Bk, i / 8,
+                breakers[i] = C(breakerNames[i], Bk, i / 4,
                     "Breaker for " + breakerNames[i] + ": pulled out (or popped by damage, later) that system goes dead; push it in to restore");
-            breakers[breakerNames.Length] = C("KEY CLIP", KitKind.Sculpt, 2,
+            breakers[8].Prints("CAB LT");
+            breakers[9].Prints("BCN");
+            breakers[10].Prints("FLOOD");
+            breakers[13].Prints("CLNT");
+            breakers[breakerNames.Length] = C("KEY CLIP", KitKind.Sculpt, 4,
                 "Spring clip holding the master key, a red tag on its ring");
 
             return new[]
@@ -216,36 +267,38 @@ namespace IronLiturgy.Core
                     C("R DRIVE OFF", KitKind.Legend, 2, "Amber while the right leg's drive isn't running"),
                     C("CUTOFF / IDLE L", KitKind.LeverLock, 3,
                         "Lift and flip to IDLE once the left drive's needle passes the mark; too early and it coughs",
-                        "CUTOFF", "IDLE"),
+                        "CUTOFF", "IDLE").Prints("CUTOFF L"),
                     C("CUTOFF / IDLE R", KitKind.LeverLock, 3,
                         "Lift and flip to IDLE once the right drive's needle passes the mark; too early and it coughs",
-                        "CUTOFF", "IDLE"),
+                        "CUTOFF", "IDLE").Prints("CUTOFF R"),
                     C("DRIVE L", KitKind.Gauge, 4, "The left drive's spin-up: green band, red line, white start mark"),
                     C("DRIVE R", KitKind.Gauge, 4, "The right drive's spin-up: green band, red line, white start mark"),
-                    C("STARTER L", KitKind.Button, 5, "Start-up must-do 4: hold to spin up the left drive; lit while engaged"),
-                    C("STARTER R", KitKind.Button, 5, "Start-up must-do 4: hold to spin up the right drive; lit while engaged")),
+                    C("STARTER L", KitKind.Button, 5, "Start-up must-do 4: hold to spin up the left drive; lit while engaged").Prints("START L"),
+                    C("STARTER R", KitKind.Button, 5, "Start-up must-do 4: hold to spin up the right drive; lit while engaged").Prints("START R")),
 
-                new PanelZone("Power", "POWER", CockpitSurface.Visor, -0.40f, -0.02f, 0.005f, 0.175f,
-                    C("MASTER KEY", KitKind.Key, 0, "Start-up must-do 1; the key lives in its clip on BREAKERS", "OFF", "ON"),
+                new PanelZone("Power", "ELECTRICAL POWER", CockpitSurface.Visor, -0.40f, -0.02f, 0.005f, 0.175f,
+                    C("MASTER KEY", KitKind.Key, 0, "Start-up must-do 1; the key lives in its clip on BREAKERS", "OFF", "ON")
+                        .In("BATTERY").Emphasised(Emphasis.Reversed),
                     W("BATT", KitKind.Guarded, 0,
                         "Start-up must-do 2; powers the chair, the settings screen and the dome light (works without the key)",
-                        "OFF", "ON"),
+                        "OFF", "ON").In("BATTERY"),
                     C("APU", KitKind.RotarySpring, 0, "Start-up must-do 3: hold at START while a whine builds; let go early and it winds down",
-                        "OFF", "ON", "START"),
+                        "OFF", "ON", "START").Emphasised(Emphasis.Hazard),
                     C("GEN L", KitKind.Toggle, 0, "Left generator; with both on the APU can go off, skipped the lights flicker", "OFF", "ON"),
                     C("GEN R", KitKind.Toggle, 0, "Right generator; with both on the APU can go off, skipped the lights flicker", "OFF", "ON"),
                     C("DC VOLTS", KitKind.Gauge, 1, "Jumps when BATT goes on, sags until the generators are on"),
                     C("BATT DISCH", KitKind.Legend, 1, "Amber while running on the battery alone"),
                     C("APU RPM", KitKind.Gauge, 1, "The APU's spin-up, with a green running band"),
                     C("GEN OFF L", KitKind.Legend, 1, "Amber while the left generator is off with its drive running"),
-                    C("GEN OFF R", KitKind.Legend, 1, "Amber while the right generator is off with its drive running")),
+                    C("GEN OFF R", KitKind.Legend, 1, "Amber while the right generator is off with its drive running"))
+                    .RuleAfter(0),
 
                 new PanelZone("Avionics", "AVIONICS", CockpitSurface.Visor, 0.02f, 0.32f, 0.005f, 0.175f,
                     C("AVIONICS", KitKind.Toggle, 0, "Optional step; off means no HUD, aim glass or side screens", "OFF", "ON"),
                     C("GYRO", KitKind.Rotary, 0, "Optional step: ALIGN about 10 s, then NAV; skipped, the aim can't lock",
                         "OFF", "ALIGN", "NAV"),
                     C("HUD BRT", KitKind.Rotary, 0, "HUD brightness", "DIM", "BRT"),
-                    C("HUD COLOR", KitKind.Toggle, 0, "HUD colour", "GRN", "AMB"),
+                    C("HUD COLOR", KitKind.Toggle, 0, "HUD colour", "GRN", "AMB").Prints("HUD\nCOLOR"),
                     C("AVNX OFF", KitKind.Legend, 1, "Amber while the battery is on and the avionics are off"),
                     C("ALIGN", KitKind.Legend, 1, "White while the gyro aligns, out when ready"),
                     C("ATTITUDE", KitKind.Attitude, 1, "Standby horizon: tumbles while the gyro spins up, settles level when aligned")),
@@ -253,8 +306,8 @@ namespace IronLiturgy.Core
                 new PanelZone("Caution", "CAUTION", CockpitSurface.Dash, -0.22f, 0.04f, 0.015f, 0.175f, caution),
 
                 new PanelZone("Master", "MASTER CAUTION", CockpitSurface.Dash, 0.07f, 0.26f, 0.015f, 0.175f,
-                    C("MASTER CAUTION", KitKind.Button, 0, "Flashes amber with any new amber light; press to silence the chime and reset"),
-                    C("MASTER WARN", KitKind.Button, 0, "Flashes red with any new red light and an alarm; press to silence and reset"),
+                    C("MASTER CAUTION", KitKind.LegendButton, 0, "Flashes amber with any new amber light; press to silence the chime and reset"),
+                    C("MASTER WARN", KitKind.LegendButton, 0, "Flashes red with any new red light and an alarm; press to silence and reset"),
                     C("ANN LT", KitKind.Toggle3, 0, "TEST lights every lamp and sweeps every needle (springs back); BRT / DIM set all legend lights",
                         "TEST", "BRT", "DIM"),
                     C("ALARM", KitKind.Sculpt, 1, "Speaker grille: where the chime and the alarm come from")),
@@ -278,13 +331,14 @@ namespace IronLiturgy.Core
                     W("CABIN", KitKind.Rotary, 0, "The dome light's brightness, down to an OFF click at the left end",
                         "OFF", "1", "2", "3", "4", "BRT"),
                     C("PANEL", KitKind.Rotary, 0, "Panel label and gauge-face backlight", "OFF", "BRT"),
-                    W("WHITE / RED", KitKind.Toggle, 1, "The dome light normal white or red combat glow", "WHITE", "RED"),
+                    W("WHITE / RED", KitKind.Toggle, 1, "The dome light normal white or red combat glow", "WHITE", "RED").Prints("DOME"),
                     C("BEACON", KitKind.Toggle, 1, "Optional step: the big lamp sweeps amber through start-up", "OFF", "ON")),
 
                 new PanelZone("Breakers", "BREAKERS", CockpitSurface.PodL, 0.48f, 0.68f, 0.03f, 0.28f, breakers),
 
                 new PanelZone("Armament", "ARMAMENT", CockpitSurface.PodR, 0.02f, 0.24f, 0.03f, 0.28f,
-                    C("MASTER ARM", KitKind.Guarded, 0, "The cannon won't fire until armed; the HUD shows SAFE until then", "SAFE", "ARM"),
+                    C("MASTER ARM", KitKind.Guarded, 0, "The cannon won't fire until armed; the HUD shows SAFE until then", "SAFE", "ARM")
+                        .Prints("MASTER\nARM"),
                     C("RANGE", KitKind.Toggle, 0, "AUTO ranges where you look; MAN uses the RANGE SET knob", "AUTO", "MAN"),
                     C("RANGE SET", KitKind.Rotary, 0, "The manual range in metres", "25", "50", "75", "100", "125", "150"),
                     C("ARMED", KitKind.Legend, 1, "Green while armed"),
@@ -293,9 +347,9 @@ namespace IronLiturgy.Core
 
                 new PanelZone("Environment", "ENVIRONMENT", CockpitSurface.PodR, 0.27f, 0.47f, 0.03f, 0.28f,
                     C("FAN", KitKind.Toggle3, 0, "The cabin fan (front left end)", "OFF", "LO", "HI"),
-                    C("COOLANT PUMP", KitKind.Toggle, 0, "Optional step; off, pressure builds faster and the purge does nothing", "OFF", "ON"),
-                    C("WINDOW HEAT", KitKind.Toggle, 0, "Clears misted windscreen edges on a cold start in about 20 s", "OFF", "ON"),
-                    C("COOLANT PRESS", KitKind.Gauge, 1, "Coolant pressure: green, amber from 75 %, red from 90 %"),
+                    C("COOLANT PUMP", KitKind.Toggle, 0, "Optional step; off, pressure builds faster and the purge does nothing", "OFF", "ON").Prints("COOLANT\nPUMP"),
+                    C("WINDOW HEAT", KitKind.Toggle, 0, "Clears misted windscreen edges on a cold start in about 20 s", "OFF", "ON").Prints("WINDOW\nHEAT"),
+                    C("COOLANT PRESS", KitKind.Gauge, 1, "Coolant pressure: green, amber from 75 %, red from 90 %").Prints("COOLANT\nPRESS"),
                     C("PURGE", KitKind.Legend, 1, "Amber while a purge vents and through its cooldown")),
 
                 new PanelZone("Hatch", "HATCH", CockpitSurface.PodR, 0.50f, 0.68f, 0.03f, 0.28f,
