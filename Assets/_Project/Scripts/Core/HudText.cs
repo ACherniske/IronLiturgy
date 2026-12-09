@@ -16,6 +16,23 @@ namespace IronLiturgy.Core
             return $"RNG {m:000} {tag}";
         }
 
+        static readonly string[] RangeNumbers = BuildRangeNumbers();
+
+        static string[] BuildRangeNumbers()
+        {
+            var a = new string[1000];
+            for (int i = 0; i < a.Length; i++) a[i] = i.ToString("000");
+            return a;
+        }
+
+        /// <summary>The range alone, "074", for the windscreen HUD's range box (cockpit move plan Task 1b). Rounds to
+        /// the metre; each label built once, so a moving AUTO range costs no garbage.</summary>
+        public static string RangeNumber(float metres)
+        {
+            int m = (int)Math.Round(metres, MidpointRounding.AwayFromZero);
+            return RangeNumbers[Math.Max(0, Math.Min(999, m))];
+        }
+
         /// <summary>"SAFE" or "ARMED".</summary>
         public static string Arm(bool armed) => armed ? "ARMED" : "SAFE";
 

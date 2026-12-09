@@ -10,7 +10,10 @@ namespace IronLiturgy.Mech
     public class CockpitHud : MonoBehaviour
     {
         [SerializeField] MechMover mover;
+        [Tooltip("The old multi-line readout (speed, throttle, heat, purge); optional.")]
         [SerializeField] TMP_Text text;
+        [Tooltip("Optional (windscreen HUD, cockpit move plan Task 1b): the speed alone, for its box.")]
+        [SerializeField] TMP_Text speedText;
         [Tooltip("Optional: shows its tilt on a debug line.")]
         [SerializeField] AimStick aimStick;
         [Tooltip("Show the aim stick's tilt as a debug line. Off by default: while the stick moves it rewrites the text every refresh.")]
@@ -77,7 +80,8 @@ namespace IronLiturgy.Mech
 
             int length = _readout.Write(speedTenths, modern, step, heatPercent, purgeSeconds,
                 !_taught && modern, showAim, tiltHundredths.x, tiltHundredths.y);
-            text.SetText(_readout.Buffer, 0, length);   // copies the characters: no garbage
+            if (text != null) text.SetText(_readout.Buffer, 0, length);   // copies the characters: no garbage
+            if (speedText != null) speedText.SetText("{0:1}", speedTenths / 10f);
         }
     }
 }

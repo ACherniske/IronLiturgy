@@ -8,6 +8,9 @@ Shader "IronLiturgy/HudMark"
     {
         _Color ("Colour", Color) = (0.45, 1, 0.55, 1)
         [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth Test", Float) = 8
+        // The windscreen HUD (cockpit move plan Task 1b) draws only inside the front window's stencil mask.
+        _StencilRef ("Stencil Ref", Float) = 0
+        [Enum(UnityEngine.Rendering.CompareFunction)] _StencilComp ("Stencil Comp", Float) = 8
     }
 
     SubShader
@@ -17,6 +20,7 @@ Shader "IronLiturgy/HudMark"
         Pass
         {
             ZTest [_ZTest]
+            Stencil { Ref [_StencilRef] Comp [_StencilComp] }
             ZWrite Off
             Cull Off
             Blend SrcAlpha OneMinusSrcAlpha
@@ -30,6 +34,8 @@ Shader "IronLiturgy/HudMark"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
                 float _ZTest;
+                float _StencilRef;
+                float _StencilComp;
             CBUFFER_END
 
             struct Attributes

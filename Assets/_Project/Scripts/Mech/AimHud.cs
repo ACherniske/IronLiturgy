@@ -43,6 +43,9 @@ namespace IronLiturgy.Mech
 
         [Header("Canopy glass")]
         [SerializeField] TMP_Text rangeText;
+        [Tooltip("Optional (windscreen HUD): the range as a number alone, and the AUTO tag that blinks under it in AUTO.")]
+        [SerializeField] TMP_Text rangeNumberText;
+        [SerializeField] GameObject rangeAutoBox;
         [SerializeField] TMP_Text armText;
         [SerializeField] TMP_Text gearText;
         [Tooltip("The glass plane: straight ahead of the eye point, facing it. The pip positions are local to this.")]
@@ -92,6 +95,7 @@ namespace IronLiturgy.Mech
         float _pitchScaleYaw;
         readonly RangeLabels _rangeLabels = new RangeLabels();
         string _shownRangeLabel;
+        string _shownRangeNumber;
         int _shownArmed = -1;
         int _shownGear = -1;
         int _shownClassic = -1;
@@ -227,8 +231,8 @@ namespace IronLiturgy.Mech
         {
             // The glass is measured from the eye point, so the pitch marker reads at true scale.
             _glassDistance = glass != null && eyePoint != null
-                ? Vector3.Dot(glass.position - eyePoint.position, eyePoint.forward)
-                : 0.87f;
+                ? Vector3.Dot(glass.position - eyePoint.position, eyePoint.forward) / Mathf.Abs(glass.lossyScale.z)
+                : 0.87f;   // in the glass's own units: a projected HUD is scaled about the eye (cockpit move plan Task 1b)
             _pitchScaleYaw = Mathf.Atan2(pitchScaleX, _glassDistance) * Mathf.Rad2Deg;
             _safeColour = armText != null ? armText.color : Color.white;
             _armRenderer = armText != null ? armText.GetComponent<Renderer>() : null;
@@ -407,6 +411,21 @@ namespace IronLiturgy.Mech
             {
                 _shownRangeLabel = rangeLabel;
                 rangeText.text = rangeLabel;
+            }
+
+            if (rangeNumberText != null)
+            {
+                string number = HudText.RangeNumber(aim.Range.Target);
+                if (!ReferenceEquals(number, _shownRangeNumber))
+                {
+                    _shownRangeNumber = number;
+                    rangeNumberText.text = number;
+                }
+            }
+            if (rangeAutoBox != null)
+            {
+                bool auto = HudFace.AutoBoxShown(aim.Range.Mode, Time.time);
+                if (rangeAutoBox.activeSelf != auto) rangeAutoBox.SetActive(auto);
             }
 
             int armed = Armed ? 1 : 0;
