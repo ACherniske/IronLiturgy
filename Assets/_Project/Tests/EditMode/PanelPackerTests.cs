@@ -44,7 +44,7 @@ namespace IronLiturgy.Tests
             return PanelPacker.Pack(z).Select(s =>
             {
                 Vector3 d = f.U * (s.U - cu) + f.V * (s.V - cv);
-                Vector2 fp = PanelPacker.Footprint(s.Control.Kit);
+                Vector2 fp = PanelPacker.Footprint(s.Control);   // its own size where it has one (RADIO, ALARM)
                 return new Box
                 {
                     Slot = s, X = Vector3.Dot(d, right), Y = Vector3.Dot(d, up), W = fp.x, H = fp.y,
@@ -87,6 +87,32 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(PanelPacker.LabelBand + PanelPacker.LineHeight, PanelPacker.Band(CockpitLayout.Zone("Environment"), 0), 1e-6f,
                 "COOLANT / PUMP and WINDOW / HEAT stack: two lines");
             Assert.AreEqual(0f, PanelPacker.Band(CockpitLayout.Zone("Caution"), 0), 1e-6f, "legend lights print on their faces");
+        }
+
+        [TestCaseSource(nameof(FramedZones))]
+        public void GroupTitles_ClearOfWhatsAbove(string id)
+        {
+            // Look gate 2 (owner): LEGS' DRIVE and START titles sat on the line of the box above (boxed rows stacked
+            // 1.5 mm apart). A title, set into its box's top line, clears the box and the parts above it by 1 mm.
+            PanelZone z = CockpitLayout.Zone(id);
+            PanelSlot[] slots = PanelPacker.Pack(z);
+            PanelGroup[] groups = PanelPacker.Groups(z, slots);
+            foreach (PanelGroup g in groups)
+            {
+                float titleTop = g.Box.yMax + PanelPacker.GroupCap / 2f;
+                foreach (PanelGroup h in groups)
+                {
+                    if (h.Box.yMin <= g.Box.yMax || h.Box.xMax <= g.Box.xMin || h.Box.xMin >= g.Box.xMax) continue;
+                    Assert.GreaterOrEqual(h.Box.yMin, titleTop + 0.001f - 1e-5f, $"{id}: {g.Title}'s title on {h.Title}'s box");
+                }
+                foreach (PanelSlot s in slots)
+                {
+                    if (s.Control.Row >= g.Members[0].Control.Row) continue;
+                    Vector2 at = PanelPacker.Reading(z, s), fp = PanelPacker.Footprint(s.Control);
+                    if (at.x + fp.x / 2f <= g.Box.xMin || at.x - fp.x / 2f >= g.Box.xMax) continue;
+                    Assert.GreaterOrEqual(at.y - fp.y / 2f, titleTop + 0.001f - 1e-5f, $"{id}: {g.Title}'s title on {s.Control.Id}");
+                }
+            }
         }
 
         [TestCaseSource(nameof(FramedZones))]

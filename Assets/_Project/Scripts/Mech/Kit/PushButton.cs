@@ -72,6 +72,9 @@ namespace IronLiturgy.Mech
         {
             if (_ready || cap == null) return;
             _ready = true;
+            // Placed from its prefab, it can't name the scene's rig: take the scene's Fingertips, as PokeSwitch does
+            // (look gate 2, owner 2026-12-09: breakers wouldn't push in, three-way switches and buttons did nothing).
+            if (fingertips == null) fingertips = FindAnyObjectByType<Fingertips>();
             _rule = new PressRule(latching, Travel);
             _rest = cap.localPosition;
             if (sound == null && Application.isPlaying)

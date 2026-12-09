@@ -108,7 +108,7 @@ namespace IronLiturgy.Core
             float x0 = float.MaxValue, x1 = float.MinValue;
             foreach (PanelSlot m in members)
             {
-                float x = Reading(z, m).x, half = Footprint(m.Control.Kit).x / 2f;
+                float x = Reading(z, m).x, half = Footprint(m.Control).x / 2f;
                 x0 = Mathf.Min(x0, x - half);
                 x1 = Mathf.Max(x1, x + half + (m.Control.Kit == KitKind.Guarded ? GuardedStates : 0f));
             }
@@ -136,7 +136,7 @@ namespace IronLiturgy.Core
         public static float FootLine(PanelZone z, PanelSlot[] slots)
         {
             float bottom = float.MaxValue;
-            foreach (PanelSlot s in slots) bottom = Mathf.Min(bottom, Reading(z, s).y - Footprint(s.Control.Kit).y / 2f);
+            foreach (PanelSlot s in slots) bottom = Mathf.Min(bottom, Reading(z, s).y - Footprint(s.Control).y / 2f);
             return bottom - FootGap;
         }
 
@@ -148,7 +148,7 @@ namespace IronLiturgy.Core
             foreach (PanelSlot s in slots)
             {
                 if (s.Control.Row != row) continue;
-                float y = Reading(z, s).y, half = Footprint(s.Control.Kit).y / 2f;
+                float y = Reading(z, s).y, half = Footprint(s.Control).y / 2f;
                 bottom = Mathf.Min(bottom, y - half);
                 top = Mathf.Max(top, y + half);
             }
@@ -160,6 +160,9 @@ namespace IronLiturgy.Core
             su = Vector3.Dot(f.U, f.Facing * Vector3.right) >= 0f ? 1f : -1f;
             sv = Vector3.Dot(f.V, f.Facing * Vector3.forward) >= 0f ? 1f : -1f;
         }
+
+        /// <summary>A control's footprint: its own size if it has one (a sculpted piece), else its kind's.</summary>
+        public static Vector2 Footprint(PanelControl c) => c.Size ?? Footprint(c.Kit);
 
         /// <summary>A part's footprint on the panel: x across, y up the text, metres (the measured kit bases).</summary>
         public static Vector2 Footprint(KitKind k)
@@ -254,7 +257,19 @@ namespace IronLiturgy.Core
             return false;
         }
 
+        /// <summary>The room a boxed row takes above it for its group title, past the row gap (look gate 2: boxed rows
+        /// stacked a row gap apart put the lower box's title on the upper box's line).</summary>
+        public const float TitleRoom = 0.003f;
+
         public static PanelSlot[] Pack(PanelZone z)
+        {
+            PanelSlot[] first = Stack(z, null);
+            var boxed = new HashSet<int>();
+            foreach (PanelGroup g in Groups(z, first)) boxed.Add(g.Members[0].Control.Row);
+            return boxed.Count == 0 ? first : Stack(z, boxed);
+        }
+
+        static PanelSlot[] Stack(PanelZone z, HashSet<int> boxed)
         {
             Signs(z, out float su, out float sv);
             float cu = (z.U0 + z.U1) / 2f, cv = (z.V0 + z.V1) / 2f;
@@ -267,21 +282,29 @@ namespace IronLiturgy.Core
             }
 
             float total = 0f;
-            foreach (KeyValuePair<int, List<int>> row in rows) total += RowHeight(z, row.Key, row.Value);
+            bool firstRow = true;
+            foreach (KeyValuePair<int, List<int>> row in rows)
+            {
+                total += RowHeight(z, row.Key, row.Value) + Room(boxed, row.Key, firstRow);
+                firstRow = false;
+            }
             total += Gap * (rows.Count - 1);
 
             var slots = new PanelSlot[z.Controls.Count];
             float top = total / 2f;   // reading y, from the zone's centre
+            firstRow = true;
             foreach (KeyValuePair<int, List<int>> pair in rows)
             {
+                top -= Room(boxed, pair.Key, firstRow);
+                firstRow = false;
                 List<int> row = pair.Value;
                 float band = Band(z, pair.Key), width = -Gap;
-                foreach (int i in row) width += Footprint(z.Controls[i].Kit).x + Gap;
+                foreach (int i in row) width += Footprint(z.Controls[i]).x + Gap;
 
                 float x = -width / 2f;
                 foreach (int i in row)
                 {
-                    Vector2 fp = Footprint(z.Controls[i].Kit);
+                    Vector2 fp = Footprint(z.Controls[i]);
                     float cx = x + fp.x / 2f, cy = top - band - fp.y / 2f;
                     slots[i] = new PanelSlot(z.Controls[i], cu + su * cx, cv + sv * cy, fp.x);
                     x += fp.x + Gap;
@@ -291,10 +314,13 @@ namespace IronLiturgy.Core
             return slots;
         }
 
+        // A boxed row under another row takes title room above it.
+        static float Room(HashSet<int> boxed, int row, bool firstRow) => !firstRow && boxed != null && boxed.Contains(row) ? TitleRoom : 0f;
+
         static float RowHeight(PanelZone z, int rowIndex, List<int> row)
         {
             float h = 0f;
-            foreach (int i in row) h = Mathf.Max(h, Footprint(z.Controls[i].Kit).y);
+            foreach (int i in row) h = Mathf.Max(h, Footprint(z.Controls[i]).y);
             return h + Band(z, rowIndex);
         }
     }

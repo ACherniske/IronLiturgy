@@ -167,10 +167,50 @@ namespace IronLiturgy.Tests
             Assert.LessOrEqual(frame.max.y, 3.60f + 0.001f, "flush under the ceiling");
         }
 
+        // The overhead panels' pieces as colliders (overhead panels plan Task 12, Review Focus 4): the screen swings
+        // between the slot's dome and purge chain and the pods.
+        HashSet<Collider> PanelColliders(string under = "Panels")
+        {
+            var set = new HashSet<Collider>();
+            foreach (var mf in _fitting.Find(under).GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null || mf.GetComponent<TMP_Text>() != null || mf.GetComponent<Collider>() != null) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                _added.Add(mc);
+                set.Add(mc);
+            }
+            return set;
+        }
+
+        [Test]
+        public void Purge_ClearOfTheScreensSwing()
+        {
+            var purge = PanelColliders("Panels/Panel_Slot/PURGE");
+            Assert.IsNotEmpty(purge, "the slot's purge chain");
+            var parts = Parts().ToArray();
+            var hits = new Collider[16];
+            for (int i = 0; i < 200; i++)
+            {
+                float v = i / 199f;
+                _arm.Value = v;
+                Physics.SyncTransforms();
+                foreach (var f in parts)
+                {
+                    Bounds b = f.sharedMesh.bounds;
+                    Vector3 half = Vector3.Scale(b.extents, f.transform.lossyScale) + Vector3.one * 0.01f;   // a 1 cm margin
+                    int n = Physics.OverlapBoxNonAlloc(f.transform.TransformPoint(b.center), half, hits, f.transform.rotation, ~0, QueryTriggerInteraction.Collide);
+                    for (int h = 0; h < n; h++)
+                        Assert.IsFalse(purge.Contains(hits[h]), $"{f.name} within 1 cm of the purge chain's {hits[h].name} at {v:F3}");
+                }
+            }
+        }
+
         [Test]
         public void Fitting_FlipClears_EverythingAround()
         {
             Colliders();
+            var panels = PanelColliders();
             Vector3 light = CabinLamp().position;
             var parts = Parts().ToArray();
             var hits = new Collider[16];
@@ -189,6 +229,7 @@ namespace IronLiturgy.Tests
                     {
                         Assert.AreNotSame(_head, hits[h], f.name + " in the head box at " + v.ToString("F3"));
                         Assert.IsFalse(_shell.Contains(hits[h]), f.name + " into Shell/" + hits[h].name + " at " + v.ToString("F3"));
+                        Assert.IsFalse(panels.Contains(hits[h]), f.name + " into the panels' " + hits[h].name + " at " + v.ToString("F3"));
                     }
 
                     Vector3 local = f.transform.InverseTransformPoint(light);

@@ -26,7 +26,7 @@ namespace IronLiturgy.Tests
         {
             var want = new (string id, CockpitSurface s, float u0, float u1, float v0, float v1)[]
             {
-                ("Legs", CockpitSurface.Pillar, -0.06f, 0.06f, 0.12f, 0.47f),
+                ("Legs", CockpitSurface.Pillar, -0.06f, 0.06f, 0.01f, 0.39f),   // look gate 2 (owner): down from under the dash
                 ("Power", CockpitSurface.Visor, -0.40f, -0.02f, 0.005f, 0.175f),
                 ("Avionics", CockpitSurface.Visor, 0.02f, 0.32f, 0.005f, 0.175f),
                 ("Caution", CockpitSurface.Dash, -0.22f, 0.04f, 0.015f, 0.175f),
@@ -288,7 +288,7 @@ namespace IronLiturgy.Tests
                 case CockpitSurface.Dash: return (-0.475f, 0.475f, 0f, 0.1879f);
                 case CockpitSurface.PodL:
                 case CockpitSurface.PodR: return (0f, 0.70f, 0f, 0.3132f);
-                case CockpitSurface.Pillar: return (-0.06f, 0.06f, 0.11f, 0.50f);   // the stick plates cover v < 0.11
+                case CockpitSurface.Pillar: return (-0.06f, 0.06f, 0.0f, 0.45f);   // the face from its foot to under the dash's overhang (look gate 2: the plates fold clear, OverheadPanelsTests.Legs_ClearOfTheSticksFold)
                 default: return (-0.20f, 0.20f, 0f, 0.70f);
             }
         }

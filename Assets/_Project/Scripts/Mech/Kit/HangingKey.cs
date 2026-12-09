@@ -1,5 +1,8 @@
 using IronLiturgy.Core;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace IronLiturgy.Mech
 {
@@ -19,6 +22,9 @@ namespace IronLiturgy.Mech
         /// <summary>How far each piece's end keeps off the panel (this transform's XZ plane), metres.</summary>
         public const float Clearance = 0.004f;
         public const float TeleportDistance = 0.25f;
+        /// <summary>A free hand is a ball this big the key and the tag are knocked aside by (as the purge chain; look
+        /// gate 2, owner 2026-12-09), metres.</summary>
+        public const float HandReach = 0.035f;
 
         [Tooltip("The split ring: hangs from its origin (on the hook's arm); its +Y down through its middle at rest.")]
         [SerializeField] Transform ring;
@@ -90,7 +96,46 @@ namespace IronLiturgy.Mech
 
         void Awake() => Init();
 
-        void LateUpdate() => Tick(Time.deltaTime);
+        readonly Vector3[] _hand = new Vector3[2];
+        readonly bool[] _handFresh = new bool[2];
+        readonly List<IXRInteractor> _interactors = new List<IXRInteractor>();
+        XRInteractionManager _manager;
+
+        void LateUpdate()
+        {
+            FeedHands();
+            Tick(Time.deltaTime);
+        }
+
+        // One free hand a side from the rig: its hand interactor (not a ray), as the purge chain.
+        void FeedHands()
+        {
+            if (_manager == null) _manager = FindAnyObjectByType<XRInteractionManager>();
+            if (_manager == null) return;
+            _manager.GetRegisteredInteractors(_interactors);
+            bool left = false, right = false;
+            foreach (var i in _interactors)
+            {
+                if (i is XRRayInteractor || !(i is XRBaseInputInteractor hand) || !hand.isActiveAndEnabled) continue;
+                if (hand.handedness == InteractorHandedness.Left && !left) { left = true; HandAt(0, hand.transform.position); }
+                else if (hand.handedness == InteractorHandedness.Right && !right) { right = true; HandAt(1, hand.transform.position); }
+            }
+        }
+
+        /// <summary>A free hand (<paramref name="slot"/> 0 or 1) is at <paramref name="world"/> this frame: the key and
+        /// the tag are knocked aside by it. Call before this frame's Tick.</summary>
+        public void HandAt(int slot, Vector3 world)
+        {
+            if (slot < 0 || slot > 1 || float.IsNaN(world.x) || float.IsInfinity(world.x)) return;
+            _hand[slot] = world;
+            _handFresh[slot] = true;
+        }
+
+        void Knock(SwingPoint p)
+        {
+            for (int s = 0; s < 2; s++)
+                if (_handFresh[s]) p.PushOut(_hand[s], HandReach);
+        }
 
         void Init()
         {
@@ -162,13 +207,16 @@ namespace IronLiturgy.Mech
 
             Vector3 pivot = ring.TransformPoint(keyOnRing);
             _key.Step(pivot, g, dt, plane, normal, AtCentre(pivot, plane, normal, clear, keyLength, keyReach), air);
+            Knock(_key);
             Pose(key, keyRest, _key.Position - pivot, pivot);
 
             Vector3 tagPivot = ring.TransformPoint(tagOnRing);
             _tag.Step(tagPivot, g, dt, plane, normal, AtCentre(tagPivot, plane, normal, clear, tagCentre.y, tagReach), air);
+            Knock(_tag);
             // Its centre is the swung point plus the held offset (as last posed): that keeps off the key's plane.
             _tag.KeepOff(key.position - streamer.rotation * _offset, key.TransformDirection(_side), sideClear);
             Pose(streamer, tagRest, _tag.Position - tagPivot, tagPivot);
+            _handFresh[0] = _handFresh[1] = false;
         }
 
         // The clearance at a piece's centre that keeps its far end (reach from the pivot) clear: the centre lies

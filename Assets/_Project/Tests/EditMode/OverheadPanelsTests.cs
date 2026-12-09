@@ -6,6 +6,7 @@ using TMPro;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace IronLiturgy.Tests
 {
@@ -52,8 +53,11 @@ namespace IronLiturgy.Tests
 
         static bool AllSculpted(PanelZone z) => z.Controls.All(c => c.Kit == KitKind.Sculpt);
 
-        // The meshes that stand for the panel on its surface: the plate, or a sculpt-only zone's pieces.
-        MeshFilter[] Faces(PanelZone z, Transform panel) => AllSculpted(z)
+        // An unframed zone (only sculpted pieces, the dome and the chain: the visor's ends, the slot) has no plate.
+        static bool Framed(PanelZone z) => z.Controls.Any(c => c.Kit != KitKind.Sculpt && c.Kit != KitKind.Dome && c.Kit != KitKind.Chain);
+
+        // The meshes that stand for the panel on its surface: the plate, or an unframed zone's pieces.
+        MeshFilter[] Faces(PanelZone z, Transform panel) => !Framed(z)
             ? z.Controls.SelectMany(c => panel.Find(c.Id)?.GetComponentsInChildren<MeshFilter>(true) ?? new MeshFilter[0]).ToArray()
             : new[] { panel.Find("Plate")?.GetComponent<MeshFilter>() }.Where(m => m != null).ToArray();
 
@@ -69,6 +73,8 @@ namespace IronLiturgy.Tests
         [TestCase("Armament")]
         [TestCase("Environment")]
         [TestCase("Hatch")]
+        [TestCase("Legs")]
+        [TestCase("Slot")]
         public void Zone_FlushAndInside(string zoneId)
         {
             PanelZone z = CockpitLayout.Zone(zoneId);
@@ -102,6 +108,8 @@ namespace IronLiturgy.Tests
         [TestCase("Armament")]
         [TestCase("Environment")]
         [TestCase("Hatch")]
+        [TestCase("Legs")]
+        [TestCase("Slot")]
         public void Zone_EveryControlPlaced(string zoneId)
         {
             PanelZone z = CockpitLayout.Zone(zoneId);
@@ -114,7 +122,7 @@ namespace IronLiturgy.Tests
                 Transform part = panel.Find(c.Id);
                 Assert.IsNotNull(part, $"{zoneId}: {c.Id} placed");
                 Assert.IsNotNull(part.GetComponent<KitPart>(), $"{zoneId}: {c.Id} is a kit part");
-                if (!AllSculpted(z))
+                if (Framed(z))   // an unframed zone's pieces stand where the cockpit wants them (the slot's dome at z -0.22)
                 {
                     Vector2 at = PanelPacker.Reading(z, s);
                     Assert.AreEqual(at.x, part.localPosition.x, 0.001f, $"{zoneId}: {c.Id} in its slot (across)");
@@ -131,7 +139,7 @@ namespace IronLiturgy.Tests
                     Assert.IsTrue(part.GetComponentsInChildren<TMP_Text>(true).Any(t => t.text == z.Title),
                         $"{zoneId}: {c.Id} stencilled {z.Title}");
                 }
-                else if (c.Kit != KitKind.Sculpt)   // a sculpted piece (MASTER's speaker) carries no printed name
+                else if (Framed(z) && c.Kit != KitKind.Sculpt)   // a sculpted piece (MASTER's speaker) or an unframed zone's carries no printed name
                 {
                     Assert.Contains(PanelPacker.Printed(z, c), printed, $"{zoneId}: {c.Id} labelled");
                 }
@@ -176,6 +184,196 @@ namespace IronLiturgy.Tests
                 Assert.IsNotNull(mf, id + ": a mesh");
                 Assert.Greater(mf.sharedMesh.vertexCount, 0, id + ": not empty");
                 Assert.IsTrue(piece.GetComponent<Renderer>().enabled, id + " shows");
+            }
+        }
+
+        [TestCase("Power")]
+        [TestCase("Lights")]
+        [TestCase("Avionics")]
+        [TestCase("Caution")]
+        [TestCase("Master")]
+        [TestCase("Comms")]
+        [TestCase("Breakers")]
+        [TestCase("Armament")]
+        [TestCase("Environment")]
+        [TestCase("Hatch")]
+        [TestCase("Legs")]
+        public void Zone_PiecesClearTheFooter(string zoneId)
+        {
+            // Look gate 2: MASTER's speaker sat over the footer line and its title; LEGS' title was cut off. Every part
+            // shown above the top face stays above the footer line (the key's hanging tag excepted: it swings).
+            PanelZone z = CockpitLayout.Zone(zoneId);
+            Transform panel = Panel(z);
+            float foot = PanelPacker.FootLine(z, PanelPacker.Pack(z));
+            foreach (PanelControl c in z.Controls)
+            {
+                Transform part = panel.Find(c.Id);
+                Assert.IsNotNull(part, $"{zoneId}: {c.Id} placed");
+                foreach (var mf in part.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var r = mf.GetComponent<Renderer>();
+                    if (mf.sharedMesh == null || r == null || !r.enabled || !mf.gameObject.activeInHierarchy) continue;
+                    if (mf.GetComponent<TMP_Text>() != null || r.name == "Tag" || r.name.StartsWith("Face_")) continue;
+                    foreach (Vector3 v in mf.sharedMesh.vertices)
+                    {
+                        Vector3 local = panel.InverseTransformPoint(mf.transform.TransformPoint(v));
+                        if (local.y < 0.006f) continue;   // under the top face: hidden in the panel
+                        Assert.Greater(local.z, foot + 0.001f, $"{zoneId}: {c.Id}'s {mf.name} over the footer line");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Breakers_PickedByTheNearestSurface()
+        {
+            // Look gate 2: breakers 24 mm apart grabbed by their cap's centre picked the wrong one.
+            var all = Panel(CockpitLayout.Zone("Breakers")).GetComponentsInChildren<CircuitBreaker>(true);
+            Assert.AreEqual(16, all.Length);
+            foreach (var b in all)
+                Assert.AreEqual(XRBaseInteractable.DistanceCalculationMode.ColliderVolume, b.distanceCalculationMode, b.transform.parent.name);
+        }
+
+        [Test]
+        public void Master_AnnLt_TestsEveryLamp()
+        {
+            // Look gate 2 ("Ann lt doesnt work"): TEST momentary, a lamp test over the cockpit.
+            Transform master = Panel(CockpitLayout.Zone("Master"));
+            var ann = master.Find("ANN_LT").GetComponentInChildren<ThreeWaySwitch>(true);
+            var so = new UnityEditor.SerializedObject(ann);
+            Assert.IsTrue(so.FindProperty("springDownOnly").boolValue, "TEST springs back");
+            Assert.AreEqual(ThreeWay.Centre, (ThreeWay)(so.FindProperty("start").enumValueIndex - 1), "starts at BRT");
+            var lt = master.GetComponent<LampTest>();
+            Assert.IsNotNull(lt, "a lamp test on MASTER");
+            var lso = new UnityEditor.SerializedObject(lt);
+            Assert.AreSame(ann, lso.FindProperty("annLt").objectReferenceValue);
+            Assert.AreEqual("Fitting", ((Transform)lso.FindProperty("scope").objectReferenceValue).name);
+        }
+
+        [Test]
+        public void Detail_VentsOnTheShell_BoxesTakeTheConduits()
+        {
+            // Look gate 2 (owner): the vents floated past the pods' ends; the junction boxes didn't meet the conduits.
+            var added = new System.Collections.Generic.List<MeshCollider>();
+            try
+            {
+                foreach (var mf in GameObject.Find("Fitting/Shell").GetComponentsInChildren<MeshFilter>())
+                {
+                    var mc = mf.gameObject.AddComponent<MeshCollider>();
+                    mc.sharedMesh = mf.sharedMesh;
+                    added.Add(mc);
+                }
+                Physics.SyncTransforms();
+                foreach (string side in new[] { "PodL", "PodR" })
+                {
+                    Transform v = GameObject.Find("Fitting/Panels/Detail/Vent" + side).transform;
+                    Assert.IsTrue(Physics.Raycast(v.position + v.up * 0.01f, -v.up, out RaycastHit hit, 0.02f), $"Vent{side}: shell behind it");
+                    Assert.AreEqual(0.01f, hit.distance, 0.002f, $"Vent{side}: its back on the shell");
+                    Assert.Greater(Vector3.Dot(hit.normal, v.up), 0.97f, $"Vent{side}: flat to it");
+                }
+                foreach (string side in new[] { "L", "R" })
+                {
+                    Bounds box = GameObject.Find("Fitting/Panels/Detail/JunctionBox" + side).GetComponent<Renderer>().bounds;
+                    Bounds run = GameObject.Find("Fitting/Panels/Panel_Slot/CONDUITS/" + (side == "L" ? "Left" : "Right")).GetComponent<Renderer>().bounds;
+                    Assert.Greater(box.max.z - run.min.z, 0.003f, $"JunctionBox{side}: the tubes run into its glands");
+                    Assert.Less(Mathf.Abs(box.center.x - run.center.x), 0.001f, $"JunctionBox{side}: on the run's line");
+                }
+            }
+            finally
+            {
+                foreach (var mc in added) Object.DestroyImmediate(mc);
+            }
+        }
+
+        [TestCase("Power")]
+        [TestCase("Lights")]
+        [TestCase("Avionics")]
+        [TestCase("Caution")]
+        [TestCase("Master")]
+        [TestCase("Comms")]
+        [TestCase("Breakers")]
+        [TestCase("Armament")]
+        [TestCase("Environment")]
+        [TestCase("Hatch")]
+        [TestCase("Legs")]
+        public void Zone_NoTwoTextsOverlap(string zoneId)
+        {
+            // Look gate 2 (owner): RADIO's names ran into VOL's, LEGS' group titles onto the lines above. No two
+            // printed texts on a panel overlap (0.3 mm allowed).
+            Transform panel = Panel(CockpitLayout.Zone(zoneId));
+            var rects = new System.Collections.Generic.List<(string text, Rect r)>();
+            foreach (TMP_Text t in panel.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (!t.gameObject.activeInHierarchy || !t.enabled || string.IsNullOrWhiteSpace(t.text)) continue;
+                t.ForceMeshUpdate();
+                Bounds b = t.textBounds;
+                Vector3 a0 = panel.InverseTransformPoint(t.transform.TransformPoint(b.min));
+                Vector3 a1 = panel.InverseTransformPoint(t.transform.TransformPoint(b.max));
+                rects.Add((t.text, Rect.MinMaxRect(Mathf.Min(a0.x, a1.x), Mathf.Min(a0.z, a1.z), Mathf.Max(a0.x, a1.x), Mathf.Max(a0.z, a1.z))));
+            }
+            Assert.Greater(rects.Count, 0, $"{zoneId}: printed");
+            for (int i = 0; i < rects.Count; i++)
+                for (int j = i + 1; j < rects.Count; j++)
+                {
+                    Rect p = rects[i].r, q = rects[j].r;
+                    float ox = Mathf.Min(p.xMax, q.xMax) - Mathf.Max(p.xMin, q.xMin), oy = Mathf.Min(p.yMax, q.yMax) - Mathf.Max(p.yMin, q.yMin);
+                    Assert.IsFalse(ox > 0.0003f && oy > 0.0003f, $"{zoneId}: \"{rects[i].text}\" over \"{rects[j].text}\"");
+                }
+        }
+
+        [Test]
+        public void Legs_ClearOfTheSticksFold()
+        {
+            // The stick plates fold in (BATT and AUX 1 on) and back out: no plate mesh may touch a LEGS piece.
+            Transform legs = Panel(CockpitLayout.Zone("Legs"));
+            Transform fitting = _panels.parent;
+            var fold = fitting.Find("PilotChair").GetComponent<ChairFold>();
+            var so = new UnityEditor.SerializedObject(fold);
+            var plates = new[] { (Transform)so.FindProperty("plateL").objectReferenceValue, (Transform)so.FindProperty("plateR").objectReferenceValue };
+            Assert.IsTrue(plates.All(p => p != null), "the chair's stick plates");
+            var batt = fitting.Find("Panels/Panel_Power/BATT").GetComponent<GuardedToggle>().Toggle;
+            var sticks = (PokeSwitch)so.FindProperty("sticksSwitch").objectReferenceValue;
+            var added = new System.Collections.Generic.List<Collider>();
+            bool wasBatt = batt.IsOn, wasSticks = sticks.IsOn;
+            try
+            {
+                foreach (var mf in legs.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (mf.sharedMesh == null || mf.GetComponent<TMP_Text>() != null || mf.GetComponent<Collider>() != null) continue;
+                    var mc = mf.gameObject.AddComponent<MeshCollider>();
+                    mc.sharedMesh = mf.sharedMesh;
+                    added.Add(mc);
+                }
+                var mine = new System.Collections.Generic.HashSet<Collider>(added);
+                MeshFilter[] plateMeshes = plates.SelectMany(p => p.GetComponentsInChildren<MeshFilter>(true)).Where(m => m.sharedMesh != null).ToArray();
+                var hits = new Collider[16];
+                void Check(string when)
+                {
+                    Physics.SyncTransforms();
+                    foreach (var f in plateMeshes)
+                    {
+                        Bounds b = f.sharedMesh.bounds;
+                        Vector3 half = Vector3.Max(Vector3.Scale(b.extents, f.transform.lossyScale) - Vector3.one * 0.001f, Vector3.one * 0.0005f);
+                        int n = Physics.OverlapBoxNonAlloc(f.transform.TransformPoint(b.center), half, hits, f.transform.rotation, ~0, QueryTriggerInteraction.Collide);
+                        for (int h = 0; h < n; h++)
+                            Assert.IsFalse(mine.Contains(hits[h]), $"{f.name} into LEGS' {hits[h].name} {when}");
+                    }
+                }
+                fold.Init();
+                Check("out");
+                batt.Set(true, false);
+                sticks.Set(true, false);
+                for (int i = 0; i < 150; i++) { fold.Tick(1f / 72f); Check("folding in, step " + i); }
+                Assert.IsTrue(fold.SticksFree, "setup: folded in");
+                sticks.Set(false, false);
+                for (int i = 0; i < 150; i++) { fold.Tick(1f / 72f); Check("folding out, step " + i); }
+            }
+            finally
+            {
+                batt.Set(wasBatt, false);
+                sticks.Set(wasSticks, false);
+                for (int i = 0; i < 150; i++) fold.Tick(1f / 72f);
+                foreach (var c in added) if (c != null) Object.DestroyImmediate(c);
             }
         }
 

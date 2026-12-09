@@ -56,6 +56,29 @@ namespace IronLiturgy.Tests
         static float Off(Transform t, Vector3 dir) => Vector3.Angle(t.up, dir);
 
         [Test]
+        public void Tag_KnockedAside_ByAHand_ThenHangsAgain()
+        {
+            // Look gate 2 (owner 2026-12-09): the flight tag takes the purge chain's swing: a free hand is a ball
+            // it's knocked aside by, never into.
+            Run(4f);
+            Vector3 centre = _tag.TransformPoint(TagCentre);
+            Vector3 from = centre + Vector3.left * 0.12f, to = centre + Vector3.right * 0.12f;
+            float swung = 0f;
+            for (int i = 0; i <= 30; i++)
+            {
+                Vector3 hand = Vector3.Lerp(from, to, i / 30f);
+                _hang.HandAt(0, hand);
+                _hang.Tick(Dt);
+                Assert.GreaterOrEqual(Vector3.Distance(_tag.TransformPoint(TagCentre), hand), HangingKey.HandReach - 0.002f,
+                    $"step {i}: the tag never inside the hand");
+                swung = Mathf.Max(swung, Off(_tag, Vector3.down));
+            }
+            Assert.Greater(swung, 15f, "knocked aside");
+            Run(12f);
+            Assert.Less(Off(_tag, Vector3.down), 3f, "hangs again");
+        }
+
+        [Test]
         public void Hangs_AlongGravity_OnATiltedPanel()
         {
             _root.transform.rotation = Quaternion.Euler(150f, 30f, 0f);   // overhead, sloping toward the pilot

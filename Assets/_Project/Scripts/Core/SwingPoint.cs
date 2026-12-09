@@ -62,6 +62,20 @@ namespace IronLiturgy.Core
             _pivot = pivot;
         }
 
+        /// <summary>Pushes it out of a ball (a hand) of <paramref name="radius"/> at <paramref name="ball"/>, still its length
+        /// from its pivot; the push carries on as its swing (never faster than the hand moved it).</summary>
+        public void PushOut(Vector3 ball, float radius)
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                Vector3 d = Position - ball;
+                float m = d.magnitude;
+                if (m >= radius) return;
+                Vector3 away = m > 1e-6f ? d / m : Vector3.Cross(Position - _pivot, Vector3.up).normalized;
+                Position = OnLength(_pivot, ball + away * radius);
+            }
+        }
+
         /// <summary>Keeps it at least <paramref name="clearance"/> on the <paramref name="normal"/> side of a plane through
         /// <paramref name="planePoint"/> (another piece it mustn't swing through), still its length from its pivot.</summary>
         public void KeepOff(Vector3 planePoint, Vector3 normal, float clearance)

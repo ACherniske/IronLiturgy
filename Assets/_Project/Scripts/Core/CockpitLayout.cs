@@ -89,6 +89,15 @@ namespace IronLiturgy.Core
         }
 
         /// <summary>Sets what the panel prints when the label won't fit as it is.</summary>
+        /// <summary>Its own footprint (x across, y up the text, metres) when its piece isn't its kind's size (a sculpted piece).</summary>
+        public Vector2? Size { get; private set; }
+
+        internal PanelControl Sized(float across, float up)
+        {
+            Size = new Vector2(across, up);
+            return this;
+        }
+
         internal PanelControl Prints(string text)
         {
             Print = text;
@@ -257,7 +266,7 @@ namespace IronLiturgy.Core
 
             return new[]
             {
-                new PanelZone("Legs", "LEGS", CockpitSurface.Pillar, -0.06f, 0.06f, 0.12f, 0.47f,
+                new PanelZone("Legs", "LEGS", CockpitSurface.Pillar, -0.06f, 0.06f, 0.01f, 0.39f,   // look gate 2: down from under the dash, taller
                     C("LEG LOCKS", KitKind.THandle, 0,
                         "Start-up must-do 5: pushed home the mech sags onto its legs and the shutters open; out = set (cold)",
                         "SET", "RELEASED"),
@@ -310,7 +319,7 @@ namespace IronLiturgy.Core
                     C("MASTER WARN", KitKind.LegendButton, 0, "Flashes red with any new red light and an alarm; press to silence and reset"),
                     C("ANN LT", KitKind.Toggle3, 0, "TEST lights every lamp and sweeps every needle (springs back); BRT / DIM set all legend lights",
                         "TEST", "BRT", "DIM"),
-                    C("ALARM", KitKind.Sculpt, 1, "Speaker grille: where the chime and the alarm come from")),
+                    C("ALARM", KitKind.Sculpt, 1, "Speaker grille: where the chime and the alarm come from").Sized(0.060f, 0.060f)),
 
                 new PanelZone("EndL", "PWR", CockpitSurface.Visor, -0.475f, -0.41f, 0.005f, 0.175f,
                     C("CONDUIT PWR", KitKind.Sculpt, 0, "Three ribbed conduits in clamps from POWER at the visor's left end down the left window post")),
@@ -319,7 +328,7 @@ namespace IronLiturgy.Core
                     C("CONDUIT AVNX", KitKind.Sculpt, 0, "Three ribbed conduits in clamps from AVIONICS at the visor's right end down the right window post")),
 
                 new PanelZone("Comms", "COMMS", CockpitSurface.PodL, 0.02f, 0.24f, 0.03f, 0.28f,
-                    C("RADIO", KitKind.Rotary, 0, "Channel; RANGE is range control", "OFF", "RANGE", "STATIC", "MUSIC"),
+                    C("RADIO", KitKind.Rotary, 0, "Channel; RANGE is range control", "OFF", "RANGE", "STATIC", "MUSIC").Sized(0.058f, 0.046f),   // look gate 2: room for MUSIC beside it
                     C("VOL", KitKind.Rotary, 0, "Radio volume", "MIN", "MAX"),
                     C("WIPER", KitKind.Toggle3, 0, "Runs the windscreen wiper (front right end)", "OFF", "SLOW", "FAST"),
                     C("TALK", KitKind.Button, 1, "Optional step: hold on RANGE to call range control and get cleared; lit while transmitting"),
