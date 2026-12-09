@@ -251,7 +251,7 @@ namespace IronLiturgy.Core
             string[] breakerNames =
             {
                 "BATT", "GEN L", "GEN R", "APU", "AVNX", "GYRO", "HUD", "RADIO",
-                "CABIN LT", "BEACON", "FLOODS", "FAN", "WIPER", "COOLANT", "ARM", "FEED",
+                "CABIN LT", "BEACON", "FLOODS", "FAN", "SHUTTER", "COOLANT", "ARM", "FEED",
             };
             var breakers = new PanelControl[breakerNames.Length + 1];
             for (int i = 0; i < breakerNames.Length; i++)
@@ -260,6 +260,7 @@ namespace IronLiturgy.Core
             breakers[8].Prints("CAB LT");
             breakers[9].Prints("BCN");
             breakers[10].Prints("FLOOD");
+            breakers[12].Prints("SHTR");
             breakers[13].Prints("CLNT");
             breakers[breakerNames.Length] = C("KEY CLIP", KitKind.Sculpt, 4,
                 "Spring clip holding the master key, a red tag on its ring");
@@ -330,7 +331,7 @@ namespace IronLiturgy.Core
                 new PanelZone("Comms", "COMMS", CockpitSurface.PodL, 0.02f, 0.24f, 0.03f, 0.28f,
                     C("RADIO", KitKind.Rotary, 0, "Channel; RANGE is range control", "OFF", "RANGE", "STATIC", "MUSIC").Sized(0.058f, 0.046f),   // look gate 2: room for MUSIC beside it
                     C("VOL", KitKind.Rotary, 0, "Radio volume", "MIN", "MAX"),
-                    C("WIPER", KitKind.Toggle3, 0, "Runs the windscreen wiper (front right end)", "OFF", "SLOW", "FAST"),
+                    C("SHUTTER", KitKind.Toggle3, 0, "The window armour: CLOSE shuts it by hand, AUTO follows power, OPEN winds it up while powered", "CLOSE", "AUTO", "OPEN"),
                     C("TALK", KitKind.Button, 1, "Optional step: hold on RANGE to call range control and get cleared; lit while transmitting"),
                     C("CALL", KitKind.Legend, 1, "Green, blinks when range control calls"),
                     C("HORN", KitKind.Button, 1, "The horn outside"),

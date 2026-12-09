@@ -131,5 +131,35 @@ namespace IronLiturgy.Tests
             Assert.IsTrue(g.Update(true, Seated, 0f, 0.6f), "one long frame covers the settle time");
             Assert.IsFalse(g.Update(true, Seated, 0f, 0.6f));
         }
+
+        // Spawn seated higher than after a menu recenter (owner headset check, 2026-12-09): the first seat
+        // must wait for a level head, as the menu's recenter is taken looking ahead. Looking down or up
+        // restarts the still window; it never re-arms a seat already made.
+        static int RunLevel(RecenterGate g, bool level, float seconds, Vector3 pos)
+        {
+            int fires = 0;
+            for (float t = 0f; t < seconds; t += Dt)
+            {
+                if (g.Update(true, level, pos, 0f, Dt)) fires++;
+            }
+            return fires;
+        }
+
+        [Test]
+        public void LookingDown_DoesNotFire_UntilLevel()
+        {
+            var g = Make();
+            Assert.AreEqual(0, RunLevel(g, false, 3f, Seated), "a still head looking down doesn't seat");
+            Assert.AreEqual(1, RunLevel(g, true, 1f, Seated), "seats once level and still");
+        }
+
+        [Test]
+        public void LookingDown_AfterSeating_DoesNotRearm()
+        {
+            var g = Make();
+            Assert.AreEqual(1, RunLevel(g, true, 1f, Seated));
+            Assert.AreEqual(0, RunLevel(g, false, 2f, Seated));
+            Assert.AreEqual(0, RunLevel(g, true, 2f, Seated), "looking back up doesn't seat again");
+        }
     }
 }

@@ -16,6 +16,9 @@ namespace IronLiturgy.Mech
         [SerializeField] CockpitVolume cockpit;
         [SerializeField] MechHaptics haptics;
         [SerializeField] AudioSource sfx;
+        [Tooltip("A chute, not a rack (cockpit move plan design 10a): Slot_0 is the mouth and the slots run up the " +
+                 "chute; cans at home always fill the lowest slots, so taking the mouth can drops the rest down.")]
+        [SerializeField] bool stacked;
 
         AudioClip _clank;
         bool _ready;
@@ -73,6 +76,55 @@ namespace IronLiturgy.Mech
         public bool Full => FreeSlots == 0;
 
         void Awake() => Init();
+
+        void Update()
+        {
+            if (stacked) Settle();
+        }
+
+        /// <summary>
+        /// A chute's cans drop down: those at home fill the lowest slots in their order, and each can that is
+        /// away (held, loose, seated in the feed) takes a slot above them as its home, so a can taken out goes
+        /// back in at the top. Does nothing for a rack.
+        /// </summary>
+        public void Settle()
+        {
+            if (!stacked) return;
+            Init();
+            var home = new AmmoBox[slots.Length];
+            var away = new AmmoBox[slots.Length];
+            int nHome = 0, nAway = 0;
+            for (int s = 0; s < slots.Length; s++)
+            {
+                AmmoBox box = OwnerOf(slots[s]);
+                if (box == null) continue;
+                if (AtHome(box)) home[nHome++] = box;
+                else away[nAway++] = box;
+            }
+
+            int next = 0;
+            bool dropped = false;
+            for (int i = 0; i < nHome; i++, next++)
+            {
+                if (home[i].Item.Home == slots[next]) continue;
+                home[i].Item.SetHome(slots[next], cockpit);
+                home[i].Item.GoHome();
+                dropped = true;
+            }
+
+            for (int i = 0; i < nAway; i++, next++)
+            {
+                away[i].Item.SetHome(slots[next], cockpit);
+            }
+
+            if (dropped && sfx != null && Application.isPlaying)
+            {
+                sfx.PlayOneShot(_clank);
+            }
+        }
+
+        static bool AtHome(AmmoBox box) =>
+            box.transform.parent == box.Item.Home && !box.Item.IsLoose && !box.Item.Grab.isSelected;
 
         public void Init()
         {

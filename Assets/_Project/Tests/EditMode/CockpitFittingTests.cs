@@ -27,7 +27,7 @@ namespace IronLiturgy.Tests
         const float FloorY = 2.05f;
         static readonly Vector3 Eye = new Vector3(0f, 3.20f, -0.25f);
         static readonly string[] Pieces =
-            { "Body", "Footwell", "FrontPanel", "Console_L", "Console_R", "WindowFrame", "Glass", "Overhead" };
+            { "Body", "Footwell", "FrontPanel", "Console_L", "Console_R", "WindowFrame", "Glass", "Overhead" };   // move plan Task 3: the wiper gone (the shutter closes over the glass)
 
         Scene _scene;
         bool _opened;
@@ -84,7 +84,7 @@ namespace IronLiturgy.Tests
         [Test]
         public void Shell_HasTheEightPieces()
         {
-            var shellMats = new[] { "Shell_Paint", "Shell_Steel", "Shell_Glass" }
+            var shellMats = new[] { "Shell_Paint", "Shell_Steel", "Shell_Glass", "Shell_Rubber" }
                 .Select(n => AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + n + ".mat")).ToArray();
             foreach (Material m in shellMats) Assert.IsNotNull(m, "a Shell_ material is missing");
             foreach (string p in Pieces)
@@ -95,7 +95,56 @@ namespace IronLiturgy.Tests
                     Assert.Contains(m, shellMats, p + " uses " + (m == null ? "no material" : m.name) + ", not a Shell_ material");
             }
             Transform shell = _fitting.Find("Shell");
-            Assert.AreEqual(Pieces.Length, shell.childCount, "only the eight pieces (the chair is its own model)");
+            Assert.AreEqual(Pieces.Length, shell.childCount, "only the shell's pieces (the chair is its own model)");
+        }
+
+        [Test]
+        public void Windows_SeeOutFrom45LeftTo45Right()
+        {
+            // Move plan Task 0 (owner 2026-12-09, option C, corners 2): at eye height the view is clear from 45 deg left
+            // to 45 deg right but for one armoured corner post a side, each no wider than 6 cm as seen (4 deg at 0.9 m).
+            var added = new System.Collections.Generic.List<MeshCollider>();
+            try
+            {
+                foreach (var mf in _fitting.Find("Shell").GetComponentsInChildren<MeshFilter>())
+                {
+                    if (mf.name == "Glass" || mf.name == "Wiper") continue;
+                    var mc = mf.gameObject.AddComponent<MeshCollider>();
+                    mc.sharedMesh = mf.sharedMesh;
+                    added.Add(mc);
+                }
+                Physics.SyncTransforms();
+                Vector3 eye = _fitting.Find("EyePoint").position;
+                foreach (int side in new[] { -1, 1 })
+                {
+                    int runs = 0, run = 0, widest = 0;
+                    for (int a = 0; a <= 45; a++)
+                    {
+                        Vector3 dir = Quaternion.Euler(0f, side * a, 0f) * Vector3.forward;
+                        bool hit = Physics.RaycastAll(eye, dir, 2.5f).Any(h => h.collider.transform.parent == null || h.collider.transform.parent.name != "ShellColliders");   // keep-out boxes stop hands, not sight
+                        if (hit) { if (run == 0) runs++; run++; widest = Mathf.Max(widest, run); }
+                        else run = 0;
+                    }
+                    Assert.LessOrEqual(runs, 1, $"side {side}: one corner post at most");
+                    Assert.LessOrEqual(widest, 4, $"side {side}: the post no wider than 4 deg");
+                }
+            }
+            finally
+            {
+                foreach (var mc in added) Object.DestroyImmediate(mc);
+            }
+        }
+
+        [Test]
+        public void Windows_ArmouredFrames()
+        {
+            Transform f = Piece("WindowFrame");
+            Vector3[] v = f.GetComponent<MeshFilter>().sharedMesh.vertices.Select(p => f.TransformPoint(p)).ToArray();
+            Assert.IsTrue(v.Any(p => Mathf.Abs(p.x) < 0.40f && p.y > 3.29f && p.z <= 0.62f - 0.08f),
+                "the front's top frame stands 8 cm or more into the cabin");
+            foreach (int sx in new[] { -1, 1 })
+                Assert.IsTrue(v.Any(p => sx * p.x > 0f && Mathf.Abs(p.x) <= 0.475f - 0.08f && p.z < 0.40f && p.y > 2.9f),
+                    $"side {sx}: the side frame stands 8 cm or more in from the wall");
         }
 
         [Test]
@@ -162,9 +211,13 @@ namespace IronLiturgy.Tests
                         if (part.GetComponent<KitPart>() != null && part.name != "Plate")
                             Assert.IsTrue(zone.Controls.Any(c => c.Id == part.name), $"{p.name}/{part.name} is one of {zone.Id}'s controls");
                 }
+            Transform views = _fitting.Find("Views");   // cockpit move plan Phase 1: the old cockpit's parts, moved in on purpose
+            Transform ammo = _fitting.Find("Ammo");     // cockpit move plan Task 2: the ammo rack and feed
+            Transform shutter = _fitting.Find("Shutter");   // cockpit move plan Task 3: the front window's shutter
             bool Home(Component c) =>
                 c.transform.IsChildOf(chair) || (strip != null && c.transform.IsChildOf(strip)) || (flip != null && c.transform.IsChildOf(flip))
-                || OnAPanel(c);
+                || (views != null && c.transform.IsChildOf(views)) || (ammo != null && c.transform.IsChildOf(ammo))
+                || (shutter != null && c.transform.IsChildOf(shutter)) || OnAPanel(c);
             string[] Stray<T>() where T : Component =>
                 All<T>().Where(c => c != null && !Home(c)).Select(c => typeof(T).Name + " on " + c.name).ToArray();
             Assert.IsEmpty(Stray<XRBaseInteractable>(), "interactables");
