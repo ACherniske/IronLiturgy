@@ -16,6 +16,8 @@ namespace IronLiturgy.Mech
         [SerializeField] bool startPowered;
         [Tooltip("The reactor idle hum, in-head, while powered.")]
         [SerializeField] float humVolume = 0.08f;
+        [Tooltip("The new cockpit's start-up: when set, power is its Powered and its PoweredOn/Off are relayed; Cold Start and startPowered go to it.")]
+        [SerializeField] CockpitStartup startup;
 
         StartupSequence _sequence;
         bool _announced;
@@ -23,8 +25,18 @@ namespace IronLiturgy.Mech
         bool _ready;
 
         public StartupSequence Sequence { get { Init(); return _sequence; } }
-        public bool Powered => Sequence.Powered;
+        public bool Powered
+        {
+            get
+            {
+                Init();
+                return startup != null ? startup.Powered : _sequence.Powered;
+            }
+        }
         public bool StartPowered => startPowered;
+
+        /// <summary>The new cockpit's start-up, when this power runs on it.</summary>
+        public CockpitStartup Startup => startup;
 
         public event Action PoweredOn;
         public event Action PoweredOff;
@@ -46,6 +58,31 @@ namespace IronLiturgy.Mech
             _hum.spatialBlend = 0f;   // the pilot sits inside the reactor: in-head
             _hum.volume = humVolume;
             _hum.clip = MechSounds.ReactorIdle();
+            if (startup != null)
+            {
+                if (startPowered) startup.StartPowered = true;   // before its Start, which powers it up
+                startup.PoweredOn += OnStartupOn;
+                startup.PoweredOff += OnStartupOff;
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (startup == null) return;
+            startup.PoweredOn -= OnStartupOn;
+            startup.PoweredOff -= OnStartupOff;
+        }
+
+        void OnStartupOn()
+        {
+            if (Application.isPlaying && _hum != null) _hum.Play();
+            PoweredOn?.Invoke();
+        }
+
+        void OnStartupOff()
+        {
+            if (_hum != null) _hum.Stop();
+            PoweredOff?.Invoke();
         }
 
         void Update() => Refresh();
@@ -54,6 +91,7 @@ namespace IronLiturgy.Mech
         public void Refresh()
         {
             Init();
+            if (startup != null) return;   // the start-up's events are relayed as they come
             if (_sequence.Powered && !_announced)
             {
                 _announced = true;
@@ -66,6 +104,12 @@ namespace IronLiturgy.Mech
         public void ColdStart()
         {
             Init();
+            if (startup != null)
+            {
+                startup.ColdStart();   // raises PoweredOff (relayed) if it was powered
+                return;
+            }
+
             _sequence.ColdStart();
             _announced = false;
             if (_hum != null) _hum.Stop();

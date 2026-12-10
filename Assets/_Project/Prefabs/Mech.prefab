@@ -412,12 +412,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.Cannon
   aim: {fileID: 5018991596952469892}
   masterArm: {fileID: 0}
+  armSwitch: {fileID: 2795697242089562233}
   power: {fileID: 596553592774082559}
   breech: {fileID: 7935192047319264660}
   muzzle: {fileID: 5417763878226281462}
   barrel: {fileID: 2597157016776013760}
   shellPrefab: {fileID: 2720477923615929833, guid: e956d3ee61da24240aaba889fc723c36, type: 3}
-  feed: {fileID: 0}
+  feed: {fileID: 4171494859975131038}
   cycleSeconds: 0.8
   shellSpeed: 200
   maxRange: 300
@@ -18338,7 +18339,6 @@ GameObject:
   - component: {fileID: 5018991596952469892}
   - component: {fileID: 596553592774082559}
   - component: {fileID: 5371665764153684387}
-  - component: {fileID: 1053196811755742887}
   - component: {fileID: 3088875191711095113}
   m_Layer: 6
   m_Name: Mech
@@ -18404,8 +18404,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PilotSeat
   origin: {fileID: 4479485244183981781}
   eyePoint: {fileID: 8347617059297770347}
-  aimStick: {fileID: 0}
-  moveStick: {fileID: 0}
+  aimStick: {fileID: 1973254459020693758}
+  moveStick: {fileID: 7015414508946007253}
   neckOffset: {x: 0, y: -0.116, z: -0.034}
   levelDegrees: 20
 --- !u!114 &1714964745007635368
@@ -18437,7 +18437,8 @@ MonoBehaviour:
   scheme: 0
   controller: {fileID: 7608684864681452447}
   throttle: {fileID: 0}
-  moveStick: {fileID: 0}
+  gearLever: {fileID: 414416653002807471}
+  moveStick: {fileID: 7015414508946007253}
   aim: {fileID: 5018991596952469892}
   haptics: {fileID: 1714964745007635368}
   dashAction: {fileID: -640262423083361516, guid: 000f61be83b1f0540a2e305db6225bcd, type: 3}
@@ -18594,7 +18595,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.AimController
   mover: {fileID: 40716849198718087}
-  stick: {fileID: 0}
+  stick: {fileID: 1973254459020693758}
   power: {fileID: 596553592774082559}
   torso: {fileID: 5293949355327929058}
   eyePoint: {fileID: 8347617059297770347}
@@ -18657,6 +18658,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.MechPower
   startPowered: 0
   humVolume: 0.08
+  startup: {fileID: 6128825253946136345}
 --- !u!114 &5371665764153684387
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18672,40 +18674,15 @@ MonoBehaviour:
   mover: {fileID: 40716849198718087}
   haptics: {fileID: 1714964745007635368}
   hips: {fileID: 8104497729988791190}
-  cabin: {fileID: 0}
+  cabin: {fileID: 761353412456396061}
+  power: {fileID: 596553592774082559}
+  sagMetres: 0.04
+  sagSeconds: 1.5
   footLeft: {fileID: 6081909402498209123}
   footRight: {fileID: 9045185660554772137}
   footLeftAudio: {fileID: 8472494501024151439}
   footRightAudio: {fileID: 8185290165854949218}
   rumble: {fileID: 4495188981662854426}
---- !u!114 &1053196811755742887
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8693545272382138328}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d618ebe3b09c3404d832e9ec4cb41244, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CabinProps
-  gait: {fileID: 5371665764153684387}
-  chain: {fileID: 0}
-  dust: {fileID: 0}
-  lamp: {fileID: 0}
-  lampColour: {r: 1, g: 0.78, b: 0.35, a: 1}
-  loose:
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  chainKick: 2
-  dustPerPlant: 0
-  hopVelocity: 0.4
-  flickerStrength: 0.9
 --- !u!114 &3088875191711095113
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18723,7 +18700,7 @@ MonoBehaviour:
   gait: {fileID: 5371665764153684387}
   vignette: {fileID: 9077894436370130741}
   seat: {fileID: 8922003908331001350}
-  screen: {fileID: 0}
+  screen: {fileID: 2670337267487207849}
   showcase: 0
 --- !u!1 &8765858108013597239
 GameObject:
@@ -18888,6 +18865,98 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 7549874794844083446}
     m_Modifications:
+    - target: {fileID: 45214457880025262, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 89920825222259152, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 253666382066174935, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 342349778945103150, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 473287230721584494, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 541468260919330309, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 590194140570172651, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: mover
+      value: 
+      objectReference: {fileID: 40716849198718087}
+    - target: {fileID: 590194140570172651, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: aimStick
+      value: 
+      objectReference: {fileID: 1973254459020693758}
+    - target: {fileID: 650018499683761249, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: heading
+      value: 
+      objectReference: {fileID: 5293949355327929058}
+    - target: {fileID: 685731504942719927, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 817601665597898892, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 830671363430974216, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1055929684142699701, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1158755381732129634, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1273898351780383960, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1487320240824938201, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1579147632150431625, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1583738592178751709, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1689338613401371038, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1716672440006419069, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1721024720068013693, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1764229797494083246, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1818927164323135678, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 1921351484548048239, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -18928,20 +18997,531 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1957909435804415366, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2053294268190691544, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2266896545480318189, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2283117343532847151, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2402268678168937584, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2545596544542432224, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2607817737131715641, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2689408036683334365, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2776809525799027672, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2870584507782093970, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2896013266362804987, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3017126302449020908, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: mover
+      value: 
+      objectReference: {fileID: 40716849198718087}
+    - target: {fileID: 3017126302449020908, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: power
+      value: 
+      objectReference: {fileID: 596553592774082559}
+    - target: {fileID: 3017126302449020908, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3194297503419648903, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3304959531221046170, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3342377558290914178, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3386767553492282660, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3415220657062780103, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: cockpit
+      value: 
+      objectReference: {fileID: 2518651942516886965}
+    - target: {fileID: 3442585393583124989, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3465337345615895719, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3495505943007300102, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: cockpit
+      value: 
+      objectReference: {fileID: 2518651942516886965}
+    - target: {fileID: 3514116364509990306, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3611956327917411279, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: aim
+      value: 
+      objectReference: {fileID: 5018991596952469892}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: head
+      value: 
+      objectReference: {fileID: 3346663311602136587}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: mover
+      value: 
+      objectReference: {fileID: 40716849198718087}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: power
+      value: 
+      objectReference: {fileID: 596553592774082559}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: cannon
+      value: 
+      objectReference: {fileID: 3588294626904384623}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: gazeDot
+      value: 
+      objectReference: {fileID: 2771371242804745599}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: reticle
+      value: 
+      objectReference: {fileID: 66005242510756352}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: brackets
+      value: 
+      objectReference: {fileID: 3158488266548681870}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: eyePoint
+      value: 
+      objectReference: {fileID: 8347617059297770347}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: gazeZone
+      value: 
+      objectReference: {fileID: 8757331893136360156}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: armSwitch
+      value: 
+      objectReference: {fileID: 2795697242089562233}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: poweredParts.Array.size
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: 'poweredParts.Array.data[0]'
+      value: 
+      objectReference: {fileID: 1982789217371675057}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: 'poweredParts.Array.data[2]'
+      value: 
+      objectReference: {fileID: 1103148691096394442}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: 'poweredParts.Array.data[3]'
+      value: 
+      objectReference: {fileID: 389813573620382379}
+    - target: {fileID: 3671750290698224898, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: 'poweredParts.Array.data[4]'
+      value: 
+      objectReference: {fileID: 6571678971369919928}
+    - target: {fileID: 3833739223594607067, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: power
+      value: 
+      objectReference: {fileID: 596553592774082559}
+    - target: {fileID: 4078966287913175129, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4239683592716153637, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4347715858362515509, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4455788984436209914, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4535788349764217801, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4675687097516645936, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4813322895533822456, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4836020250154315474, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 4979540410635149458, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 5544163571769814107, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 5635180140518466909, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 5733188288514419625, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 5897791216946545225, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6166313850709026022, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: mover
+      value: 
+      objectReference: {fileID: 40716849198718087}
+    - target: {fileID: 6208597847977386307, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6265722776743147958, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6462759487018970820, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6589832233900428669, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6633320836659719202, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6764766138492073529, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6831978889241824480, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6900623829129274726, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6917407823304847136, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: cockpit
+      value: 
+      objectReference: {fileID: 2518651942516886965}
+    - target: {fileID: 6917407823304847136, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6996293852521328290, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7146113810854352424, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7222272075126933424, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: cockpit
+      value: 
+      objectReference: {fileID: 2518651942516886965}
+    - target: {fileID: 7282153558273986913, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: cockpit
+      value: 
+      objectReference: {fileID: 2518651942516886965}
+    - target: {fileID: 7384728246607803739, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7475131659697834332, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7563401357254341121, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7646002662653020117, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7768821160010137835, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7784897502024816551, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7817438988818783344, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7854066006523416595, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7888983596051408395, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7980533119242713720, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8016445765307075145, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8046661169613414379, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8078115858807741242, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8080123265239883789, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: cockpit
+      value: 
+      objectReference: {fileID: 2518651942516886965}
+    - target: {fileID: 8127100514512783813, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8152038688356182856, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8169844495106471079, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8248563094819037136, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 8461346283706907284, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: m_Name
       value: Cockpit_New
       objectReference: {fileID: 0}
+    - target: {fileID: 8566272327626845364, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8651201723174691144, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8711984267595964751, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8748946485494118638, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 8823725287801847619, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 9109073822171511785, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1168664025891095149, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7781060001090565544}
   m_SourcePrefab: {fileID: 100100000, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+--- !u!1 &3713766312972831 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1168664025891095149, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7781060001090565544
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3713766312972831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3070bfb475bdb8544b7d04bee3d6cc31, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CoolantPurge
+  handle: {fileID: 2018166726633577004}
+  mover: {fileID: 40716849198718087}
+  haptics: {fileID: 1714964745007635368}
+  vent: {fileID: 0}
+  sfx: {fileID: 0}
+--- !u!1 &389813573620382379 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1536353621260495577, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &414416653002807471 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1583738592178751709, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d51e78632cfaf2d48b281da5972c33d3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLever
 --- !u!4 &761353412456396061 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1921351484548048239, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
   m_PrefabInstance: {fileID: 1169489065080868978}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1103148691096394442 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2266990632241564344, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1973254459020693758 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 817601665597898892, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3447fe8bd53418340af431303ba22742, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.AimStick
+--- !u!114 &2018166726633577004 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 881346436948068958, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3713766312972831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b722ea10fee4ee4ea58e87a9309699e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PullHandle
+--- !u!114 &2518651942516886965 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3661092808934579655, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c44a6f81b305b6249a91d1860e4865c1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitVolume
+--- !u!114 &2670337267487207849 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3833739223594607067, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 248ffb983d2d3724b95d42c012c0f0c4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.SettingsScreen
+--- !u!114 &2795697242089562233 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3960515442045415435, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 255e95ba7bac9d64ebdc92157961f4ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.GuardedToggle
+--- !u!114 &4171494859975131038 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3017126302449020908, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0eacefe954fdf3f44b1b0f9e0b0eed0b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.FeedMechanism
+--- !u!114 &6128825253946136345 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4987501306642843499, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 111a39f8b7f552148adb23ef3dc193dd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitStartup
+--- !u!1 &6571678971369919928 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5407019056000779722, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7015414508946007253 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8169844495106471079, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+  m_PrefabInstance: {fileID: 1169489065080868978}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3447fe8bd53418340af431303ba22742, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.AimStick
 --- !u!1001 &2921480769029238714
 PrefabInstance:
   m_ObjectHideFlags: 0

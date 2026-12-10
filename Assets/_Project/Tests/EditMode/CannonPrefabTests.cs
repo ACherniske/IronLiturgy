@@ -44,7 +44,8 @@ namespace IronLiturgy.Tests
         public void Cannon_IsWired()
         {
             Assert.AreSame(_mech.GetComponentInChildren<AimController>(true), Ref<AimController>("aim"));
-            Assert.AreSame(_mech.GetComponentInChildren<MasterArmPanel>(true), Ref<MasterArmPanel>("masterArm"));
+            Assert.AreSame(_mech.transform.Find("Body/Hips/Torso/Cockpit/Cockpit_New/Panels/Panel_Armament/MASTER_ARM").GetComponent<GuardedToggle>(),
+                Ref<GuardedToggle>("armSwitch"), "ARMAMENT's MASTER ARM (cockpit move Task 8)");
             Assert.IsNotNull(Ref<MechHaptics>("haptics"), "haptics");
             Assert.IsNotNull(Ref<ParticleSystem>("flash"), "muzzle flash");
             Assert.IsNotNull(Ref<ParticleSystem>("impact"), "impact puff");

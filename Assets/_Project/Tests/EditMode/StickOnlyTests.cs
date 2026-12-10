@@ -65,8 +65,14 @@ namespace IronLiturgy.Tests
             aim.Init();
             var p = mech.GetComponent<MechPower>();
             p.Init();
-            p.Sequence.SeatCell();
-            for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
+            p.Init();
+            if (p.Startup != null) p.Startup.PowerUp();   // cockpit move Task 8: the new cockpit's start-up
+            else
+            {
+                p.Sequence.SeatCell();
+                for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
+            }
+
             p.Refresh();
             Assert.IsTrue(p.Powered);
             return mech;

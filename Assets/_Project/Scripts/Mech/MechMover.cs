@@ -35,6 +35,8 @@ namespace IronLiturgy.Mech
         [SerializeField] CharacterController controller;
         [Tooltip("The gear lever (Modern) or throttle (Classic).")]
         [SerializeField] ThrottleLever throttle;
+        [Tooltip("The chair's gear lever (bands 0 R, 1 P, 2 walk, 3 fast): when set, the gear comes from it, not the throttle.")]
+        [SerializeField] KitLever gearLever;
         [Tooltip("The left-hand grab-and-tilt stick.")]
         [SerializeField] AimStick moveStick;
         [Tooltip("Runs after this each frame; the legs turning under the torso are handed to it.")]
@@ -65,7 +67,11 @@ namespace IronLiturgy.Mech
         public DriveScheme Scheme => scheme;
 
         /// <summary>The gear lever's notch (Classic: the throttle notch).</summary>
-        public ThrottleStep Gear => throttle != null ? throttle.Step : ThrottleStep.Stop;
+        public ThrottleStep Gear => gearLever != null ? (ThrottleStep)Mathf.Clamp(gearLever.Band, 0, 3)
+            : throttle != null ? throttle.Step : ThrottleStep.Stop;
+
+        // A hand on the gear lever (the chair's, else the old throttle).
+        bool LeverHeld => gearLever != null ? gearLever.IsHeld : throttle != null && throttle.IsHeld;
 
         /// <summary>Modern: the left hand holds the move stick tilted past its deadzone (the legs are being driven).</summary>
         /// <summary>Powered, and the gear lever has passed through Stop since power-on: the mech may drive.</summary>
@@ -169,7 +175,7 @@ namespace IronLiturgy.Mech
             else
             {
                 // Classic: either hand-hold enables the pivot and the dash, as the throttle alone did.
-                bool leverHeld = CanDrive && throttle != null && throttle.IsHeld;
+                bool leverHeld = CanDrive && LeverHeld;
                 var frame = _drive.Update(leverHeld || moveHeld, moveHeld ? moveTilt.x : 0f, dashPressed, gear, dt);
                 SnappedThisFrame = frame.Snapped;
                 RotateLegs(frame.Yaw);

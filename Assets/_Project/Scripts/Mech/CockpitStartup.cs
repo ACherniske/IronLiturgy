@@ -14,6 +14,8 @@ namespace IronLiturgy.Mech
     /// where it is without); with the SHUTTER breaker pulled the drive is dead and the plates stay where they are.
     /// Outputs are written on a change; no allocations a frame.
     /// </summary>
+    // Starts before the default order: with startPowered, the HUD's Start then reads it powered (no boot on a restart).
+    [DefaultExecutionOrder(-100)]
     public class CockpitStartup : MonoBehaviour
     {
         /// <summary>LEG LOCKS counts as home below this much of its pull.</summary>
@@ -33,6 +35,8 @@ namespace IronLiturgy.Mech
         [SerializeField] LeverLockToggle cutoffL;
         [SerializeField] LeverLockToggle cutoffR;
         [SerializeField] PullHandle legLocks;
+        [Tooltip("ARMAMENT's MASTER ARM: a Cold Start shuts its guard, dropping it to SAFE (owner ruling, Task 8).")]
+        [SerializeField] GuardedToggle masterArm;
 
         [Header("Instruments")]
         [SerializeField] NeedleGauge apuRpm;
@@ -61,6 +65,13 @@ namespace IronLiturgy.Mech
 
         public StartupChecklist Checklist => _checklist ??= new StartupChecklist(false);
         public bool Powered => _powered;
+
+        /// <summary>Start straight at powered (the mech's MechPower sets it from its own startPowered, before Start).</summary>
+        public bool StartPowered
+        {
+            get => startPowered;
+            set => startPowered = value;
+        }
 
         void Start()
         {
@@ -94,6 +105,12 @@ namespace IronLiturgy.Mech
                 legLocks.Step(1e-4f);
                 legLocks.EndDrive();
                 legLocks.Step(1e-4f);   // let go past the latch: it latches out
+            }
+
+            if (masterArm != null)
+            {
+                masterArm.Init();
+                if (masterArm.Cover != null) masterArm.Cover.Set(false);   // the guard down drops the switch: SAFE
             }
 
             Checklist.ColdStart();

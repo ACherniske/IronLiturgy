@@ -62,6 +62,8 @@ namespace IronLiturgy.Mech
 
         [Tooltip("The arm box shows its state: SAFE in the box's own (amber) colour, ARMED in the armed colour.")]
         [SerializeField] MasterArmPanel masterArm;
+        [Tooltip("ARMAMENT's guarded MASTER ARM: when set, ARM follows it in place of the old panel.")]
+        [SerializeField] GuardedToggle armSwitch;
         [SerializeField] Color armedColour = new Color(1f, 0.22f, 0.16f);
 
         [Header("Power")]
@@ -82,7 +84,7 @@ namespace IronLiturgy.Mech
         [SerializeField] Color feedStepColour = new Color(1f, 0.62f, 0.05f);
 
         /// <summary>The Master Arm state shown in the arm box.</summary>
-        public bool Armed => masterArm != null && masterArm.Armed;
+        public bool Armed => armSwitch != null ? armSwitch.IsOn : masterArm != null && masterArm.Armed;
 
         Color _safeColour;
         readonly HudFlash _armFlash = new HudFlash(0.5f, 0.1f);

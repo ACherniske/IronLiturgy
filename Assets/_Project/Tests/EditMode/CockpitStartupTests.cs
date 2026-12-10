@@ -305,6 +305,23 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void ColdStart_PutsMasterArmSafe()
+        {
+            var arm = Find<GuardedToggle>("Panels/Panel_Armament/MASTER_ARM");
+            Assert.AreSame(arm, new SerializedObject(_startup).FindProperty("masterArm").objectReferenceValue, "the start-up knows MASTER ARM");
+            _startup.PowerUp();
+            arm.Init();
+            arm.Cover.Set(true);
+            arm.Toggle.Set(true);
+            KeyOff();
+            Run(0.2f);
+            Assert.IsTrue(arm.IsOn, "power lost by hand: MASTER ARM left where it was (owner ruling)");
+            _startup.ColdStart();
+            Assert.IsFalse(arm.CoverOpen, "Cold Start shuts its guard");
+            Assert.IsFalse(arm.IsOn, "and so drops it to SAFE");
+        }
+
+        [Test]
         public void ShutterSwitch_CloseAutoOpen_BreakerHoldsThePlates()
         {
             ThreeWay close = ThrowBy("CLOSE"), open = ThrowBy("OPEN");

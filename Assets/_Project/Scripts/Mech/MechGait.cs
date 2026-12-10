@@ -26,6 +26,10 @@ namespace IronLiturgy.Mech
         [SerializeField] Transform hips;
         [Tooltip("Cockpit/Cabin: the landing jolt moves it (shell visuals only).")]
         [SerializeField] Transform cabin;
+        [Tooltip("Powered, the mech sags onto its legs (start-up step 5): the hips lower by sagMetres over sagSeconds.")]
+        [SerializeField] MechPower power;
+        [SerializeField] float sagMetres = 0.04f;
+        [SerializeField] float sagSeconds = 1.5f;
         [Tooltip("The greybox foot boxes; moved to the virtual feet so their sound sits at the real foot.")]
         [SerializeField] Transform footLeft;
         [SerializeField] Transform footRight;
@@ -39,6 +43,8 @@ namespace IronLiturgy.Mech
         AudioClip _clank;
         AudioClip _hiss;
         Vector3 _hipsRestPos;
+        float _sag;
+        bool _sagSet;
         Quaternion _hipsRestRot;
         Vector3 _cabinRestPos;
         Quaternion _cabinRestRot;
@@ -122,9 +128,18 @@ namespace IronLiturgy.Mech
             }
 
             var hip = Hip.Update(Last, dt);
+            float sagTo = power != null && power.Powered ? sagMetres : 0f;
+            if (!_sagSet)
+            {
+                _sagSet = true;
+                if (power != null && power.StartPowered) _sag = sagTo;   // a restart starts already sagged
+            }
+
+            if (sagSeconds > 0f) _sag = Mathf.MoveTowards(_sag, sagTo, sagMetres / sagSeconds * dt);
+            else _sag = sagTo;
             if (hips != null)
             {
-                hips.localPosition = _hipsRestPos + new Vector3(hip.Sway, hip.Bob, 0f);
+                hips.localPosition = _hipsRestPos + new Vector3(hip.Sway, hip.Bob - _sag, 0f);
                 hips.localRotation = _hipsRestRot * Quaternion.Euler(0f, 0f, -hip.Roll);
             }
 

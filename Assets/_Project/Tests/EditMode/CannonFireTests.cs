@@ -23,8 +23,7 @@ namespace IronLiturgy.Tests
         GameObject _mech;
         Cannon _cannon;
         AimController _aim;
-        MasterArmPanel _panel;
-        PokeSwitch _cover, _armSwitch;
+        GuardedToggle _masterArm;   // cockpit move Task 8: ARMAMENT's guarded MASTER ARM
         readonly List<FireOutcome> _pulled = new List<FireOutcome>();
 
         static void Call(object o, string method) => o.GetType().GetMethod(method, F)?.Invoke(o, null);
@@ -36,30 +35,24 @@ namespace IronLiturgy.Tests
             _mech = Object.Instantiate(prefab, new Vector3(0f, 5000f, 0f), Quaternion.identity);
             _cannon = _mech.GetComponentInChildren<Cannon>(true);
             _aim = _mech.GetComponentInChildren<AimController>(true);
-            _panel = _mech.GetComponentInChildren<MasterArmPanel>(true);
             Assert.IsNotNull(_cannon, "Cannon");
             Assert.IsNotNull(_aim, "AimController");
-            Assert.IsNotNull(_panel, "MasterArmPanel");
-            var so = new SerializedObject(_panel);
-            _cover = (PokeSwitch)so.FindProperty("cover").objectReferenceValue;
-            _armSwitch = (PokeSwitch)so.FindProperty("armSwitch").objectReferenceValue;
-            Call(_panel, "Awake");
-            Call(_panel, "OnEnable");
-            Call(_panel, "Start");
+            _masterArm = (GuardedToggle)new SerializedObject(_cannon).FindProperty("armSwitch").objectReferenceValue;
+            Assert.IsNotNull(_masterArm, "the cannon's MASTER ARM");
+            _masterArm.Init();
             _pulled.Clear();
             _cannon.TriggerPulled += o => _pulled.Add(o);
             _cannon.Fire.Refill(24);   // Plan 3: the gun feeds from the chain; start with a 24-round chain loaded ready
             // Plan 3 Task 7: the prefab starts dead; these tests are about the trigger on a powered mech.
             var power = _mech.GetComponent<MechPower>();
-            power.Sequence.SeatCell();
-            for (int i = 0; i < 3; i++) power.Sequence.Flip(i);
-            power.Refresh();
+            power.Init();
+            _mech.GetComponentInChildren<CockpitStartup>(true).PowerUp();
+            Assert.IsTrue(power.Powered, "powered through the start-up");
         }
 
         [TearDown]
         public void TearDown()
         {
-            if (_panel != null) Call(_panel, "OnDisable");
             if (_cannon != null)
             {
                 // Pools made outside the prefab (OnDestroy does not run in edit mode).
@@ -74,10 +67,9 @@ namespace IronLiturgy.Tests
 
         void Arm()
         {
-            _cover.Set(true);
-            _panel.Tick(Time.time + 1f);
-            _armSwitch.Set(true);
-            Assert.IsTrue(_panel.Armed, "armed through the cover and the switch");
+            _masterArm.Cover.Set(true);
+            _masterArm.Toggle.Set(true);
+            Assert.IsTrue(_cannon.Armed, "armed through the cover and the switch");
         }
 
         List<Shell> ActiveShells()

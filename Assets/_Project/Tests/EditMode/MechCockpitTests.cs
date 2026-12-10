@@ -95,6 +95,250 @@ namespace IronLiturgy.Tests
             Assert.IsEmpty(wrong, "solid colliders off MechParts / CockpitLoose");
         }
 
+        // ---- Task 8: the mech wired to the new controls ------------------------------------------------------------
+
+        const float Dt = 1f / 72f;
+        Transform Nest => _cockpit.Find("Cockpit_New");
+
+        T In<T>(string path) where T : Component
+        {
+            Transform t = Nest.Find(path);
+            Assert.IsNotNull(t, "no Cockpit_New/" + path);
+            T c = t.GetComponent<T>();
+            Assert.IsNotNull(c, path + " has no " + typeof(T).Name);
+            return c;
+        }
+
+        static Object Ref(Object owner, string field)
+        {
+            SerializedProperty p = new SerializedObject(owner).FindProperty(field);
+            Assert.IsNotNull(p, owner.GetType().Name + " has no field " + field);
+            return p.objectReferenceValue;
+        }
+
+        AimStick StickL => In<AimStick>("PilotChair/Model/Plate_L/Pad_L/StickL");
+        AimStick StickR => In<AimStick>("PilotChair/Model/Plate_R/Pad_R/StickR");
+
+        [Test]
+        public void Wire_Sticks()
+        {
+            var mover = _root.GetComponent<MechMover>();
+            var aim = _root.GetComponent<AimController>();
+            var seat = _root.GetComponent<PilotSeat>();
+            Assert.AreSame(StickL, Ref(mover, "moveStick"), "the left stick moves the mech");
+            Assert.AreSame(StickR, Ref(aim, "stick"), "the right stick aims");
+            Assert.AreSame(StickL, Ref(seat, "moveStick"), "the seat knows the left stick");
+            Assert.AreSame(StickR, Ref(seat, "aimStick"), "and the right");
+            Assert.AreSame(StickR, Ref(In<CockpitHud>("Views/Projection/Hud"), "aimStick"), "the HUD reads the aim stick");
+        }
+
+        [Test]
+        public void Wire_Gear_FromTheChairThrottle()
+        {
+            var mover = _root.GetComponent<MechMover>();
+            var lever = In<KitLever>("PilotChair/GearLever");
+            Assert.AreSame(lever, Ref(mover, "gearLever"), "the chair throttle is the gear lever");
+            Assert.AreSame(mover, Ref(In<GearScheme>("PilotChair/GearLever"), "mover"), "its R gate follows the mover's scheme");
+            for (float n = 0f; n <= 1f && lever.Band != 2; n += 0.01f)
+            {
+                lever.Drive(n, true);
+                lever.Tick(Dt);
+            }
+
+            Assert.AreEqual(2, lever.Band, "the lever in its third band");
+            Assert.AreEqual(IronLiturgy.Core.ThrottleStep.Walk, mover.Gear, "Band 2: Walk");
+            lever.EndDrive();
+        }
+
+        [Test]
+        public void Fire_FollowsMasterArm_HudShowsSafe()
+        {
+            var arm = In<GuardedToggle>("Panels/Panel_Armament/MASTER_ARM");
+            var cannon = _root.GetComponentInChildren<Cannon>(true);
+            var hud = In<AimHud>("Views/Projection/AimPanel");
+            Assert.AreSame(arm, Ref(cannon, "armSwitch"), "MASTER ARM arms the cannon");
+            Assert.AreSame(arm, Ref(hud, "armSwitch"), "and the HUD's ARM text");
+            Assert.IsNotNull(Ref(hud, "armText"), "the HUD has its SAFE / ARMED text");
+            arm.Init();
+            arm.Cover.Set(false);
+            Assert.IsFalse(cannon.Armed || hud.Armed, "cover shut: safe");
+            arm.Cover.Set(true);
+            arm.Toggle.Set(true);
+            Assert.IsTrue(cannon.Armed, "cover up, switch on: the cannon armed");
+            Assert.IsTrue(hud.Armed, "the HUD says ARMED");
+            arm.Cover.Set(false);
+            Assert.IsFalse(cannon.Armed || hud.Armed, "the cover shut drops the switch: SAFE");
+        }
+
+        [Test]
+        public void Wire_Purge_FromTheChain()
+        {
+            var chain = In<PullHandle>("Panels/Panel_Slot/PURGE");
+            var purge = chain.GetComponent<CoolantPurge>();
+            Assert.IsNotNull(purge, "the PURGE chain carries the coolant purge");
+            Assert.AreSame(chain, Ref(purge, "handle"), "driven by the chain's pull");
+            Assert.AreSame(_root.GetComponent<MechMover>(), Ref(purge, "mover"), "it purges the mech's heat");
+            Assert.AreSame(_root.GetComponent<MechHaptics>(), Ref(purge, "haptics"), "with a kick in the hand");
+        }
+
+        [Test]
+        public void Wire_Power_FromTheStartup()
+        {
+            var power = _root.GetComponent<MechPower>();
+            var startup = Nest.GetComponent<CockpitStartup>();
+            Assert.AreSame(startup, Ref(power, "startup"), "the mech's power is the cockpit's start-up");
+            int on = 0, off = 0;
+            power.PoweredOn += () => on++;
+            power.PoweredOff += () => off++;
+            Assert.IsFalse(power.Powered, "cold");
+
+            var gait = _root.GetComponent<MechGait>();
+            Transform hips = (Transform)Ref(gait, "hips");
+            gait.Init();
+            float rest = hips.localPosition.y;
+            startup.PowerUp();
+            Assert.IsTrue(power.Powered, "powered with the start-up");
+            Assert.AreEqual(1, on, "PoweredOn relayed");
+            var mover = _root.GetComponent<MechMover>();
+            mover.Init();
+            mover.Tick(Dt);
+            Assert.IsTrue(mover.CanDrive, "the mech can drive");
+            for (float t = 0f; t < 2f; t += Dt) gait.Tick(Dt);
+            Assert.AreEqual(rest - 0.04f, hips.localPosition.y, 0.003f, "the mech sags 4 cm onto its legs");
+
+            power.ColdStart();
+            Assert.IsFalse(power.Powered, "Cold Start runs the start-up's cold start");
+            Assert.AreEqual(1, off, "PoweredOff relayed");
+            for (float t = 0f; t < 2f; t += Dt) gait.Tick(Dt);
+            Assert.AreEqual(rest, hips.localPosition.y, 0.003f, "and stands back up");
+        }
+
+        [Test]
+        public void Wire_Gear_EveryBandIsItsGear()
+        {
+            var mover = _root.GetComponent<MechMover>();
+            var lever = In<KitLever>("PilotChair/GearLever");
+            var seen = new System.Collections.Generic.HashSet<int>();
+            for (float n = 0f; n <= 1.001f; n += 0.01f)
+            {
+                lever.Drive(n, true);
+                lever.Tick(Dt);
+                seen.Add(lever.Band);
+                Assert.AreEqual((IronLiturgy.Core.ThrottleStep)lever.Band, mover.Gear, "band " + lever.Band + " at " + n);
+            }
+
+            lever.EndDrive();
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, seen, "R, P, 1 and 2 all reached");
+        }
+
+        [Test]
+        public void Purge_PullingTheChain_VentsTheHeat()
+        {
+            const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var mover = _root.GetComponent<MechMover>();
+            mover.Init();
+            var chain = In<PullHandle>("Panels/Panel_Slot/PURGE");
+            var purge = chain.GetComponent<CoolantPurge>();
+            typeof(CoolantPurge).GetMethod("Awake", F).Invoke(purge, null);
+            typeof(CoolantPurge).GetMethod("OnEnable", F).Invoke(purge, null);
+            Assert.IsTrue(mover.Motion.Heat.TryStartDash(), "a dash heats the drive");
+            float hot = mover.Motion.Heat.Heat;
+            Assert.Greater(hot, 0f, "hot");
+            chain.Drive(1f);
+            for (int i = 0; i < 10; i++) chain.Step(Dt);
+            chain.EndDrive();
+            Assert.Less(mover.Motion.Heat.Heat, hot, "the chain pulled: the heat vented");
+            Assert.Greater(mover.Motion.Heat.PurgeCooldownRemaining, 0f, "and the purge recharges");
+            typeof(CoolantPurge).GetMethod("OnDisable", F).Invoke(purge, null);
+        }
+
+        [Test]
+        public void Restart_StartPowered_ReachesTheStartup_NoSinkNoBoot()
+        {
+            var power = _root.GetComponent<MechPower>();
+            var so = new SerializedObject(power);
+            so.FindProperty("startPowered").boolValue = true;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var startup = Nest.GetComponent<CockpitStartup>();
+            int on = 0;
+            power.PoweredOn += () => on++;
+            power.Init();
+            Assert.IsTrue(startup.StartPowered, "MechPower's startPowered goes to the start-up");
+            var order = (DefaultExecutionOrder)System.Attribute.GetCustomAttribute(typeof(CockpitStartup), typeof(DefaultExecutionOrder));
+            Assert.IsNotNull(order, "the start-up starts before the HUD reads the power");
+            Assert.Less(order.order, 0, "before the default order");
+            typeof(CockpitStartup).GetMethod("Start", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(startup, null);
+            Assert.IsTrue(power.Powered, "powered from the first frame");
+            Assert.AreEqual(1, on, "PoweredOn once");
+
+            var gait = _root.GetComponent<MechGait>();
+            Transform hips = (Transform)Ref(gait, "hips");
+            float rest = hips.localPosition.y;
+            _root.GetComponent<MechMover>().Init();
+            gait.Init();
+            gait.Tick(Dt);
+            Assert.AreEqual(rest - 0.04f, hips.localPosition.y, 0.001f, "already sagged: no sink on a restart");
+        }
+
+        [Test]
+        public void Wire_Settings_FlipScreen()
+        {
+            var screen = In<SettingsScreen>("FlipScreen");
+            Assert.AreSame(screen, Ref(_root.GetComponent<CockpitSettings>(), "screen"), "the settings show on the flip screen");
+            Assert.AreSame(_root.GetComponent<MechPower>(), Ref(screen, "power"), "which knows the mech's power");
+        }
+
+        [Test]
+        public void Wire_CabinAndEye()
+        {
+            Transform eye = _cockpit.Find("PilotEyePoint");
+            var aim = _root.GetComponent<AimController>();
+            var hud = In<AimHud>("Views/Projection/AimPanel");
+            Assert.AreSame(Nest, Ref(_root.GetComponent<MechGait>(), "cabin"), "the footfall jolts the whole cockpit (owner ruling)");
+            Assert.AreSame(eye, Ref(aim, "eyePoint"), "aim from the kept eye point");
+            Assert.AreSame(eye, Ref(hud, "eyePoint"), "the HUD too");
+            Assert.AreSame(Ref(aim, "head"), Ref(hud, "head"), "the HUD reads the same head");
+            Assert.IsNull(_root.GetComponent<CabinProps>(), "no cabin props (owner ruling, Task 3)");
+            var cabin = In<CockpitVolume>("CabinVolume");
+            Assert.AreSame(cabin, Ref(In<AmmoRack>("Ammo/AmmoRack"), "cockpit"), "the rack knows the cabin");
+            foreach (var box in Nest.GetComponentsInChildren<LooseItem>(true))
+                Assert.AreSame(cabin, Ref(box, "cockpit"), box.name + " knows the cabin");
+            Transform marks = _root.transform.Find("AimMarks");
+            Assert.IsNotNull(marks, "the mech's aim marks");
+            Assert.AreSame(marks.Find("Reticle"), Ref(hud, "reticle"), "the HUD places the reticle");
+            Assert.AreSame(marks.Find("GazeDot"), Ref(hud, "gazeDot"), "and the gaze dot");
+            Assert.AreSame(marks.Find("Brackets"), Ref(hud, "brackets"), "and the lock brackets");
+            Assert.AreSame(marks.Find("GazeZone"), Ref(hud, "gazeZone"), "and the gaze zone");
+            var parts = new SerializedObject(hud).FindProperty("poweredParts");
+            var shown = Enumerable.Range(0, parts.arraySize).Select(i => parts.GetArrayElementAtIndex(i).objectReferenceValue).ToArray();
+            Assert.IsFalse(shown.Any(o => o == null), "no empty powered parts");
+            Assert.Contains(marks.gameObject, shown, "the marks go dark with the HUD");
+        }
+
+        [Test]
+        public void Wire_CockpitParts_KnowTheMech()
+        {
+            // Every link from the new cockpit to the mech's own parts is set (the shutter's power stays empty: the
+            // start-up runs the shutter from SHUTTER and its breaker).
+            var mechTypes = new[] { typeof(MechHaptics), typeof(MechMover), typeof(MechPower), typeof(AimController), typeof(Cannon) };
+            var empty = new System.Collections.Generic.List<string>();
+            foreach (var mb in Nest.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (mb == null) continue;
+                foreach (var f in mb.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+                {
+                    if (!mechTypes.Contains(f.FieldType)) continue;
+                    if (mb is Shutter && f.Name == "power") continue;
+                    if (!f.IsPublic && f.GetCustomAttributes(typeof(SerializeField), true).Length == 0) continue;
+                    if ((Object)f.GetValue(mb) == null) empty.Add(mb.name + " " + mb.GetType().Name + "." + f.Name);
+                }
+            }
+
+            Assert.IsEmpty(empty, "cockpit parts not linked to the mech");
+            var heading = Ref(In<WindscreenHud>("Views"), "heading") as Transform;
+            Assert.AreSame(_root.transform.Find("Body/Hips/Torso"), heading, "the HUD's compass reads the torso's heading");
+        }
+
         [Test]
         public void Mech_OnlyOneRig()
         {
