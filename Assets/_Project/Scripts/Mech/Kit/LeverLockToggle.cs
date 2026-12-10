@@ -143,6 +143,20 @@ namespace IronLiturgy.Mech
             _rule.Release();
         }
 
+        /// <summary>Puts the bat ON or OFF at once, seated in its lock, without a click (a cold start, a power-up);
+        /// <paramref name="notify"/> raises <see cref="onChanged"/> on a change. A hand holding it lets go of it.</summary>
+        public void Set(bool on, bool notify = true)
+        {
+            Init();
+            _holder = -1;
+            bool changed = on != _rule.IsOn;
+            _rule = new LeverLockRule(on);
+            _shownAngle = _rule.Angle;
+            _shownRise = 0f;
+            Pose();
+            if (changed && notify) onChanged.Invoke(on);
+        }
+
         /// <summary>One frame: let go, the bat drops into its lock. A paused frame (dt 0) moves nothing.</summary>
         public void Tick(float dt)
         {

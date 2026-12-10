@@ -219,6 +219,33 @@ namespace IronLiturgy.Mech
             if (_keyHome != null) _keyHome.GoHome();
         }
 
+        /// <summary>
+        /// The key in the keyhole and ON at once (the start-up's power-up), from wherever it was: out of a hand or off its
+        /// hook into the socket (or, with no interaction manager, as edit-mode tests run, seated by the rule alone).
+        /// </summary>
+        public void SeatAndTurnOn()
+        {
+            Init();
+            if (Rule.State == KeyState.Out && key != null)
+            {
+                if (seat != null) key.transform.SetPositionAndRotation(seat.position, seat.rotation);
+                var manager = socket != null ? socket.interactionManager : null;
+                if (manager != null && !socket.IsSelecting(key))
+                {
+                    if (key.isSelected) manager.CancelInteractableSelection((IXRSelectInteractable)key);
+                    manager.SelectEnter((IXRSelectInteractor)socket, (IXRSelectInteractable)key);
+                }
+
+                if (Rule.State == KeyState.Out) Seat();
+            }
+
+            if (turn != null)
+            {
+                turn.Drive(turn.StepDegrees);
+                turn.EndDrive();
+            }
+        }
+
         // ---- seams -------------------------------------------------------------------------------
 
         /// <summary>The key goes in (the socket took it). True when it changed the state.</summary>

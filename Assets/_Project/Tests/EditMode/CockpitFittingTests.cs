@@ -224,7 +224,7 @@ namespace IronLiturgy.Tests
             Assert.IsEmpty(Stray<XRBaseInteractable>(), "interactables");
             Assert.IsEmpty(Stray<PokeSwitch>(), "poke switches");
             Assert.IsEmpty(Stray<KitPart>(), "kit parts");
-            var allowed = new[] { typeof(PilotSeat), typeof(Fingertips) };
+            var allowed = new[] { typeof(PilotSeat), typeof(Fingertips), typeof(CockpitStartup) };   // cockpit move plan Task 6: the start-up, on Fitting
             var mech = All<MonoBehaviour>()
                 .Where(c => c != null && c.GetType().Namespace == "IronLiturgy.Mech" && !allowed.Contains(c.GetType()) && !Home(c))
                 .Select(c => c.GetType().Name + " on " + c.name).ToArray();

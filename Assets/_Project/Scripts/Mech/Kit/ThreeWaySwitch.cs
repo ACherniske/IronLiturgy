@@ -69,7 +69,7 @@ namespace IronLiturgy.Mech
 
         void Init()
         {
-            if (_ready) return;
+            if (_ready && _rule != null) return;   // a domain reload keeps _ready but drops the rule
             _ready = true;
             // Placed from its prefab, it can't name the scene's rig: take the scene's Fingertips, as PokeSwitch does
             // (look gate 2, owner 2026-12-09: breakers wouldn't push in, three-way switches and buttons did nothing).
