@@ -2,6 +2,7 @@ using IronLiturgy.Core;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace IronLiturgy.Mech
@@ -16,6 +17,9 @@ namespace IronLiturgy.Mech
     /// rest, so its faces stay as they were made. Each keeps its far end <see cref="Clearance"/> off the panel (this
     /// transform's XZ plane). A move of more than <see cref="TeleportDistance"/> in a frame (a load, a respawn)
     /// starts it again at rest.
+    /// The cockpit's key is also the master key (cockpit move plan, Task 5): a key that is a grab item leaves the ring's
+    /// swing when grabbed (<see cref="Release"/>; the ring and the tag keep hanging) and hangs again when it comes home
+    /// (its <see cref="LooseItem.ReturnedHome"/>, or <see cref="Rehang"/>).
     /// </summary>
     public class HangingKey : MonoBehaviour
     {
@@ -67,6 +71,13 @@ namespace IronLiturgy.Mech
         Vector3 _offset;   // tagCentre's X and Z: held off its hang line
         Vector3 _lastHook;
         bool _ready;
+        bool _released;
+        Transform _keyParent;
+        XRBaseInteractable _keyGrab;
+        LooseItem _keyHome;
+
+        /// <summary>The key hangs on the ring (not taken off it).</summary>
+        public bool KeyOnHook => !_released;
 
         /// <summary>Sets the parts from code (builders and tests); all at their authored rest, the key and the tag
         /// where they hang on the ring.</summary>
@@ -95,6 +106,39 @@ namespace IronLiturgy.Mech
         }
 
         void Awake() => Init();
+
+        void OnDestroy() => Unhook();
+
+        /// <summary>The key leaves the ring (a hand took it): the ring and the tag keep hanging; the key is left alone.</summary>
+        public void Release()
+        {
+            Init();
+            _released = true;
+        }
+
+        /// <summary>The key hangs on the ring again: back under the hook, at rest on its ring point.</summary>
+        public void Rehang()
+        {
+            Init();
+            if (!_ready) return;
+            _released = false;
+            if (key.parent != _keyParent) key.SetParent(_keyParent, true);
+            key.localRotation = keyRest;
+            Vector3 pivot = ring.TransformPoint(keyOnRing);
+            Vector3 dir = Along(key) * keyRest * Vector3.up;
+            _key.Place(pivot, pivot + dir * keyLength);
+            Pose(key, keyRest, dir, pivot);
+        }
+
+        void OnKeyGrabbed(SelectEnterEventArgs _) => Release();
+
+        void Unhook()
+        {
+            if (_keyGrab != null) _keyGrab.selectEntered.RemoveListener(OnKeyGrabbed);
+            if (_keyHome != null) _keyHome.ReturnedHome -= Rehang;
+            _keyGrab = null;
+            _keyHome = null;
+        }
 
         readonly Vector3[] _hand = new Vector3[2];
         readonly bool[] _handFresh = new bool[2];
@@ -141,6 +185,12 @@ namespace IronLiturgy.Mech
         {
             if (_ready || ring == null || key == null || streamer == null) return;
             _ready = true;
+            _keyParent = key.parent;
+            Unhook();
+            _keyGrab = key.GetComponent<XRBaseInteractable>();
+            if (_keyGrab != null) _keyGrab.selectEntered.AddListener(OnKeyGrabbed);
+            _keyHome = key.GetComponent<LooseItem>();
+            if (_keyHome != null) _keyHome.ReturnedHome += Rehang;
             if (!hasRest)
             {
                 ringRestPosition = ring.localPosition;
@@ -167,17 +217,20 @@ namespace IronLiturgy.Mech
             _ring.Place(hook, hook + dir * ringLength);
             Pose(ring, ringRest, dir, hook);
 
-            Vector3 pivot = ring.TransformPoint(keyOnRing);
-            dir = Along(key) * keyRest * Vector3.up;
-            _key.Place(pivot, pivot + dir * keyLength);
-            Pose(key, keyRest, dir, pivot);
+            if (!_released)
+            {
+                Vector3 pivot = ring.TransformPoint(keyOnRing);
+                dir = Along(key) * keyRest * Vector3.up;
+                _key.Place(pivot, pivot + dir * keyLength);
+                Pose(key, keyRest, dir, pivot);
+            }
 
             Vector3 tagPivot = ring.TransformPoint(tagOnRing);
             dir = Along(streamer) * tagRest * Vector3.up;
             _tag.Place(tagPivot, tagPivot + dir * tagCentre.y);
             Pose(streamer, tagRest, dir, tagPivot);
             Vector3 centre = streamer.TransformPoint(tagCentre);
-            _side = Vector3.Dot(key.InverseTransformPoint(centre), Vector3.right) >= 0f ? Vector3.right : Vector3.left;
+            if (!_released) _side = Vector3.Dot(key.InverseTransformPoint(centre), Vector3.right) >= 0f ? Vector3.right : Vector3.left;
             _lastHook = hook;
         }
 
@@ -205,16 +258,19 @@ namespace IronLiturgy.Mech
             _ring.Step(hook, g, dt, plane, normal, AtCentre(hook, plane, normal, clear, ringLength, ringReach), air);
             Pose(ring, ringRest, _ring.Position - hook, hook);
 
-            Vector3 pivot = ring.TransformPoint(keyOnRing);
-            _key.Step(pivot, g, dt, plane, normal, AtCentre(pivot, plane, normal, clear, keyLength, keyReach), air);
-            Knock(_key);
-            Pose(key, keyRest, _key.Position - pivot, pivot);
+            if (!_released)
+            {
+                Vector3 pivot = ring.TransformPoint(keyOnRing);
+                _key.Step(pivot, g, dt, plane, normal, AtCentre(pivot, plane, normal, clear, keyLength, keyReach), air);
+                if (_keyGrab == null || !_keyGrab.isHovered) Knock(_key);   // a hand reaching for the key doesn't knock it away
+                Pose(key, keyRest, _key.Position - pivot, pivot);
+            }
 
             Vector3 tagPivot = ring.TransformPoint(tagOnRing);
             _tag.Step(tagPivot, g, dt, plane, normal, AtCentre(tagPivot, plane, normal, clear, tagCentre.y, tagReach), air);
             Knock(_tag);
             // Its centre is the swung point plus the held offset (as last posed): that keeps off the key's plane.
-            _tag.KeepOff(key.position - streamer.rotation * _offset, key.TransformDirection(_side), sideClear);
+            if (!_released) _tag.KeepOff(key.position - streamer.rotation * _offset, key.TransformDirection(_side), sideClear);
             Pose(streamer, tagRest, _tag.Position - tagPivot, tagPivot);
             _handFresh[0] = _handFresh[1] = false;
         }
