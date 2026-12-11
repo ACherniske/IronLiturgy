@@ -75,7 +75,7 @@ namespace IronLiturgy.Tests
             Assert.IsNotNull(eye, "PilotEyePoint kept");
             Assert.Less(Vector3.Distance(new Vector3(0f, 3.20f, -0.25f), eye.localPosition), 1e-4f, "where the fitting's EyePoint is");
             Assert.IsNotNull(eye.GetComponentInChildren<XROrigin>(true), "the mech's XR rig under it");
-            Assert.IsNotNull(_cockpit.GetComponent<CockpitVolume>(), "Cockpit's CockpitVolume kept");
+            Assert.IsNull(_cockpit.GetComponent<CockpitVolume>(), "the old cockpit's volume gone (Task 9: Cockpit_New's CabinVolume is the cabin)");
             var seat = _root.GetComponent<PilotSeat>();
             Assert.IsNotNull(seat, "the mech's PilotSeat");
             Assert.AreSame(eye, new SerializedObject(seat).FindProperty("eyePoint").objectReferenceValue, "seats the pilot at PilotEyePoint");
@@ -281,6 +281,119 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Mech_OneCabinVolume_TheNewCockpits()
+        {
+            var volumes = _root.GetComponentsInChildren<CockpitVolume>(true);
+            Assert.AreEqual(1, volumes.Length, "one cabin: the old cockpit's volume gone (Task 9)");
+            Assert.AreSame(In<CockpitVolume>("CabinVolume"), volumes[0], "the new cockpit's CabinVolume");
+        }
+
+        [Test]
+        public void Jolt_CarriesThePilot_TheSticksStayUnderTheHands()
+        {
+            var gait = _root.GetComponent<MechGait>();
+            Transform eye = _cockpit.Find("PilotEyePoint");
+            Assert.AreSame(eye, Ref(gait, "pilot"), "the gait carries PilotEyePoint (the rig) with the cockpit");
+            Transform stick = In<AimStick>("PilotChair/Model/Plate_L/Pad_L/StickL").transform;
+            _root.GetComponent<MechMover>().Init();
+            gait.Init();
+            gait.Tick(Dt);
+            Vector3 eyeRest = eye.localPosition;
+            Vector3 inView = eye.InverseTransformPoint(stick.position);
+            Vector3 cabinRest = Nest.localPosition;
+
+            gait.Jolt.Kick(IronLiturgy.Core.Foot.Left, 1f);
+            gait.Tick(Dt);
+            Assert.Greater(Vector3.Distance(cabinRest, Nest.localPosition), 1e-4f, "the cockpit jolts");
+            Assert.Greater(Vector3.Distance(eyeRest, eye.localPosition), 1e-4f, "the pilot rides it");
+            Assert.Less(Vector3.Distance(inView, eye.InverseTransformPoint(stick.position)), 1e-4f, "the stick stays put under the hand");
+
+            gait.RideJolt = false;
+            gait.Jolt.Kick(IronLiturgy.Core.Foot.Right, 1f);
+            gait.Tick(Dt);
+            Assert.Greater(Vector3.Distance(cabinRest, Nest.localPosition), 1e-4f, "RIDE JOLT off: the cockpit still jolts");
+            Assert.Less(Vector3.Distance(eyeRest, eye.localPosition), 1e-5f, "but the pilot stays at rest");
+        }
+
+        [Test]
+        public void Hud_PitchTape_FitsItsBox()
+        {
+            const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform glass = Nest.Find("Views/Projection/AimGlass");
+            Bounds B(Transform t) => t.GetComponent<Renderer>().bounds;
+            Assert.IsNull(glass.Find("PitchScale"), "the long true-scale line gone (owner ruling 2026-12-11)");
+            Bounds speed = B(Nest.Find("Views/Projection/Hud/SpeedBox_L"));
+            Bounds left = B(glass.Find("PitchBox_L"));
+            Assert.AreEqual(2f * speed.size.y, left.size.y, 0.04f * speed.size.y, "the tape's box twice as tall as SPEED's (owner, headset 2026-12-11: bigger)");
+            Assert.AreEqual(speed.center.y, left.center.y, 0.02f * speed.size.y, "and level with it");
+            Bounds tape = B(glass.Find("PitchBox_T"));
+            foreach (var side in new[] { "PitchBox_B", "PitchBox_L", "PitchBox_R" }) tape.Encapsulate(B(glass.Find(side)));
+            tape.Expand(new Vector3(0.001f, 0.001f, 1f));
+            int ticks = 0;
+            foreach (Transform c in glass)
+            {
+                if (!c.name.StartsWith("Tick_")) continue;
+                ticks++;
+                Bounds t = B(c);
+                Assert.IsTrue(tape.Contains(t.min) && tape.Contains(t.max), c.name + " inside the box");
+            }
+            Assert.AreEqual(4, ticks, "-10, 0, +10, +20");
+
+            var hud = In<AimHud>("Views/Projection/AimPanel");
+            float half = (float)typeof(AimHud).GetField("pitchTapeHalf", F).GetValue(hud);
+            Assert.Greater(half, 0f, "the tape on");
+            Assert.AreEqual(half, AimHud.PitchOnTape(20f, -10f, 20f, half), 1e-6f, "+20 at the top");
+            Assert.AreEqual(-half, AimHud.PitchOnTape(-10f, -10f, 20f, half), 1e-6f, "-10 at the bottom");
+            Assert.AreEqual(half, AimHud.PitchOnTape(40f, -10f, 20f, half), 1e-6f, "held in the box");
+            Assert.AreEqual(left.size.y / 2f, half * glass.lossyScale.y, 0.05f * left.size.y, "the pip's travel is the box's height");
+            float zeroY = glass.TransformPoint(new Vector3(0f, AimHud.PitchOnTape(0f, -10f, 20f, half), 0f)).y;
+            Assert.AreEqual(zeroY, B(glass.Find("Tick_0")).center.y, 0.05f * left.size.y, "the 0 tick where the pip reads 0");
+
+            // The pip itself, level (ArmAim 0): on the tape a third of the way up, not at the true-scale eye line.
+            _root.GetComponent<AimController>().Init();
+            typeof(AimHud).GetMethod("UpdateGlassMarks", F).Invoke(hud, null);
+            Transform pip = glass.Find("PitchPip");
+            Assert.AreEqual(AimHud.PitchOnTape(0f, -10f, 20f, half), pip.localPosition.y, 1e-5f, "the pip reads 0 on the tape");
+        }
+
+        [Test]
+        public void Hud_AimMarks_LookLikeTheWindscreen()
+        {
+            const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Transform marks = _root.transform.Find("AimMarksView/AimMarks");
+            Assert.IsNotNull(marks, "AimMarks under AimMarksView (AVIONICS shows the view, power the marks)");
+            var ws = Nest.GetComponentInChildren<WindscreenHud>(true);
+            var parts = (GameObject[])typeof(WindscreenHud).GetField("parts", F).GetValue(ws);
+            CollectionAssert.Contains(parts, marks.parent.gameObject, "blank until AVIONICS");
+            var powered = (GameObject[])typeof(AimHud).GetField("poweredParts", F).GetValue(In<AimHud>("Views/Projection/AimPanel"));
+            CollectionAssert.Contains(powered, marks.gameObject, "and until powered");
+            var painted = (Renderer[])typeof(WindscreenHud).GetField("marks", F).GetValue(ws);
+            var rs = marks.GetComponentsInChildren<Renderer>(true);
+            Assert.GreaterOrEqual(rs.Length, 15, "reticle, dot, brackets, gaze box");
+            foreach (var r in rs)
+            {
+                CollectionAssert.Contains(painted, r, r.name + ": HUD COLOR and HUD BRT");
+                var m = r.sharedMaterial;
+                Assert.AreEqual(1f, m.GetFloat("_StencilRef"), r.name + ": masked to the window");
+                Assert.AreEqual((float)UnityEngine.Rendering.CompareFunction.Equal, m.GetFloat("_StencilComp"), r.name);
+                Assert.AreEqual((float)UnityEngine.Rendering.BlendMode.One, m.GetFloat("_DstBlend"), r.name + ": adds light, as the HUD");
+                Assert.AreEqual((float)UnityEngine.Rendering.CompareFunction.Always, m.GetFloat("_ZTest"), r.name + ": terrain never hides it");
+            }
+            Assert.Less(marks.Find("GazeZone/Top").GetComponent<Renderer>().sharedMaterial.GetFloat("_Fade"), 0.6f, "the gaze box stays faint");
+            Assert.Less(marks.Find("GazeDot").GetComponent<Renderer>().sharedMaterial.GetFloat("_Fade"), 1f, "the gaze dot softer than the reticle");
+            Assert.AreEqual(1f, marks.Find("Reticle/Centre").GetComponent<Renderer>().sharedMaterial.GetFloat("_Fade"), "the reticle full");
+        }
+
+        [Test]
+        public void Gait_MovesTheCockpit_BeforeWhatIsMountedInIt()
+        {
+            int Order(System.Type t) => ((DefaultExecutionOrder)System.Attribute.GetCustomAttribute(t, typeof(DefaultExecutionOrder)))?.order ?? 0;
+            int gait = Order(typeof(MechGait));
+            foreach (var t in new[] { typeof(ChainPull), typeof(LiveWire), typeof(AimHud), typeof(WindscreenHud) })
+                Assert.Less(gait, Order(t), "the gait poses the cockpit before " + t.Name + " poses itself in it");
+        }
+
+        [Test]
         public void Wire_Settings_FlipScreen()
         {
             var screen = In<SettingsScreen>("FlipScreen");
@@ -298,12 +411,11 @@ namespace IronLiturgy.Tests
             Assert.AreSame(eye, Ref(aim, "eyePoint"), "aim from the kept eye point");
             Assert.AreSame(eye, Ref(hud, "eyePoint"), "the HUD too");
             Assert.AreSame(Ref(aim, "head"), Ref(hud, "head"), "the HUD reads the same head");
-            Assert.IsNull(_root.GetComponent<CabinProps>(), "no cabin props (owner ruling, Task 3)");
             var cabin = In<CockpitVolume>("CabinVolume");
             Assert.AreSame(cabin, Ref(In<AmmoRack>("Ammo/AmmoRack"), "cockpit"), "the rack knows the cabin");
             foreach (var box in Nest.GetComponentsInChildren<LooseItem>(true))
                 Assert.AreSame(cabin, Ref(box, "cockpit"), box.name + " knows the cabin");
-            Transform marks = _root.transform.Find("AimMarks");
+            Transform marks = _root.transform.Find("AimMarksView/AimMarks");
             Assert.IsNotNull(marks, "the mech's aim marks");
             Assert.AreSame(marks.Find("Reticle"), Ref(hud, "reticle"), "the HUD places the reticle");
             Assert.AreSame(marks.Find("GazeDot"), Ref(hud, "gazeDot"), "and the gaze dot");

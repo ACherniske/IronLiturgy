@@ -43,6 +43,9 @@ namespace IronLiturgy.Mech
         [SerializeField] Vector3 pivot;
         [Tooltip("How fast a swing dies away, per second.")]
         [SerializeField] float damping = 1.2f;
+        [Tooltip("How much of the mount's own movement the chain feels as swing (0: it rides the mount rigidly, 1: it hangs " +
+                 "in the world). The rest it is carried along by, so a walking mech's chain sways but does not shake.")]
+        [SerializeField, Range(0f, 1f)] float inertia = 0.25f;
         [SerializeField, HideInInspector] Vector3[] restPositions;      // the links', then the handle's
         [SerializeField, HideInInspector] Quaternion[] restRotations;
 
@@ -227,8 +230,21 @@ namespace IronLiturgy.Mech
             }
 
             Vector3 mouth = frame.TransformPoint(pivot);
-            if (!_placed || (mouth - _lastMouth).sqrMagnitude > 0.25f) Place(travel);   // the mount jumped (a teleport): start again
+            bool jumped = !_placed || (mouth - _lastMouth).sqrMagnitude > 0.25f;
+            if (jumped) Place(travel);   // the mount jumped (a teleport): start again
+            Vector3 moved = jumped ? Vector3.zero : mouth - _lastMouth;
             _lastMouth = mouth;
+            // The mount's move this frame: most of it carries the chain along as it is (its speed kept), the rest it
+            // feels, the mouth easing across the sub-steps (a whole frame's move in the first sub-step, fought by the
+            // speed limit, was the walking mech's shake: owner, headset 2026-12-11).
+            Vector3 carried = moved * (1f - inertia);
+            for (int i = 0; i < Count; i++)
+            {
+                _p[i] += carried;
+                _old[i] += carried;
+            }
+
+            Vector3 mouthFrom = mouth - moved * inertia;
             float k = WorldPerLocal(frame);
             Vector3 axis = frame.TransformDirection(Vector3.down).normalized;
 
@@ -267,7 +283,7 @@ namespace IronLiturgy.Mech
             else
             {
                 Reel(travel, mouth, axis, k);
-                Simulate(dt, held, hand, mouth, axis, travel, k, frame);
+                Simulate(dt, held, hand, mouthFrom, mouth, axis, travel, k, frame);
             }
 
             _travel = travel;
@@ -314,7 +330,7 @@ namespace IronLiturgy.Mech
             _oldSpan = dt;
         }
 
-        void Simulate(float dt, bool held, Vector3 hand, Vector3 mouth, Vector3 axis, float travel, float k, Transform frame)
+        void Simulate(float dt, bool held, Vector3 hand, Vector3 mouthFrom, Vector3 mouth, Vector3 axis, float travel, float k, Transform frame)
         {
             int steps = Mathf.Clamp(Mathf.CeilToInt(dt / MaxStep), 1, MaxSteps);
             // Enough sub-steps that a hand moves at most half its ball between them.
@@ -346,7 +362,8 @@ namespace IronLiturgy.Mech
 
                 Balls(dt, step / (float)steps, (step - 1) / (float)steps);
                 Collide(held, travel);
-                for (int it = 0; it < Iterations; it++) Lengths(held, hand, mouth, axis, travel, k, frame);   // last: the chain stays joined
+                Vector3 at = Vector3.Lerp(mouthFrom, mouth, step / (float)steps);
+                for (int it = 0; it < Iterations; it++) Lengths(held, hand, at, axis, travel, k, frame);   // last: the chain stays joined
                 LimitSpeed(h);
             }
         }

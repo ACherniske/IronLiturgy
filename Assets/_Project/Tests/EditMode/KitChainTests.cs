@@ -332,6 +332,61 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(0f, _chain.Swing, 1e-6f);
         }
 
+        // The mount walking (2.5 m/s, a 3 cm bob at the step rate) at the headset's 72 fps: the handle, seen from the mount,
+        // rides smoothly (owner, headset 2026-12-11: the PURGE chain shook aggressively in the walking mech).
+        static float Jerk(ChainPull chain, Transform root, Transform handle, out float max)
+        {
+            const float Dt = 1f / 72f;
+            Vector3 start = root.position, a = Vector3.zero, b = Vector3.zero;
+            float sum = 0f;
+            int n = 0;
+            max = 0f;
+            for (int f = 0; f < 216; f++)
+            {
+                float t = f * Dt;
+                root.position = start + root.forward * (2.5f * t) + Vector3.up * (0.03f * Mathf.Sin(t * 2f * Mathf.PI * 1.6f));
+                chain.Tick(Dt, false, 0f);
+                Vector3 p = root.InverseTransformPoint(handle.position);
+                if (f >= 38)
+                {
+                    float j = (p - 2f * a + b).magnitude;
+                    sum += j;
+                    max = Mathf.Max(max, j);
+                    n++;
+                }
+                b = a;
+                a = p;
+            }
+            return sum / n;
+        }
+
+        [Test]
+        public void Chain_MountWalking_HandleRidesSmoothly()
+        {
+            _chain.Tick(1f / 72f, false, 0f);
+            float mean = Jerk(_chain, _root.transform, _handle, out float max);
+            Assert.Less(mean, 0.0005f, $"mean jerk {mean * 1000f:F2} mm, max {max * 1000f:F2} mm");
+            Assert.Less(max, 0.002f, $"max jerk {max * 1000f:F2} mm");
+        }
+
+        [Test]
+        public void Chain_MountShoved_StillSwings()
+        {
+            const float Dt = 1f / 72f;
+            for (int f = 0; f < 72; f++) _chain.Tick(Dt, false, 0f);
+            Vector3 rest = _root.transform.InverseTransformPoint(_handle.position);
+            _root.transform.position += _root.transform.right * 0.04f;   // a jolt's sideways kick
+            _chain.Tick(Dt, false, 0f);
+            float most = 0f;
+            for (int f = 0; f < 36; f++)
+            {
+                _root.transform.position -= _root.transform.right * (0.04f / 36f);
+                _chain.Tick(Dt, false, 0f);
+                most = Mathf.Max(most, (_root.transform.InverseTransformPoint(_handle.position) - rest).magnitude);
+            }
+            Assert.Greater(most, 0.002f, $"the kick still swings the chain a little against its mount ({most * 1000f:F1} mm)");
+        }
+
         [Test]
         public void Chain_SwingSettlesUnderGravity()
         {

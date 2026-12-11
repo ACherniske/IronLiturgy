@@ -61,7 +61,8 @@ namespace IronLiturgy.Tests
 
             menu.Press(ScreenKey.Page);   // page 3
             Assert.AreEqual(Expect('>', "RECENTER SEAT", ""), Line(menu, 0), "an action shows no value");
-            Assert.AreEqual(0, ScreenText.Line(menu, 1, _buf), "an empty slot writes nothing");
+            Assert.AreEqual(Expect(' ', "RIDE JOLT", "ON"), Line(menu, 1));
+            Assert.AreEqual(0, ScreenText.Line(menu, 2, _buf), "an empty slot writes nothing");
         }
 
         [Test]

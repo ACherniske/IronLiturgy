@@ -46,11 +46,7 @@ namespace IronLiturgy.Tests
 
         void PowerOn()
         {
-            _power.Sequence.SeatCell();
-            _power.Sequence.Flip(0);
-            _power.Sequence.Flip(1);
-            _power.Sequence.Flip(2);
-            _power.Refresh();
+            _power.PowerUp();
             Assert.IsTrue(_power.Powered);
         }
 
@@ -144,14 +140,7 @@ namespace IronLiturgy.Tests
         {
             var p = mech.GetComponent<MechPower>();
             p.Init();
-            if (p.Startup != null) p.Startup.PowerUp();   // cockpit move Task 8: the new cockpit's start-up
-            else
-            {
-                p.Sequence.SeatCell();
-                for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
-            }
-
-            p.Refresh();
+            p.PowerUp();
         }
 
         static Transform Head(AimController aim) => (Transform)typeof(AimController).GetField("head", F).GetValue(aim);

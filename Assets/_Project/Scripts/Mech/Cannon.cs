@@ -30,8 +30,7 @@ namespace IronLiturgy.Mech
         const int CasingPoolSize = 6;
 
         [SerializeField] AimController aim;
-        [SerializeField] MasterArmPanel masterArm;
-        [Tooltip("ARMAMENT's guarded MASTER ARM: when set, it arms the cannon in place of the old panel.")]
+        [Tooltip("ARMAMENT's guarded MASTER ARM: on, the cannon is armed.")]
         [SerializeField] GuardedToggle armSwitch;
         [Tooltip("Main power: unpowered, the trigger does nothing. Empty = always powered.")]
         [SerializeField] MechPower power;
@@ -109,8 +108,8 @@ namespace IronLiturgy.Mech
         /// <summary>Raised on every trigger pull with what it did.</summary>
         public event Action<FireOutcome> TriggerPulled;
 
-        /// <summary>MASTER ARM on (the new cockpit's guarded switch, else the old panel).</summary>
-        public bool Armed => armSwitch != null ? armSwitch.IsOn : masterArm != null && masterArm.Armed;
+        /// <summary>MASTER ARM on.</summary>
+        public bool Armed => armSwitch != null && armSwitch.IsOn;
 
         void Awake() => Init();
 

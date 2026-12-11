@@ -143,6 +143,9 @@ namespace IronLiturgy.Mech
                 case SettingId.Shake:
                     if (gait != null) gait.Shake = v / 10f;
                     break;
+                case SettingId.RideJolt:
+                    if (gait != null) gait.RideJolt = v == 1;
+                    break;
                 case SettingId.Vignette:
                     if (vignette != null)
                         vignette.Level = v == 0 ? VignetteLevel.Off : v == 1 ? VignetteLevel.Low : VignetteLevel.High;

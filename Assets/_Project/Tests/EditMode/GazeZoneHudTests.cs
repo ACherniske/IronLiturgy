@@ -52,8 +52,9 @@ namespace IronLiturgy.Tests
                 Assert.IsNull(bar.GetComponent<Collider>(), bar.name + ": no collider, the gaze ray must not stop on it");
             }
 
-            Color c = zone.GetChild(0).GetComponent<MeshRenderer>().sharedMaterial.GetColor("_Color");
-            Assert.Less(c.a, 0.5f, "faint");
+            var zm = zone.GetChild(0).GetComponent<MeshRenderer>().sharedMaterial;
+            // Faint by _Fade (2026-12-11): the windscreen HUD paints one phosphor colour, alpha 1, on every mark.
+            Assert.Less(zm.GetColor("_Color").a * zm.GetFloat("_Fade"), 0.5f, "faint");
         }
 
         [Test]

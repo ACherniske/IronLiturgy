@@ -46,14 +46,7 @@ namespace IronLiturgy.Tests
         static void PowerOn(MechPower p)
         {
             p.Init();
-            if (p.Startup != null) p.Startup.PowerUp();   // cockpit move Task 8: the new cockpit's start-up
-            else
-            {
-                p.Sequence.SeatCell();
-                for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
-            }
-
-            p.Refresh();
+            p.PowerUp();
             Assert.IsTrue(p.Powered);
         }
 

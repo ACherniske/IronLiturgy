@@ -76,30 +76,6 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void BreechLid_ShutOverTheCradle_StaysThereAfterOpeningAndShutting()
-        {
-            Transform feed = Cockpit.Find("Feed");
-            var lid = feed.Find("BreechLid").GetComponent<PokeSwitch>();
-            Transform plate = lid.transform.Find("Lid");
-            Vector3 cradle = feed.InverseTransformPoint(feed.Find("Cradle/Base").position);
-
-            lid.Set(true, false);
-            Vector3 shut = feed.InverseTransformPoint(plate.position);
-            Assert.AreEqual(cradle.x, shut.x, 0.02f, "shut: over the cradle (across)");
-            Assert.AreEqual(cradle.z, shut.z, 0.02f, "shut: over the cradle (along)");
-
-            lid.Set(false, false);
-            Vector3 open = feed.InverseTransformPoint(plate.position);
-            Assert.Greater(open.y, shut.y + 0.05f, "open: swung up off the cradle");
-            Assert.AreEqual(shut.z, open.z, 0.02f, "it swings about the rail, not across it");
-
-            lid.Set(true, false);
-            Vector3 again = feed.InverseTransformPoint(plate.position);
-            Assert.AreEqual(shut.x, again.x, 1e-4f);
-            Assert.AreEqual(shut.z, again.z, 1e-4f);
-        }
-
-        [Test]
         public void TiltedSwitches_KeepTheirAuthoredAngles()
         {
             foreach (var ps in Cockpit.GetComponentsInChildren<PokeSwitch>(true))
@@ -110,37 +86,6 @@ namespace IronLiturgy.Tests
                 ps.Set(startOn, false);
                 Assert.Less(Quaternion.Angle(authored, lever.localRotation), 0.01f, $"{ps.name}: the start state is the authored pose");
             }
-        }
-
-        static Color Emission(Renderer r)
-        {
-            var block = new MaterialPropertyBlock();
-            r.GetPropertyBlock(block);
-            return block.GetColor(EmissionId);
-        }
-
-        [Test]
-        public void EmptyCellSlot_LampBreathes_SeatedLampIsSteady()
-        {
-            var slot = Cockpit.GetComponentInChildren<CellSlot>(true);
-            slot.Init();
-            var lamp = (Renderer)typeof(CellSlot).GetField("lamp", F).GetValue(slot);
-            Assert.IsNotNull(lamp);
-
-            slot.Tick(0f);
-            Color low = Emission(lamp);
-            slot.Tick(0.6f);
-            Color high = Emission(lamp);
-            Assert.Greater(high.maxColorComponent, low.maxColorComponent + 0.3f, "empty: the lamp breathes so the pilot finds the slot");
-            Assert.Greater(low.maxColorComponent, 0f, "never fully dark while empty");
-
-            var cell = Cockpit.GetComponentInChildren<PowerCell>(true);
-            typeof(CellSlot).GetField("_seated", F).SetValue(slot, cell);
-            typeof(CellSlot).GetMethod("ShowLamp", F).Invoke(slot, new object[] { true });
-            Color seated = Emission(lamp);
-            slot.Tick(0f);
-            slot.Tick(0.6f);
-            Assert.AreEqual(seated, Emission(lamp), "seated: steady");
         }
     }
 }

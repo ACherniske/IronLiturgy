@@ -30,14 +30,7 @@ namespace IronLiturgy.Tests
         static void PowerOn(MechPower p)
         {
             p.Init();
-            if (p.Startup != null) p.Startup.PowerUp();   // cockpit move Task 8: the new cockpit's start-up
-            else
-            {
-                p.Sequence.SeatCell();
-                for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
-            }
-
-            p.Refresh();
+            p.PowerUp();
         }
 
         MechPower Power(bool startPowered)
@@ -62,12 +55,12 @@ namespace IronLiturgy.Tests
             int on = 0, off = 0;
             p.PoweredOn += () => on++;
             p.PoweredOff += () => off++;
-            p.Refresh();
-            p.Refresh();
-            p.Refresh();
-            Assert.AreEqual(1, on, "once, however many frames");
+            typeof(MechPower).GetMethod("Start", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(p, null);
+            p.PowerUp();
+            p.PowerUp();
+            Assert.AreEqual(1, on, "once: announced on the first frame, a power-up of a powered mech says nothing");
             p.ColdStart();
-            p.Refresh();
+            p.ColdStart();
             Assert.AreEqual(1, off);
             Assert.AreEqual(1, on, "no PoweredOn while dead");
             Assert.IsFalse(p.Powered);

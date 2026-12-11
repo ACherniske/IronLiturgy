@@ -91,9 +91,7 @@ namespace IronLiturgy.Tests
 
         static void PowerUp(MechPower power)
         {
-            power.Sequence.SeatCell();
-            for (int i = 0; i < StartupSequence.SwitchCount; i++) power.Sequence.Flip(i);
-            power.Refresh();
+            power.PowerUp();
         }
 
         // Powered, out and still: the keys are live.

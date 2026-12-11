@@ -54,6 +54,8 @@ namespace IronLiturgy.Mech
         [SerializeField] Transform pitchPip;
         [Tooltip("Local x of the pitch scale on the glass (m).")]
         [SerializeField] float pitchScaleX = -0.27f;
+        [Tooltip("The pitch tape's half-height on the glass (its box's): the pip travels PitchMin..PitchMax inside it. 0: the pitch at true scale.")]
+        [SerializeField] float pitchTapeHalf;
         [Tooltip("Moves along the twist bar.")]
         [SerializeField] Transform twistPip;
         [Tooltip("Local x of the twist bar's centre on the glass (m), and its half length.")]
@@ -61,8 +63,6 @@ namespace IronLiturgy.Mech
         [SerializeField] float twistBarHalf = 0.06f;
 
         [Tooltip("The arm box shows its state: SAFE in the box's own (amber) colour, ARMED in the armed colour.")]
-        [SerializeField] MasterArmPanel masterArm;
-        [Tooltip("ARMAMENT's guarded MASTER ARM: when set, ARM follows it in place of the old panel.")]
         [SerializeField] GuardedToggle armSwitch;
         [SerializeField] Color armedColour = new Color(1f, 0.22f, 0.16f);
 
@@ -84,7 +84,7 @@ namespace IronLiturgy.Mech
         [SerializeField] Color feedStepColour = new Color(1f, 0.62f, 0.05f);
 
         /// <summary>The Master Arm state shown in the arm box.</summary>
-        public bool Armed => armSwitch != null ? armSwitch.IsOn : masterArm != null && masterArm.Armed;
+        public bool Armed => armSwitch != null && armSwitch.IsOn;
 
         Color _safeColour;
         readonly HudFlash _armFlash = new HudFlash(0.5f, 0.1f);
@@ -311,6 +311,13 @@ namespace IronLiturgy.Mech
             UpdateText();
         }
 
+        /// <summary>The pitch tape (owner ruling 2026-12-11): min..max squeezed into -half..+half on the glass, held there.</summary>
+        public static float PitchOnTape(float pitch, float min, float max, float half)
+        {
+            if (max <= min) return 0f;
+            return Mathf.Lerp(-half, half, Mathf.InverseLerp(min, max, pitch));
+        }
+
         // The take-over box round the stick's aim, at the set range, a constant apparent size.
         void PlaceGazeZone(Vector3 eye)
         {
@@ -392,8 +399,10 @@ namespace IronLiturgy.Mech
             if (pitchPip != null)
             {
                 float pitch = Mathf.Clamp(aim.ArmAim.y, aim.Swing.PitchMin, aim.Swing.PitchMax);
-                Vector2 onGlass = EnvelopeMap.ToGlass(new Vector2(_pitchScaleYaw, pitch), _glassDistance);
-                pitchPip.localPosition = new Vector3(pitchScaleX, onGlass.y, 0f);
+                float y = pitchTapeHalf > 0f
+                    ? PitchOnTape(pitch, aim.Swing.PitchMin, aim.Swing.PitchMax, pitchTapeHalf)
+                    : EnvelopeMap.ToGlass(new Vector2(_pitchScaleYaw, pitch), _glassDistance).y;
+                pitchPip.localPosition = new Vector3(pitchScaleX, y, 0f);
             }
 
             if (twistPip != null)
