@@ -44,7 +44,7 @@ namespace IronLiturgy.Core
 
         /// <summary>
         /// The ammo box with a chain feed: the next step ("NO CHAIN", "LAY CHAIN", "CLOSE LID", "PRIME",
-        /// "EMPTY - OPEN LID") or, when Ready, the cached <see cref="Ammo"/> label. Never allocates.
+        /// "EMPTY - OPEN LID", "EMPTY - DUMP BOX") or, when Ready, the cached <see cref="Ammo"/> label. Never allocates.
         /// </summary>
         public static string Feed(FeedStatus status, int rounds)
         {
@@ -56,6 +56,7 @@ namespace IronLiturgy.Core
                 case FeedStatus.CloseLid: return "CLOSE LID";
                 case FeedStatus.Prime: return "PRIME";
                 case FeedStatus.Empty: return "EMPTY - OPEN LID";
+                case FeedStatus.DumpBox: return "EMPTY - DUMP BOX";
                 default: return Ammo(rounds);
             }
         }

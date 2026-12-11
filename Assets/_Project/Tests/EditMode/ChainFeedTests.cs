@@ -71,7 +71,8 @@ namespace IronLiturgy.Tests
         {
             var f = new ChainFeed();
             f.LoadReady(12);
-            Assert.IsFalse(f.OpenLid());
+            Assert.IsTrue(f.OpenLid(), "it was shut");   // weapon arm Task 5: true when the lid was shut (was: an eject)
+            Assert.IsFalse(f.OpenLid(), "already open");
             Assert.IsTrue(f.BoxMounted);
             Assert.AreEqual(FeedStatus.CloseLid, f.Status);
             f.CloseLid();
@@ -93,17 +94,50 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void EmptyBox_StaysMounted_ThenKickedOut_WhenLidOpens()
+        public void OpenLid_LeavesAnEmptyBoxMounted()
         {
+            // Weapon arm plan Task 5 (design 6): opening the lid no longer throws the box out; the tip lever does.
             var f = new ChainFeed();
             f.LoadReady(1);
             f.TakeRound();
             Assert.IsTrue(f.BoxMounted);
             Assert.IsFalse(f.MountBox(12));
+            Assert.AreEqual(FeedStatus.Empty, f.Status, "empty, lid shut: open the lid");
             Assert.IsTrue(f.OpenLid());
+            Assert.IsTrue(f.BoxMounted, "still mounted");
+            Assert.AreEqual(FeedStatus.DumpBox, f.Status, "empty, lid open: dump it");
+        }
+
+        [Test]
+        public void Dump_OnlyWithTheLidOpen()
+        {
+            var f = new ChainFeed();
+            Assert.IsFalse(f.CanDump);
+            Assert.IsFalse(f.Dump(), "no box");
+            f.LoadReady(1);
+            f.TakeRound();
+            Assert.IsFalse(f.CanDump, "lid shut: the belt isn't free");
+            Assert.IsFalse(f.Dump());
+            Assert.IsTrue(f.BoxMounted);
+            f.OpenLid();
+            Assert.IsTrue(f.CanDump);
+            Assert.IsTrue(f.Dump());
             Assert.IsFalse(f.BoxMounted);
+            Assert.IsFalse(f.ChainLaid);
             Assert.AreEqual(FeedStatus.NoBox, f.Status);
-            Assert.IsFalse(f.OpenLid(), "nothing left to kick");
+            Assert.IsFalse(f.Dump(), "nothing left to dump");
+        }
+
+        [Test]
+        public void Dump_TakesAFullBoxToo()
+        {
+            var f = new ChainFeed();
+            f.LoadReady(12);
+            f.OpenLid();
+            Assert.IsTrue(f.Dump(), "a full box goes too, and is lost");
+            Assert.IsFalse(f.BoxMounted);
+            Assert.AreEqual(0, f.Rounds);
+            Assert.IsTrue(f.MountBox(12), "the mount takes the next box");
         }
 
         [Test]

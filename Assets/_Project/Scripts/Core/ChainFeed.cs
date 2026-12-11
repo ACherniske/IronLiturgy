@@ -15,16 +15,19 @@ namespace IronLiturgy.Core
         Prime,
         /// <summary>Primed: the gun can fire.</summary>
         Ready,
-        /// <summary>The mounted box is out of rounds; opening the lid kicks it out.</summary>
+        /// <summary>The mounted box is out of rounds, the lid shut: open the lid to dump it.</summary>
         Empty,
         /// <summary>A box is mounted but the lid is shut, so the chain cannot be laid yet.</summary>
         OpenLid,
+        /// <summary>The mounted box is out of rounds and the lid is open: the tip lever dumps it.</summary>
+        DumpBox,
     }
 
     /// <summary>
     /// The chain-fed reload steps: open the breech lid, mount a box, lay the chain in the cradle, close
     /// the lid, pull the prime lever. A step taken out of order is refused (returns false). Opening the lid
-    /// always loses the prime; it kicks out the box only when the box is empty.
+    /// always loses the prime. With the lid open the tip lever dumps the mounted box, full or empty (weapon arm
+    /// plan Task 5: opening the lid no longer throws an empty box out by itself).
     /// </summary>
     public sealed class ChainFeed
     {
@@ -42,7 +45,7 @@ namespace IronLiturgy.Core
             get
             {
                 if (!BoxMounted) return FeedStatus.NoBox;
-                if (Rounds == 0) return FeedStatus.Empty;
+                if (Rounds == 0) return LidOpen ? FeedStatus.DumpBox : FeedStatus.Empty;
                 if (!ChainLaid) return LidOpen ? FeedStatus.LayChain : FeedStatus.OpenLid;
                 if (LidOpen) return FeedStatus.CloseLid;
                 if (!Primed) return FeedStatus.Prime;
@@ -77,22 +80,35 @@ namespace IronLiturgy.Core
             return true;
         }
 
-        /// <summary>
-        /// Opens the breech lid and loses the prime. Returns true only if this kicked out an empty box
-        /// (box, chain and rounds cleared). A box with rounds stays mounted.
-        /// </summary>
+        /// <summary>Opens the breech lid and loses the prime. True if it was shut. The box stays mounted, empty or not.</summary>
         public bool OpenLid()
         {
-            LidOpen = true;
             Primed = false;
-            if (BoxMounted && Rounds == 0)
+            if (LidOpen)
             {
-                BoxMounted = false;
-                ChainLaid = false;
-                return true;
+                return false;
             }
 
-            return false;
+            LidOpen = true;
+            return true;
+        }
+
+        /// <summary>The tip lever can dump the box: one is mounted and the lid is open, so the belt is free.</summary>
+        public bool CanDump => LidOpen && BoxMounted;
+
+        /// <summary>Dumps the mounted box, full or empty (its rounds are lost). Only when <see cref="CanDump"/>.</summary>
+        public bool Dump()
+        {
+            if (!CanDump)
+            {
+                return false;
+            }
+
+            BoxMounted = false;
+            ChainLaid = false;
+            Primed = false;
+            Rounds = 0;
+            return true;
         }
 
         /// <summary>Closes the breech lid. True if it was open.</summary>

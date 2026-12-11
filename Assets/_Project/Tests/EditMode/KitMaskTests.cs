@@ -60,6 +60,16 @@ namespace IronLiturgy.Tests.EditMode
                 Assert.AreEqual(1, kv.Value.Count, $"tile {kv.Key} baked by {string.Join(", ", kv.Value)}");
         }
 
+        [TestCase("KitWeaponArm", 32)]
+        [TestCase("KitShoulders", 33)]
+        public void WeaponArmParts_OnTheirOwnTiles(string part, int tile)
+        {
+            // Weapon arm plan Task 2: the gun with its mount, and the shoulders, each bake a free tile of their own.
+            var meshes = Meshes().Where(x => x.part == part).Select(x => x.mesh).ToList();
+            Assert.IsNotEmpty(meshes, part + " imported");
+            foreach (var m in meshes) Assert.AreEqual(tile, Tile(m), $"{part}/{m.name} on tile {tile}");
+        }
+
         // The area-weighted share of a mesh's surface that bakes as deep cavity (full grime).
         float Buried(Mesh m)
         {
@@ -100,16 +110,21 @@ namespace IronLiturgy.Tests.EditMode
             // in polished bare steel, a big mottled mirror of the cabin; painted, only hinges, pins, springs and rails
             // stay steel.
             var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Models/ControlKit/KitFeeder.fbx");
-            var r = model.GetComponentsInChildren<MeshRenderer>(true).First(x => x.name == "FeederBase");
-            Mesh mesh = r.GetComponent<MeshFilter>().sharedMesh;
-            var v = mesh.vertices;
             float steel = 0f;
-            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            foreach (string piece in new[] { "FeederBase", "Bed", "Flap" })   // weapon arm Task 5: the bed and flap move, own pieces
             {
-                if (r.sharedMaterials[sub].name != "Kit_Steel") continue;
-                var t = mesh.GetTriangles(sub);
-                for (int i = 0; i < t.Length; i += 3) steel += Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).magnitude / 2f;
+                var r = model.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(x => x.name == piece);
+                Assert.IsNotNull(r, "KitFeeder's " + piece);
+                Mesh mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                var v = mesh.vertices;
+                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                {
+                    if (r.sharedMaterials[sub].name != "Kit_Steel") continue;
+                    var t = mesh.GetTriangles(sub);
+                    for (int i = 0; i < t.Length; i += 3) steel += Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).magnitude / 2f;
+                }
             }
+
             Assert.Less(steel * 1e4f, 400f, "bare steel on the feeder, cm2: only its hardware");
         }
 

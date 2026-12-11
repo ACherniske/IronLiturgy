@@ -102,6 +102,8 @@ namespace IronLiturgy.Tests
             f.Tick(1f);
             Assert.AreEqual(FireOutcome.Empty, f.TryFire(true));
             Assert.AreEqual(0, f.Ammo);
+            feed.OpenLid();   // weapon arm Task 5: the empty box stays mounted with the lid open (DumpBox)
+            Assert.AreEqual(FireOutcome.Empty, f.TryFire(true), "still Empty, not NoChain");
         }
 
         [Test]

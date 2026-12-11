@@ -239,14 +239,38 @@ namespace IronLiturgy.Mech
             });
         }
 
-        /// <summary>A good lase: a quick bright chirp up.</summary>
+        /// <summary>
+        /// A good lase, analog and gritty (owner 2026-12-11, weapon arm Task 3): a relay clacks in, then a two-step tone
+        /// (1500 then 2100 Hz) driven into clipping, crackling, through a dull little speaker.
+        /// </summary>
         public static AudioClip LaseChirp()
         {
-            return Build("LaseChirp", 0.15f, t =>
+            var rng = new System.Random(1312);
+            const float len = 0.2f, start = 0.012f, step = 0.07f;
+            float phase = 0f, crackle = 0f, low = 0f;
+            return Build("LaseChirp", len, t =>
             {
-                float phase = 2f * Mathf.PI * (1400f * t + (2600f - 1400f) * t * t / (2f * 0.15f));
-                float env = Mathf.Min(1f, t * 600f) * Mathf.Clamp01((0.15f - t) * 60f);
-                return 0.3f * env * Mathf.Sin(phase);
+                // The relay: a hard noise snap and a short metal ring, gone in a few milliseconds.
+                float relay = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 900f)
+                              + 0.6f * Mathf.Sin(2f * Mathf.PI * 3100f * t) * Mathf.Exp(-t * 700f);
+                float tone = 0f;
+                float u = t - start;
+                if (u > 0f)
+                {
+                    phase += 2f * Mathf.PI * (u < step ? 1500f : 2100f) / Rate;
+                    float env = Mathf.Min(1f, u * 330f) * Mathf.Clamp01((len - t) * 66f);
+                    float driven = (float)System.Math.Tanh(3.0 * Mathf.Sin(phase));
+                    if (rng.NextDouble() < 0.006)
+                    {
+                        crackle = (rng.NextDouble() < 0.5 ? -1f : 1f) * (0.25f + 0.2f * (float)rng.NextDouble());
+                    }
+
+                    tone = env * (0.22f * driven + crackle);
+                }
+
+                crackle *= 0.5f;
+                low += (tone - low) * 0.6f;   // the speaker
+                return Mathf.Clamp(0.8f * relay + low, -0.95f, 0.95f);
             });
         }
 
