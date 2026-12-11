@@ -145,5 +145,24 @@ namespace IronLiturgy.Tests
 
             Assert.IsNull(root.GetComponentInChildren<Collider>(), "nothing for a hand or the gaze to catch");
         }
+
+        [Test]
+        public void Guard_PaintedBlack_NoChippedSteel()
+        {
+            // Owner 2026-12-11: the guard black like the bus fan's; its thin wires baked as all edge, so all bare steel.
+            Transform guard = _fan.transform.Find("Base/Yoke/Head/Guard");
+            Assert.IsNotNull(guard, "the guard its own piece on the head (tilts with it, doesn't spin)");
+            var r = guard.GetComponent<Renderer>();
+            Color c = r.sharedMaterial.GetColor("_BaseColor");
+            Assert.Less(c.maxColorComponent, 0.15f, r.sharedMaterial.name + ": black (Kit_Paint's grey read silver against the window)");
+            Assert.Less(r.sharedMaterial.GetFloat("_Metallic"), 0.05f, "a matte black finish, no sheen to catch the window");
+            var atlas = new Texture2D(2, 2);
+            atlas.LoadImage(System.IO.File.ReadAllBytes("Assets/_Project/Textures/ControlKit/KitMasks.png"));
+            float most = 0f;
+            foreach (var uv in guard.GetComponent<MeshFilter>().sharedMesh.uv)
+                most = Mathf.Max(most, atlas.GetPixelBilinear(uv.x, uv.y).r);
+            Object.DestroyImmediate(atlas);
+            Assert.Less(most, 0.05f, "no edge wear on it: black all over");
+        }
     }
 }
