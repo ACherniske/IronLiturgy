@@ -60,6 +60,16 @@ namespace IronLiturgy.Tests.EditMode
                 Assert.AreEqual(1, kv.Value.Count, $"tile {kv.Key} baked by {string.Join(", ", kv.Value)}");
         }
 
+        [TestCase("KitWeaponArm", 32)]
+        [TestCase("KitShoulders", 33)]
+        public void WeaponArmParts_OnTheirOwnTiles(string part, int tile)
+        {
+            // Weapon arm plan Task 2: the gun with its mount, and the shoulders, each bake a free tile of their own.
+            var meshes = Meshes().Where(x => x.part == part).Select(x => x.mesh).ToList();
+            Assert.IsNotEmpty(meshes, part + " imported");
+            foreach (var m in meshes) Assert.AreEqual(tile, Tile(m), $"{part}/{m.name} on tile {tile}");
+        }
+
         // The area-weighted share of a mesh's surface that bakes as deep cavity (full grime).
         float Buried(Mesh m)
         {
