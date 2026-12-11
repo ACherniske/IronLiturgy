@@ -94,6 +94,26 @@ namespace IronLiturgy.Tests.EditMode
         }
 
         [Test]
+        public void AmmoBay_PaintedInside_SteelOnlyForTheHardware()
+        {
+            // Owner, headset 2026-12-11: the ammo bay read as heavily grimed. It was the flap, bed, stops and tray floor
+            // in polished bare steel, a big mottled mirror of the cabin; painted, only hinges, pins, springs and rails
+            // stay steel.
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Models/ControlKit/KitFeeder.fbx");
+            var r = model.GetComponentsInChildren<MeshRenderer>(true).First(x => x.name == "FeederBase");
+            Mesh mesh = r.GetComponent<MeshFilter>().sharedMesh;
+            var v = mesh.vertices;
+            float steel = 0f;
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                if (r.sharedMaterials[sub].name != "Kit_Steel") continue;
+                var t = mesh.GetTriangles(sub);
+                for (int i = 0; i < t.Length; i += 3) steel += Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).magnitude / 2f;
+            }
+            Assert.Less(steel * 1e4f, 400f, "bare steel on the feeder, cm2: only its hardware");
+        }
+
+        [Test]
         public void GrilleAndCage_NoGrime()
         {
             // A grille or a wire cage shades itself all over: it bakes no grime at all (NO_GRIME).

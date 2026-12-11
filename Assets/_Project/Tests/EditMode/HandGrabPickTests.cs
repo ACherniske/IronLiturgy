@@ -148,6 +148,18 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void TheDot_OnlyOnABreaker()
+        {
+            // Owner, headset 2026-12-11: the dot sometimes sat on the wrong spot and misled; it only helps on the BREAKERS
+            // panel, where the caps stand close together.
+            var near = Item("Toggle", new Vector3(0f, 0f, 0.02f), -1f);
+            _hand.transform.position = Vector3.zero;
+            Pick(near);
+            _pick.Refresh();
+            Assert.IsTrue(_pick.Dot == null || !_pick.Dot.gameObject.activeSelf, "no dot on anything but a breaker");
+        }
+
+        [Test]
         public void TheCockpit_GivesEveryHandItsPick()
         {
             var hands = _rig.GetComponent<CockpitHands>();

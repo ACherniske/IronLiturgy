@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using IronLiturgy.Core;
 using IronLiturgy.Mech;
@@ -163,6 +164,70 @@ namespace IronLiturgy.Tests
                 most = Mathf.Max(most, atlas.GetPixelBilinear(uv.x, uv.y).r);
             Object.DestroyImmediate(atlas);
             Assert.Less(most, 0.05f, "no edge wear on it: black all over");
+        }
+
+        [Test]
+        public void Cord_TwinBlackWires_DownTheStemIntoTheCansBack()
+        {
+            // Owner, headset 2026-12-11: "I don't see wires going to it. 2 thin black ones with a zip tie would be fine."
+            Transform root = _fan.transform, yoke = root.Find("Base/Yoke"), cord = root.Find("Base/Cord");
+            Assert.IsNotNull(cord, "a cord on the plate's piece");
+            var r = cord.GetComponent<MeshRenderer>();
+            Assert.Less(r.sharedMaterial.GetColor("_BaseColor").maxColorComponent, 0.1f, r.sharedMaterial.name + ": black");
+            Assert.Less(r.sharedMaterial.GetFloat("_Metallic"), 0.05f, "plastic");
+            Mesh mesh = cord.GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreEqual(2, Pieces(mesh), "two wires side by side");
+
+            Vector3 top = root.Find("Base").position, down = (yoke.position - top).normalized;
+            Vector3 eye = _rig.Find("EyePoint").position, hub = Blades.position, axis = (eye - hub).normalized;
+            Vector3 back = hub - axis * 0.084f;   // the back cap's face: hub 52 mm ahead of the can's centre, back 26 + 6 behind
+            float plate = 0.004f, collarTop = Vector3.Dot(yoke.position - top, down) - 0.006f;
+            float highest = float.MaxValue;
+            bool inTheBack = false;
+            foreach (var p in mesh.vertices.Select(cord.TransformPoint))
+            {
+                float along = Vector3.Dot(p - top, down);
+                float fromStem = Vector3.ProjectOnPlane(p - top, down).magnitude;
+                highest = Mathf.Min(highest, along);
+                if (along > plate + 0.0005f && along < collarTop) Assert.Greater(fromStem, 0.0065f - 0.0003f, "outside the stem");
+                if (along >= collarTop && along <= collarTop + 0.006f) Assert.Greater(fromStem, 0.010f - 0.0003f, "over the collar, not through it");
+                float a = Vector3.Dot(p - back, axis), fromAxis = Vector3.ProjectOnPlane(p - back, axis).magnitude;
+                if (a > 0.002f && a < 0.006f) Assert.Greater(fromAxis, 0.026f - 0.0005f, "not through the back cap (26 mm, 6 mm deep)");
+                if (a >= 0.006f && a < 0.056f) Assert.Greater(fromAxis, 0.032f - 0.0005f, $"not through the can ({a * 1000f:F1} mm up it)");
+                if (Mathf.Abs(a) < 0.002f && fromAxis < 0.024f) inTheBack = true;
+            }
+            Assert.That(highest, Is.InRange(0f, plate + 0.0005f), "up into the plate's underside, not through the ceiling");
+            Assert.IsTrue(inTheBack, "into the motor can's back cap");
+
+            Transform tie = cord.Find("ZipTie");
+            Assert.IsNotNull(tie, "a zip tie");
+            Assert.Less(tie.GetComponent<MeshRenderer>().sharedMaterial.GetColor("_BaseColor").maxColorComponent, 0.1f, "a black tie");
+            Bounds b = tie.GetComponent<MeshRenderer>().bounds;
+            float tieAt = Vector3.Dot(b.center - top, down);
+            Assert.That(tieAt, Is.InRange(plate + 0.003f, collarTop - 0.003f), "round the stem, between plate and collar");
+            Assert.Less(Vector3.ProjectOnPlane(b.center - top, down).magnitude, 0.004f, "round the stem (and the wires), not beside it");
+        }
+
+        // Separate pieces in a mesh: triangles joined through shared corners (by position, as tubes split at seams).
+        static int Pieces(Mesh mesh)
+        {
+            var v = mesh.vertices;
+            var key = new Dictionary<Vector3Int, int>();
+            var id = new int[v.Length];
+            for (int i = 0; i < v.Length; i++)
+            {
+                var k = Vector3Int.RoundToInt(v[i] * 1e5f);
+                if (!key.TryGetValue(k, out id[i])) key[k] = id[i] = key.Count;
+            }
+            var parent = Enumerable.Range(0, key.Count).ToArray();
+            int Find(int x) { while (parent[x] != x) x = parent[x] = parent[parent[x]]; return x; }
+            var t = mesh.triangles;
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                parent[Find(id[t[i + 1]])] = Find(id[t[i]]);
+                parent[Find(id[t[i + 2]])] = Find(id[t[i]]);
+            }
+            return Enumerable.Range(0, key.Count).Select(Find).Distinct().Count();
         }
     }
 }

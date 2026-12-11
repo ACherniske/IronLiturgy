@@ -28,6 +28,14 @@ namespace IronLiturgy.Mech
         /// <summary>How far each piece's end keeps off the panel (this transform's XZ plane), metres.</summary>
         public const float Clearance = 0.004f;
         public const float TeleportDistance = 0.25f;
+        /// <summary>A key let go this near its hook hangs back on it, metres.</summary>
+        public const float RehangReach = 0.06f;
+        /// <summary>How far under a loose key its ring and tag look for something to lie on, metres.</summary>
+        const float FloorSearch = 0.3f;
+
+        // The ring's point opposite the key's, through its middle: its lowest when it hangs from the key, so the tag
+        // hangs there once off the hook (owner, headset 2026-12-11: it hung up beside the key's bow).
+        Vector3 LowOnRing => new Vector3(-keyOnRing.x, 2f * ringLength - keyOnRing.y, -keyOnRing.z);
         /// <summary>A free hand is a ball this big the key and the tag are knocked aside by (as the purge chain; look
         /// gate 2, owner 2026-12-09), metres.</summary>
         public const float HandReach = 0.035f;
@@ -155,7 +163,7 @@ namespace IronLiturgy.Mech
             Vector3 at = key.position, down = Physics.gravity.sqrMagnitude > 0f ? Physics.gravity.normalized : Vector3.down;
             _ring.Place(at, at + down * ringLength);
             PoseFromKey(down, at);
-            Vector3 tagPivot = ring.TransformPoint(tagOnRing);
+            Vector3 tagPivot = ring.TransformPoint(LowOnRing);
             _tag.Place(tagPivot, tagPivot + down * tagCentre.y);
             Pose(streamer, tagRest, down, tagPivot);
             _lastKey = at;
@@ -303,13 +311,34 @@ namespace IronLiturgy.Mech
                     return;
                 }
 
+                // Let go by the hook: it hangs back up (owner, headset 2026-12-11: "I can't hang the key back up").
+                if (_keyHome != null && _keyHome.IsLoose && _keyGrab != null && !_keyGrab.isSelected
+                    && (at - hook).sqrMagnitude < RehangReach * RehangReach)
+                {
+                    _keyHome.GoHome();
+                    return;
+                }
+
                 // The air is the cabin's: it moves with the hook's frame, not the hand (review 2026-12-11).
                 Vector3 cabin = hook - _lastHook;
                 _lastKey = at;
-                _ring.Step(at, g, dt, at, Vector3.up, Free, cabin);
+                // Lying loose, the ring and the tag lie on what's under the key, not through it (owner, headset
+                // 2026-12-11: it looked to sit on the tag); held or in the keyhole, nothing near.
+                Vector3 floor = at, up = Vector3.up;
+                float ringClear = Free, tagClear = Free;
+                if (_keyGrab != null && !_keyGrab.isSelected
+                    && Physics.Raycast(at, Vector3.down, out RaycastHit under, FloorSearch, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    floor = under.point;
+                    up = under.normal;
+                    ringClear = AtCentre(at, floor, up, Clearance * 0.25f, ringLength, ringReach);
+                }
+
+                _ring.Step(at, g, dt, floor, up, ringClear, cabin);
                 PoseFromKey(_ring.Position - at, at);
-                Vector3 pivotOff = ring.TransformPoint(tagOnRing);
-                _tag.Step(pivotOff, g, dt, pivotOff, Vector3.up, Free, cabin);
+                Vector3 pivotOff = ring.TransformPoint(LowOnRing);
+                if (ringClear != Free) tagClear = AtCentre(pivotOff, floor, up, Clearance * 0.25f, tagCentre.y, tagReach);
+                _tag.Step(pivotOff, g, dt, floor, up, tagClear, cabin);
                 Pose(streamer, tagRest, _tag.Position - pivotOff, pivotOff);
                 _lastHook = hook;
                 _handFresh[0] = _handFresh[1] = false;

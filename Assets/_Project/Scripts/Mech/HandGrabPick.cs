@@ -111,7 +111,10 @@ namespace IronLiturgy.Mech
         /// holds nothing), else hides it. Called each frame after XRI's update.</summary>
         public void Refresh()
         {
-            bool show = _processed && _best != null && !(_interactor is IXRSelectInteractor s && s.hasSelection);
+            // Only on a breaker (owner, headset 2026-12-11): elsewhere it sometimes sat on the wrong spot and misled; on
+            // the BREAKERS panel, where the caps stand close together, it helps.
+            bool show = _processed && _best != null && !(_interactor is IXRSelectInteractor s && s.hasSelection)
+                        && _best.transform.GetComponentInParent<CircuitBreaker>() != null;
             _processed = false;
             if (!show)
             {

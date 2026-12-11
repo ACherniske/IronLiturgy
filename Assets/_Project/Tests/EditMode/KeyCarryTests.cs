@@ -68,6 +68,15 @@ namespace IronLiturgy.Tests
         Transform Ring => _hook.transform.Find("KitKeyHook/Ring");
         Transform Tag => _hook.transform.Find("KitKeyHook/Tag");
         Vector3 RingPoint => Ring.TransformPoint(new SerializedObject(_hook).FindProperty("keyOnRing").vector3Value);
+        // The ring's point opposite the key's (through its middle): its lowest when it hangs from the key.
+        Vector3 LowPoint()
+        {
+            var so = new SerializedObject(_hook);
+            Vector3 keyOn = so.FindProperty("keyOnRing").vector3Value;
+            float middle = so.FindProperty("ringLength").floatValue;
+            return Ring.TransformPoint(new Vector3(-keyOn.x, 2f * middle - keyOn.y, -keyOn.z));
+        }
+
         float TipY => _key.GetComponent<MeshFilter>().sharedMesh.bounds.max.y;
 
         void Hang(float seconds)
@@ -120,7 +129,6 @@ namespace IronLiturgy.Tests
             Hang(0.1f);
             Grabbed();
             Assert.IsFalse(_hook.KeyOnHook, "grabbed: off the hook");
-            Vector3 TagPoint() => Ring.TransformPoint(new SerializedObject(_hook).FindProperty("tagOnRing").vector3Value);
             foreach (var carried in new[] { _hook.transform.position + _hook.transform.right * 0.3f, _hook.transform.position + Vector3.down * 0.4f })
             {
                 Vector3 from = _key.transform.position;
@@ -133,7 +141,8 @@ namespace IronLiturgy.Tests
                 Hang(1.5f);
                 Assert.Less(Vector3.Distance(_key.transform.position, carried), 1e-5f, "the hand has the key, not the hook");
                 Assert.Less(Vector3.Distance(RingPoint, _key.transform.position), 0.0005f, "the ring runs through the key's bow (owner, 2026-12-09: one group)");
-                Assert.Less(Vector3.Distance(Tag.position, TagPoint()), 0.0005f, "the tag hangs on the ring");
+                Assert.Less(Vector3.Distance(Tag.position, LowPoint()), 0.0005f, "the tag hangs on the ring, at its lowest point (opposite the key)");
+                Assert.Less(Tag.position.y, _key.transform.position.y - 0.012f, "below the key by most of the ring's width, not up beside the bow");
                 Assert.Less(Vector3.Angle(Tag.up, Physics.gravity), 15f, "the tag hangs down from it");
                 Assert.Less(Vector3.Angle(-Ring.up, Physics.gravity), 25f, "the ring hangs down from the key");
             }
@@ -167,11 +176,177 @@ namespace IronLiturgy.Tests
             Hang(0.1f);
             Grabbed();
             Hang(1.5f);
-            Vector3 tagOnRing = new SerializedObject(_hook).FindProperty("tagOnRing").vector3Value;
             _key.transform.position += new Vector3(0.02f, -0.01f, 0.015f);
             _hook.FollowKey();
             Assert.Less(Vector3.Distance(RingPoint, _key.transform.position), 0.0005f, "the ring through the bow where it is now");
-            Assert.Less(Vector3.Distance(Tag.position, Ring.TransformPoint(tagOnRing)), 0.0005f, "the tag on the ring");
+            Assert.Less(Vector3.Distance(Tag.position, LowPoint()), 0.0005f, "the tag on the ring");
+        }
+
+        // The tag's frame-to-frame jerk in the cockpit, at 72 fps, the cockpit walking (as the PURGE chain's test), the key
+        // on its hook or carried in a still hand (owner, headset 2026-12-11: the tag jitters like the chain did).
+        float TagJerk(bool carried, out float max)
+        {
+            Vector3 centre = new SerializedObject(_hook).FindProperty("tagCentre").vector3Value;
+            Hang(0.1f);
+            Vector3 held = _rig.InverseTransformPoint(_key.transform.position + Vector3.down * 0.1f);
+            Quaternion heldTurn = Quaternion.Inverse(_rig.rotation) * _key.transform.rotation;
+            if (carried) Grabbed();
+            Vector3 start = _rig.position, a = Vector3.zero, b = Vector3.zero;
+            float sum = 0f;
+            int n = 0;
+            max = 0f;
+            for (int f = 0; f < 216 + 144; f++)
+            {
+                float t = f * Dt;
+                _rig.position = start + _rig.forward * (2.5f * t) + Vector3.up * (0.03f * Mathf.Sin(t * 2f * Mathf.PI * 1.6f));
+                if (carried) _key.transform.SetPositionAndRotation(_rig.TransformPoint(held), _rig.rotation * heldTurn);
+                _hook.Tick(Dt);
+                Vector3 p = _rig.InverseTransformPoint(Tag.TransformPoint(centre));
+                if (f >= 144)
+                {
+                    float j = (p - 2f * a + b).magnitude;
+                    sum += j;
+                    max = Mathf.Max(max, j);
+                    n++;
+                }
+                b = a;
+                a = p;
+            }
+
+            return sum / n;
+        }
+
+        [Test]
+        public void Tag_OnTheHook_CockpitWalking_RidesSmoothly()
+        {
+            float mean = TagJerk(false, out float max);
+            Assert.Less(mean, 0.0005f, $"mean jerk {mean * 1000f:F2} mm, max {max * 1000f:F2} mm");
+            Assert.Less(max, 0.002f, $"max jerk {max * 1000f:F2} mm");
+        }
+
+        [Test]
+        public void Tag_Carried_CockpitWalking_RidesSmoothly()
+        {
+            float mean = TagJerk(true, out float max);
+            Assert.Less(mean, 0.0005f, $"mean jerk {mean * 1000f:F2} mm, max {max * 1000f:F2} mm");
+            Assert.Less(max, 0.002f, $"max jerk {max * 1000f:F2} mm");
+        }
+
+        // As the game runs it: the cockpit walks and jolts on each footfall late in the frame (MechGait), while the hand
+        // (or the keyhole) puts the key where it holds it only just before render; so when the ring ticks, the key is
+        // still where the cockpit was a frame ago (stale), unless fresh. The tag's jerk as drawn, in the cockpit.
+        float CarriedJerk(bool stale, out float max)
+        {
+            Vector3 centre = new SerializedObject(_hook).FindProperty("tagCentre").vector3Value;
+            Hang(0.1f);
+            Vector3 held = _rig.InverseTransformPoint(_key.transform.position + Vector3.down * 0.1f);
+            Quaternion heldTurn = Quaternion.Inverse(_rig.rotation) * _key.transform.rotation;
+            Grabbed();
+            Vector3 start = _rig.position, a = Vector3.zero, b = Vector3.zero;
+            float sum = 0f;
+            int n = 0;
+            max = 0f;
+            for (int f = 0; f < 360; f++)
+            {
+                float t = f * Dt, sinceStep = t % 0.6f;
+                float jolt = 0.02f * Mathf.Exp(-sinceStep / 0.05f) * Mathf.Sin(sinceStep * 2f * Mathf.PI * 9f);   // a footfall's kick
+                _rig.position = start + _rig.forward * (2.5f * t) + Vector3.up * (0.03f * Mathf.Sin(t * 2f * Mathf.PI * 1.6f) - jolt);
+                if (!stale) _key.transform.SetPositionAndRotation(_rig.TransformPoint(held), _rig.rotation * heldTurn);
+                _hook.Tick(Dt);
+                _key.transform.SetPositionAndRotation(_rig.TransformPoint(held), _rig.rotation * heldTurn);   // XRI, before render
+                _hook.FollowKey();
+                Vector3 p = _rig.InverseTransformPoint(Tag.TransformPoint(centre));
+                if (f >= 144)
+                {
+                    float j = (p - 2f * a + b).magnitude;
+                    sum += j;
+                    max = Mathf.Max(max, j);
+                    n++;
+                }
+                b = a;
+                a = p;
+            }
+
+            return sum / n;
+        }
+
+        [Test]
+        public void Tag_Carried_KeyAFrameBehindTheCockpit_SwingsAsIfFresh()
+        {
+            // Owner, headset 2026-12-11: the tag jitters like the chain did.
+            float fresh = CarriedJerk(false, out float freshMax);
+            TearDown();
+            SetUp();
+            float stale = CarriedJerk(true, out float staleMax);
+            Assert.Less(stale, fresh * 1.2f + 0.0001f, $"mean jerk {stale * 1000f:F2} mm a frame behind, {fresh * 1000f:F2} mm fresh");
+            Assert.Less(staleMax, freshMax * 1.2f + 0.0003f, $"max jerk {staleMax * 1000f:F2} mm a frame behind, {freshMax * 1000f:F2} mm fresh");
+        }
+
+        [Test]
+        public void Key_LetGoAtItsHook_HangsBackUp()
+        {
+            // Owner, headset 2026-12-11: "I can't hang the key back up."
+            _key.GetComponent<LooseItem>().Init();   // its Awake (edit mode runs none)
+            Hang(0.1f);
+            Vector3 hook = _hook.transform.Find("KitKeyHook/Ring").position;
+            Grabbed();
+            _key.transform.position = hook + new Vector3(0.02f, -0.03f, 0.01f);
+            Hang(0.1f);
+            LetGo();
+            Assert.IsTrue(_key.GetComponent<LooseItem>().IsLoose, "let go: loose, for a moment");
+            Hang(0.1f);
+            AssertOnItsHook("let go at its hook");
+        }
+
+        [Test]
+        public void Key_LetGoAwayFromItsHook_StaysLoose()
+        {
+            _key.GetComponent<LooseItem>().Init();   // its Awake (edit mode runs none)
+            Hang(0.1f);
+            Grabbed();
+            _key.transform.position = _hook.transform.position + new Vector3(0.2f, -0.3f, 0.1f);
+            Hang(0.1f);
+            LetGo();
+            Hang(0.1f);
+            Assert.IsFalse(_hook.KeyOnHook, "dropped away from the hook: loose (it goes home on its own later)");
+        }
+
+        [Test]
+        public void Key_Dropped_RingAndTagLieOnTheFloor()
+        {
+            // Owner, headset 2026-12-11: dropped, it looked to sit on the tag (the tag hung down through the floor).
+            _key.GetComponent<LooseItem>().Init();   // its Awake (edit mode runs none)
+            Hang(0.1f);
+            Grabbed();
+            Vector3 at = _hook.transform.position + new Vector3(0.2f, -0.5f, 0.1f);
+            _mug = GameObject.CreatePrimitive(PrimitiveType.Cube);   // the floor
+            _mug.transform.localScale = new Vector3(1f, 0.02f, 1f);
+            _mug.transform.position = at + Vector3.down * (0.008f + 0.01f);
+            Physics.SyncTransforms();
+            _key.transform.position = at;
+            LetGo();
+            _key.GetComponent<Rigidbody>().isKinematic = true;   // it lies where it fell (no physics steps here)
+            Hang(1.5f);
+            float floor = at.y - 0.008f;
+            Vector3 centre = new SerializedObject(_hook).FindProperty("tagCentre").vector3Value;
+            Assert.Greater(Tag.TransformPoint(centre).y, floor, "the tag on the floor, not through it");
+            Assert.Greater(Ring.position.y + 0.001f, floor, "the ring too");
+        }
+
+        [Test]
+        public void Key_CantStandOnItsEdge()
+        {
+            // Owner, headset 2026-12-11: dropped, it stood on its thin edge (a box rests on any face).
+            var hull = _key.GetComponent<MeshCollider>();
+            Assert.IsNotNull(hull, "a hull, not a box");
+            Assert.IsTrue(hull.convex, "convex (a moving body)");
+            Assert.IsNull(_key.GetComponent<BoxCollider>(), "the box gone");
+            CollectionAssert.Contains(_key.colliders, hull, "the hands and the keyhole take it by its hull");
+            var v = hull.sharedMesh.vertices;
+            float wide = v.Max(p => Mathf.Abs(p.z)), thick = v.Max(p => Mathf.Abs(p.x));
+            float edge = v.Where(p => Mathf.Abs(p.z) > wide - 0.0005f).Max(p => Mathf.Abs(p.x));
+            Assert.Less(edge, 0.0003f, "its edges come to a ridge: on one it topples flat");
+            Assert.Greater(thick, 0.002f, "flat faces to lie on");
         }
 
         [Test]
