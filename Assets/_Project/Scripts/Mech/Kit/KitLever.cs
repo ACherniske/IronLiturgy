@@ -40,6 +40,8 @@ namespace IronLiturgy.Mech
         [SerializeField] float liftShown = 0.004f;
         [Tooltip("Settling speed when let go, travel per second.")]
         [SerializeField] float settleSpeed = 2f;
+        [Tooltip("Let go, it returns to its start (a sprung lever: the ammo bay's tip lever) instead of settling to a stop.")]
+        [SerializeField] bool springBack;
         [SerializeField] AudioSource sound;
         [SerializeField] MechHaptics haptics;
         [SerializeField, HideInInspector] Quaternion leverRest = Quaternion.identity;
@@ -109,7 +111,7 @@ namespace IronLiturgy.Mech
             if (_holder >= 0) return;
             _rise = 0f;
             int before = _rule.Current;
-            _settleTo = _rule.Release(_value);
+            _settleTo = springBack ? start : _rule.Release(_value);
             if (_rule.Current != before) Changed(Hand.Left, false);
             Pose();
         }
@@ -218,7 +220,7 @@ namespace IronLiturgy.Mech
             _holder = -1;
             _rise = 0f;
             int before = _rule.Current;
-            _settleTo = _rule.Release(_value);
+            _settleTo = springBack ? start : _rule.Release(_value);
             if (_rule.Current != before) Changed(hand, false);
             Pose();
         }

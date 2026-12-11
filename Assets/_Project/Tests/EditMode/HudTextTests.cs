@@ -134,6 +134,7 @@ namespace IronLiturgy.Tests
             Assert.AreEqual("PRIME", HudText.Feed(FeedStatus.Prime, 12));
             Assert.AreEqual("AMMO 07", HudText.Feed(FeedStatus.Ready, 7));
             Assert.AreEqual("EMPTY - OPEN LID", HudText.Feed(FeedStatus.Empty, 0));
+            Assert.AreEqual("EMPTY - DUMP BOX", HudText.Feed(FeedStatus.DumpBox, 0));   // weapon arm Task 5: the tip lever
         }
 
         [Test]
@@ -156,7 +157,7 @@ namespace IronLiturgy.Tests
                     long before = gc.CurrentValue;
                     for (int i = 0; i < 20000; i++)
                     {
-                        seen += HudText.Feed((FeedStatus)(i % 7), i % 13).Length;
+                        seen += HudText.Feed((FeedStatus)(i % 8), i % 13).Length;
                     }
 
                     least = System.Math.Min(least, gc.CurrentValue - before);

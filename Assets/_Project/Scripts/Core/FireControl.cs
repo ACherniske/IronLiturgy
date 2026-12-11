@@ -56,7 +56,7 @@ namespace IronLiturgy.Core
             if (_feed != null)
             {
                 FeedStatus status = _feed.Status;
-                if (status == FeedStatus.Empty)
+                if (status == FeedStatus.Empty || status == FeedStatus.DumpBox)
                 {
                     return FireOutcome.Empty;
                 }

@@ -110,16 +110,21 @@ namespace IronLiturgy.Tests.EditMode
             // in polished bare steel, a big mottled mirror of the cabin; painted, only hinges, pins, springs and rails
             // stay steel.
             var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Models/ControlKit/KitFeeder.fbx");
-            var r = model.GetComponentsInChildren<MeshRenderer>(true).First(x => x.name == "FeederBase");
-            Mesh mesh = r.GetComponent<MeshFilter>().sharedMesh;
-            var v = mesh.vertices;
             float steel = 0f;
-            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            foreach (string piece in new[] { "FeederBase", "Bed", "Flap" })   // weapon arm Task 5: the bed and flap move, own pieces
             {
-                if (r.sharedMaterials[sub].name != "Kit_Steel") continue;
-                var t = mesh.GetTriangles(sub);
-                for (int i = 0; i < t.Length; i += 3) steel += Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).magnitude / 2f;
+                var r = model.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(x => x.name == piece);
+                Assert.IsNotNull(r, "KitFeeder's " + piece);
+                Mesh mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                var v = mesh.vertices;
+                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                {
+                    if (r.sharedMaterials[sub].name != "Kit_Steel") continue;
+                    var t = mesh.GetTriangles(sub);
+                    for (int i = 0; i < t.Length; i += 3) steel += Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).magnitude / 2f;
+                }
             }
+
             Assert.Less(steel * 1e4f, 400f, "bare steel on the feeder, cm2: only its hardware");
         }
 

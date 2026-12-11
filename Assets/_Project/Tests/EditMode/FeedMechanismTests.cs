@@ -4,14 +4,16 @@ using IronLiturgy.Core;
 using IronLiturgy.Mech;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace IronLiturgy.Tests
 {
     /// <summary>
     /// The chain-fed reload glue without sockets or Play: a FeedMechanism, an AmmoRack (one slot, two
     /// boxes) and a ChainView built from new GameObjects, driven through the handlers the XRI events
-    /// call. Only an empty box is kicked out through the chute; a reload is timed from the kick-out to
-    /// the prime; the mounted box's rounds follow the feed.
+    /// call. A reload is timed from the box leaving to the prime; the mounted box's rounds follow the feed. Weapon
+    /// arm Task 5: the tip lever (pulled toward the pilot, 1 -> 0) tips the bed and dumps the mounted box, full or
+    /// empty, out through the flap, only with the lid open; opening the lid no longer throws anything out.
     /// </summary>
     public class FeedMechanismTests
     {
@@ -22,6 +24,9 @@ namespace IronLiturgy.Tests
         AmmoRack _rack;
         AmmoBox _a, _b;
         int _kicked, _mounted;
+        KitLever _lever;
+        Transform _bed, _flap, _chute, _socket;
+        static readonly Vector3 SocketRest = new Vector3(-0.15f, 0.1f, 0f);
         readonly List<float> _reloads = new List<float>();
 
         GameObject Make(string name, Transform parent = null)
@@ -60,9 +65,28 @@ namespace IronLiturgy.Tests
             var chainGo = Make("Chain", mechGo.transform);
             var chain = chainGo.AddComponent<ChainView>();
             var chute = Make("ChuteExit", mechGo.transform).transform;
+            chute.localPosition = new Vector3(0.6f, -0.3f, 0f);   // out through the wall, below the bed
+            chute.localRotation = Quaternion.LookRotation(new Vector3(1f, -0.4f, 0f));
+            _chute = chute;
+            _bed = Make("Bed", mechGo.transform).transform;
+            _flap = Make("Flap", mechGo.transform).transform;
+            _flap.localPosition = new Vector3(0.3f, -0.1f, 0f);   // between the bed and the exit
+            var leverGo = Make("TipLever", mechGo.transform);
+            var arm = Make("Arm", leverGo.transform).transform;
+            _lever = leverGo.AddComponent<KitLever>();
+            SetField(_lever, "bandEdges", new[] { 0f, 0.9f });
+            SetField(_lever, "gateEdge", 0.01f);
+            SetField(_lever, "springBack", true);
+            _lever.Bind(arm, 30f, 1f);                              // rests forward; pulled toward the pilot to 0
             _feed = mechGo.AddComponent<FeedMechanism>();
             SetField(_feed, "chain", chain);
             SetField(_feed, "chuteExit", chute);
+            SetField(_feed, "tipLever", _lever);
+            SetField(_feed, "bed", _bed);
+            SetField(_feed, "flap", _flap);
+            _socket = Make("BoxMount", mechGo.transform).transform;   // on the bed, inboard of its hinge
+            _socket.localPosition = SocketRest;
+            SetField(_feed, "mount", _socket.gameObject.AddComponent<XRSocketInteractor>());
             _feed.Init();
             _kicked = 0;
             _mounted = 0;
@@ -90,6 +114,44 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(FeedStatus.Ready, _feed.Feed.Status, "ritual done");
         }
 
+        void Pull(float pull) => _lever.Drive(1f - pull, false);
+
+        float Tip => (float)typeof(FeedMechanism).GetField("tipAngle", F).GetValue(_feed);
+
+        float BedAngle => Quaternion.Angle(_bed.localRotation, Quaternion.identity);
+
+        float FlapAngle => Quaternion.Angle(_flap.localRotation, Quaternion.identity);
+
+        // Frames of dt for the lever and the feed, as Update would.
+        void Run(float seconds, float dt = 0.02f)
+        {
+            int n = Mathf.RoundToInt(seconds / dt);
+            for (int i = 0; i < n; i++)
+            {
+                _lever.Tick(dt);
+                _feed.Tick(dt);
+            }
+        }
+
+        // An empty box mounted, the lid open, the box on the bed.
+        void EmptyAndOpen()
+        {
+            _a.Rounds = 1;
+            Ritual(_a);
+            Fire();
+            _feed.OnLidChanged(false);
+            _a.transform.position = _bed.position + Vector3.up * 0.1f;
+        }
+
+        // Pulled through, the box out and the flap shut, the lever let go and home: 1.5 s on the clock.
+        void DumpWithLever()
+        {
+            Pull(1f);
+            Run(0.5f);
+            _lever.EndDrive();
+            Run(1f);
+        }
+
         // A shot: FireControl takes the round, then the cannon tells the feed.
         void Fire()
         {
@@ -98,18 +160,149 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void LidOpened_OnAnEmptyBox_DiscardsItThroughTheChute()
+        public void OpeningTheLid_NoLongerEjects()
         {
             _a.Rounds = 1;
             Ritual(_a);
             Fire();
             Assert.AreEqual(FeedStatus.Empty, _feed.Feed.Status);
             _feed.OnLidChanged(false);
-            Assert.AreEqual(1, _kicked, "kicked once");
+            Assert.AreEqual(0, _kicked, "nothing thrown out");
+            Assert.AreSame(_a, _feed.Mounted);
+            Assert.IsFalse(_a.Item.IsDiscarded);
+            Assert.IsFalse(_feed.Clock.Running, "no reload yet");
+            Assert.AreEqual(FeedStatus.DumpBox, _feed.Feed.Status);
+        }
+
+        [Test]
+        public void Lever_LidOpen_DumpsTheBoxThroughTheFlap()
+        {
+            EmptyAndOpen();
+            Pull(1f);
+            _feed.Tick(0.02f);
+            Assert.IsTrue(_feed.Dumping, "past the tip point");
             Assert.IsNull(_feed.Mounted);
-            Assert.IsTrue(_a.Item.IsDiscarded, "out through the chute");
-            Assert.IsTrue(_feed.Clock.Running, "the reload clock starts");
             Assert.AreEqual(FeedStatus.NoBox, _feed.Feed.Status);
+            Assert.AreEqual(Tip, BedAngle, 0.5f, "the bed tipped");
+            Assert.IsTrue(_feed.Clock.Running, "the reload clock starts");
+            Vector3 across = (_chute.position - _bed.position).normalized;
+            Assert.Less(Vector3.Dot(_a.transform.position - _flap.position, across), 0f, "the box starts inboard of the flap");
+            bool crossed = false;
+            float widest = 0f;
+            for (int i = 0; i < 21; i++)
+            {
+                _feed.Tick(0.02f);
+                widest = Mathf.Max(widest, FlapAngle);
+                if (Vector3.Dot(_a.transform.position - _flap.position, across) > 0f) crossed = true;
+            }
+
+            Assert.IsTrue(crossed, "through the flap's plane");
+            Assert.Greater(widest, 40f, "the flap pushed open");
+            Assert.IsTrue(_a.Item.IsDiscarded, "out");
+            Assert.Less(Vector3.Distance(_a.transform.position, _chute.position), 0.01f, "let go at the chute exit");
+            Assert.AreEqual(1, _kicked);
+            Assert.IsFalse(_feed.Dumping);
+            Run(0.3f);
+            Assert.Less(FlapAngle, 1f, "the flap shut behind it");
+        }
+
+        [Test]
+        public void Lever_LidShut_NothingLeaves()
+        {
+            _a.Rounds = 1;
+            Ritual(_a);
+            Fire();
+            _a.transform.position = _bed.position + Vector3.up * 0.1f;
+            Pull(1f);
+            Run(0.6f);
+            Assert.IsFalse(_feed.Dumping);
+            Assert.AreSame(_a, _feed.Mounted);
+            Assert.IsFalse(_a.Item.IsDiscarded);
+            Assert.AreEqual(0, _kicked);
+            Assert.AreEqual(3f, BedAngle, 0.05f, "the bed stops at 3 degrees");
+            Assert.Less(FlapAngle, 0.5f, "at the stop the box doesn't reach the flap");
+        }
+
+        [Test]
+        public void BoxTakenOut_MidLean_FlapSwingsShut()
+        {
+            EmptyAndOpen();
+            Pull(0.7f);                                              // short of the tip point: the box leans, the flap pushed
+            Run(0.3f);
+            Assert.IsFalse(_feed.Dumping);
+            Assert.Greater(FlapAngle, 20f, "the leaning box pushes the flap");
+            _feed.OnBoxLost(_a);                                    // pulled out by hand
+            Run(0.4f);
+            Assert.Less(FlapAngle, 0.5f, "nothing holds it: sprung shut");
+        }
+
+        [Test]
+        public void Socket_TurnsWithTheBed_AboutItsHinge()
+        {
+            // The socket is the bed's sibling (cockpit paths keep it under Feed); a seated box leans with the bed.
+            Pull(1f);
+            Run(0.5f);                                               // lid shut: to the stop
+            Assert.AreEqual(3f, Quaternion.Angle(_socket.localRotation, Quaternion.identity), 0.05f);
+            Vector3 want = Quaternion.AngleAxis(3f, Vector3.back) * SocketRest;
+            Assert.Less((_socket.localPosition - want).magnitude, 1e-4f, "about the bed's hinge");
+            _lever.EndDrive();
+            Run(1f);
+            Assert.Less((_socket.localPosition - SocketRest).magnitude, 1e-4f, "home with the bed");
+            Assert.Less(Quaternion.Angle(_socket.localRotation, Quaternion.identity), 0.01f);
+        }
+
+        [Test]
+        public void Lever_NoBox_NoError_Returns()
+        {
+            _feed.OnLidChanged(false);
+            Pull(1f);
+            Assert.DoesNotThrow(() => Run(0.5f));
+            Assert.IsFalse(_feed.Dumping, "nothing to dump");
+            Assert.AreEqual(0, _kicked);
+            Assert.AreEqual(Tip, BedAngle, 0.5f, "lid open, nothing holds the bed: it tips empty");
+            _lever.EndDrive();
+            Run(1f);
+            Assert.AreEqual(1f, _lever.Normalized, 1e-3f, "the lever springs back");
+            Assert.Less(BedAngle, 0.01f, "and the bed with it");
+        }
+
+        [Test]
+        public void Lever_LetGoMidSlide_BoxStillLeaves()
+        {
+            EmptyAndOpen();
+            Pull(1f);
+            Run(0.1f);
+            Assert.IsTrue(_feed.Dumping);
+            _lever.EndDrive();
+            Run(0.1f);
+            Assert.IsTrue(_feed.Dumping, "the slide goes on");
+            Assert.GreaterOrEqual(BedAngle, Tip * 0.8f - 0.5f, "the bed waits for it");
+            Run(0.3f);
+            Assert.IsTrue(_a.Item.IsDiscarded, "the box still leaves");
+            Assert.Less(Vector3.Distance(_a.transform.position, _chute.position), 0.01f);
+            Run(1.5f);
+            Assert.AreEqual(1f, _lever.Normalized, 1e-3f, "the lever home");
+            Assert.Less(BedAngle, 0.01f, "the bed home");
+            Assert.Less(FlapAngle, 1f, "the flap shut");
+        }
+
+        [Test]
+        public void Dump_WhileWalking_CarriesTheMechsVelocity()
+        {
+            var mover = Make("Mover").AddComponent<MechMover>();
+            mover.Init();
+            for (int i = 0; i < 200; i++) mover.Motion.Tick(3f, 0.05f);
+            float speed = mover.Motion.Speed;
+            Assert.Greater(speed, 0.5f, "walking");
+            SetField(_feed, "mover", mover);
+            EmptyAndOpen();
+            Pull(1f);
+            Run(0.5f);
+            Assert.IsTrue(_a.Item.IsDiscarded);
+            Vector3 expected = _chute.forward * 2f + mover.transform.forward * speed;
+            Assert.Less((_a.GetComponent<Rigidbody>().linearVelocity - expected).magnitude, 1e-3f, "the kick plus the mech's speed");
+            Run(0.3f);
+            Assert.Less(FlapAngle, 1f, "the flap doesn't stay open");
         }
 
         [Test]
@@ -125,14 +318,15 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void Prime_RaisesReloaded_OnlyAfterAKickOut()
+        public void Prime_RaisesReloaded_OnlyAfterADump()
         {
             _a.Rounds = 1;
             Ritual(_a);
             Assert.AreEqual(0, _reloads.Count, "the session's first chain is not a reload");
             Fire();
             _feed.OnLidChanged(false);
-            _feed.Clock.Tick(6f);
+            DumpWithLever();                              // 1.5 s
+            _feed.Clock.Tick(4.5f);
             _b.Rounds = 12;
             _feed.OnBoxSeated(_b);
             _feed.OnChainPulled();
@@ -167,7 +361,8 @@ namespace IronLiturgy.Tests
             _a.Rounds = 1;
             Ritual(_a);
             Fire();
-            _feed.OnLidChanged(false);                    // kick-out: the clock runs
+            _feed.OnLidChanged(false);
+            DumpWithLever();                              // the box dumped: the clock runs
             Assert.IsTrue(_feed.Clock.Running);
             Assert.IsTrue(_rack.Deliver());
             _feed.LoadReady(_rack);
