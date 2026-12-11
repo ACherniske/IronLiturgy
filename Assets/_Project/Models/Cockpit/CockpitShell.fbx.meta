@@ -8,22 +8,22 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Glass
-    second: {fileID: 2100000, guid: d129e2b62579bea4393c240c7829e22f, type: 2}
+    second: {fileID: 2100000, guid: a7dcb70a377548946ace957ebbd83600, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Paint
-    second: {fileID: 2100000, guid: 907baea0991170b45acf4b4428b4a617, type: 2}
+    second: {fileID: 2100000, guid: 95b1386e6176983429c4d1fbd104eed6, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Rubber
-    second: {fileID: 2100000, guid: a6c7167515986de418bc0c4ccddf9661, type: 2}
+    second: {fileID: 2100000, guid: 3cc5ffb3ebc9c904995d5138fc14e838, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Steel
-    second: {fileID: 2100000, guid: 29a2f9cd4457a4b47aa79efda94092f0, type: 2}
+    second: {fileID: 2100000, guid: 26f8bc8ab8408ea46a2bb997e7fb2978, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

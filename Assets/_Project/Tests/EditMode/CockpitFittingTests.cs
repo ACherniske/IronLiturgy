@@ -22,7 +22,7 @@ namespace IronLiturgy.Tests
         const string ScenePath = "Assets/_Project/Scenes/Cockpit_Fitting.unity";
         const string ProvingGround = "Assets/_Project/Scenes/ProvingGround.unity";
         const string MaterialsDir = "Assets/_Project/Materials/Cockpit/";
-        const string GlassPath = MaterialsDir + "Shell_Glass.mat";
+        const string GlassPath = MaterialsDir + "Finish/Finish_Glass.mat";   // cockpit finish Task 2: the shell on Finish materials
         const string ChairPrefab = "Assets/_Project/Prefabs/Cockpit/PilotChair.prefab";
         const float FloorY = 2.05f;
         static readonly Vector3 Eye = new Vector3(0f, 3.20f, -0.25f);
@@ -84,15 +84,15 @@ namespace IronLiturgy.Tests
         [Test]
         public void Shell_HasTheEightPieces()
         {
-            var shellMats = new[] { "Shell_Paint", "Shell_Steel", "Shell_Glass", "Shell_Rubber" }
-                .Select(n => AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + n + ".mat")).ToArray();
-            foreach (Material m in shellMats) Assert.IsNotNull(m, "a Shell_ material is missing");
+            var shellMats = new[] { "Finish_Paint", "Finish_Steel", "Finish_Glass", "Finish_Rubber" }
+                .Select(n => AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + "Finish/" + n + ".mat")).ToArray();
+            foreach (Material m in shellMats) Assert.IsNotNull(m, "a Finish_ material is missing");
             foreach (string p in Pieces)
             {
                 var r = Piece(p).GetComponent<MeshRenderer>();
                 Assert.IsNotNull(r, p + " renders");
                 foreach (Material m in r.sharedMaterials)
-                    Assert.Contains(m, shellMats, p + " uses " + (m == null ? "no material" : m.name) + ", not a Shell_ material");
+                    Assert.Contains(m, shellMats, p + " uses " + (m == null ? "no material" : m.name) + ", not a Finish_ material");
             }
             Transform shell = _fitting.Find("Shell");
             Assert.AreEqual(Pieces.Length, shell.childCount, "only the shell's pieces (the chair is its own model)");
