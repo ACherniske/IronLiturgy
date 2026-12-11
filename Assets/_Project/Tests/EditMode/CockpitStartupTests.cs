@@ -183,6 +183,76 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Fan_StartsAtOff()
+        {
+            // Deferred clean-up (owner 2026-12-09): the three-way switches started in the middle (FAN on LO).
+            var fan = Find<ThreeWaySwitch>("Panels/Panel_Environment/FAN");
+            Transform panel = fan.transform.parent;
+            Vector3 Label(string text) => panel.GetComponentsInChildren<TMPro.TMP_Text>(true)
+                .Where(t => t.text == text).OrderBy(t => Vector3.Distance(t.transform.position, fan.transform.position)).First().transform.position;
+            var lever = (Transform)new SerializedObject(fan).FindProperty("lever").objectReferenceValue;
+            Vector3 Tip(ThreeWay w)
+            {
+                fan.Set(w, false);
+                fan.Tick(1f);
+                return lever.TransformPoint(Vector3.up * 0.02f);
+            }
+
+            Vector3 centre = Tip(ThreeWay.Centre), down = Tip(ThreeWay.Down);
+            ThreeWay off = Vector3.Dot(down - centre, Label("OFF") - Label("HI")) > 0f ? ThreeWay.Down : ThreeWay.Up;
+            Assert.AreEqual(off, (ThreeWay)new SerializedObject(fan).FindProperty("start").intValue, "FAN starts at OFF");
+            Assert.AreEqual(ThreeWay.Centre, (ThreeWay)new SerializedObject(_shutterSwitch).FindProperty("start").intValue, "SHUTTER at AUTO");
+            Assert.AreEqual(ThreeWay.Centre, (ThreeWay)new SerializedObject(Find<ThreeWaySwitch>("Panels/Panel_Master/ANN_LT")).FindProperty("start").intValue, "ANN LT at BRT");
+        }
+
+        [Test]
+        public void Cutoffs_GatesFlushWithTheConsole_BatsStandOut()
+        {
+            // Deferred clean-up (owner 2026-12-09): LEGS' CUTOFF gates stood 8-12 mm above the console on their bushings.
+            Transform legs = _rig.Find("Panels/Panel_Legs");
+            var plate = legs.Find("Plate").GetComponent<MeshFilter>();
+            float face = legs.InverseTransformPoint(plate.transform.TransformPoint(plate.sharedMesh.bounds.max)).y;
+            foreach (string id in new[] { "CUTOFF_IDLE_L", "CUTOFF_IDLE_R" })
+            {
+                Transform kit = legs.Find(id + "/KitLeverLock");
+                var gate = kit.Find("Base").GetComponent<MeshFilter>();
+                float top = legs.InverseTransformPoint(gate.transform.TransformPoint(gate.sharedMesh.bounds.max)).y;
+                Assert.Greater(top - face, 0f, id + ": the gate's top shows (no z-fight with the plate)");
+                Assert.Less(top - face, 0.0006f, id + ": the gate flush with the console");
+                var bat = kit.Find("Bat").GetComponent<MeshFilter>();
+                float tip = float.MinValue;
+                foreach (var v in bat.sharedMesh.vertices) tip = Mathf.Max(tip, legs.InverseTransformPoint(bat.transform.TransformPoint(v)).y);
+                Assert.Greater(tip - face, 0.018f, id + ": the bat still stands out to be lifted and thrown");
+            }
+        }
+
+        [Test]
+        public void StarterLamps_LitWhileCranking()
+        {
+            // Deferred clean-up (owner 2026-12-09): the STARTER buttons' lamps never lit.
+            var lampL = Find<KitLamp>("Panels/Panel_Legs/STARTER_L");
+            var lampR = Find<KitLamp>("Panels/Panel_Legs/STARTER_R");
+            KeyOn();
+            BattOn();
+            Starters(true, false);
+            Run(0.2f);
+            Assert.AreEqual(LampMode.Off, lampL.Mode, "held before the APU runs: nothing to crank with, dark");
+            Starters(false, false);
+            ApuToRunning();
+            Starters(true, false);
+            Run(0.5f);
+            Assert.AreEqual(LampMode.On, lampL.Mode, "held, cranking: lit");
+            Assert.AreEqual(LampMode.Off, lampR.Mode, "the other starter dark");
+            Starters(false, false);
+            Run(0.1f);
+            Assert.AreEqual(LampMode.Off, lampL.Mode, "let go: out");
+            StartDrive(0);
+            Starters(true, false);
+            Run(0.2f);
+            Assert.AreEqual(LampMode.Off, lampL.Mode, "the drive running: the starter's out of it, dark");
+        }
+
+        [Test]
         public void Fitting_ColdStart_NotPowered()
         {
             _startup.PowerUp();

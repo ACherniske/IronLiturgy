@@ -56,7 +56,7 @@ namespace IronLiturgy.Mech
 
         StartupChecklist _checklist;
         bool _powered;
-        bool _litL, _litR;
+        bool _litL, _litR, _crankL, _crankR, _live;
         bool _legendsKnown;
         Drive _drive;
 
@@ -65,6 +65,8 @@ namespace IronLiturgy.Mech
 
         public StartupChecklist Checklist => _checklist ??= new StartupChecklist(false);
         public bool Powered => _powered;
+        /// <summary>The cockpit's electrics are live (the key ON and BATT on): what the fan and lamps run on.</summary>
+        public bool BusLive => _live;
 
         /// <summary>Start straight at powered (the mech's MechPower sets it from its own startPowered, before Start).</summary>
         public bool StartPowered
@@ -181,6 +183,7 @@ namespace IronLiturgy.Mech
 
         void Show(bool instant, bool live)
         {
+            _live = live;
             StartupChecklist c = Checklist;
             if (apuRpm != null) apuRpm.Target = c.ApuRpm01;
             if (driveL != null) driveL.Target = c.DriveRpm01(0);
@@ -200,6 +203,20 @@ namespace IronLiturgy.Mech
                 if (driveOffR != null) driveOffR.Mode = litR ? LampMode.On : LampMode.Off;
             }
 
+            // The STARTER buttons' lamps: lit while each cranks its drive.
+            bool crankL = c.Cranking(0), crankR = c.Cranking(1);
+            if (!_legendsKnown || crankL != _crankL)
+            {
+                _crankL = crankL;
+                Lamp(starterL, crankL);
+            }
+
+            if (!_legendsKnown || crankR != _crankR)
+            {
+                _crankR = crankR;
+                Lamp(starterR, crankR);
+            }
+
             _legendsKnown = true;
 
             bool was = _powered;
@@ -207,6 +224,12 @@ namespace IronLiturgy.Mech
             DriveShutter(instant);
             if (_powered && !was) PoweredOn?.Invoke();
             else if (!_powered && was) PoweredOff?.Invoke();
+        }
+
+        static void Lamp(Component button, bool lit)
+        {
+            var lamp = button != null ? button.GetComponent<KitLamp>() : null;
+            if (lamp != null) lamp.Mode = lit ? LampMode.On : LampMode.Off;
         }
 
         void DriveShutter(bool instant)

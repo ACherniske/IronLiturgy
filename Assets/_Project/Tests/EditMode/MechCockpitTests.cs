@@ -250,6 +250,12 @@ namespace IronLiturgy.Tests
             Assert.Less(mover.Motion.Heat.Heat, hot, "the chain pulled: the heat vented");
             Assert.Greater(mover.Motion.Heat.PurgeCooldownRemaining, 0f, "and the purge recharges");
             typeof(CoolantPurge).GetMethod("OnDisable", F).Invoke(purge, null);
+            // Deferred clean-up (owner 2026-12-09): the steam. The export cut the purge's vent (on the torso, out of
+            // the cockpit); the mech's wiring hands it back.
+            var vent = new SerializedObject(purge).FindProperty("vent").objectReferenceValue as ParticleSystem;
+            Assert.IsNotNull(vent, "a good purge vents steam");
+            Assert.AreSame(_root.transform.Find("Body/Hips/Torso/PurgeVent"), vent.transform, "the torso's purge vent");
+            Assert.IsFalse(vent.main.playOnAwake, "only on a purge");
         }
 
         [Test]

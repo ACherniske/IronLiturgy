@@ -105,6 +105,38 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Cranking_OnlyWhileTheStarterTurnsAStoppedDrive()
+        {
+            var c = new StartupChecklist(false);
+            var i = Cold;
+            i.KeyOn = i.BatteryOn = true;
+            i.StarterL = true;
+            Run(c, ref i, 0.5f);
+            Assert.IsFalse(c.Cranking(0), "no APU: no air to crank with");
+            i.StarterL = false;
+            i.ApuStartHeld = true;
+            Run(c, ref i, 8.1f);
+            i.ApuStartHeld = false;
+            i.StarterL = true;
+            Run(c, ref i, Dt);
+            Assert.IsTrue(c.Cranking(0), "held with the APU running: cranking");
+            Assert.IsFalse(c.Cranking(1), "only that leg");
+            i.CutoffIdleL = true;
+            Run(c, ref i, 4f);
+            Assert.IsFalse(c.Cranking(0), "at IDLE the starter doesn't crank (it starts, or it floods)");
+            i.CutoffIdleL = false;
+            Run(c, ref i, Dt);
+            Assert.IsTrue(c.Cranking(0), "back at CUTOFF: cranking again");
+            i.StarterL = false;
+            Run(c, ref i, Dt);
+            Assert.IsFalse(c.Cranking(0), "let go");
+            i.KeyOn = false;
+            i.StarterL = true;
+            Run(c, ref i, Dt);
+            Assert.IsFalse(c.Cranking(0), "dead");
+        }
+
+        [Test]
         public void Cutoff_TooEarly_Coughs()
         {
             var c = new StartupChecklist(false);

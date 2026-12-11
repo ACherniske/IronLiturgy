@@ -79,5 +79,35 @@ namespace IronLiturgy.Tests
             t.Tick();
             Assert.AreEqual(1f, lamp.Brightness, 1e-6f, "BRT");
         }
+        [Test]
+        public void AnnLt_Test_SweepsEveryNeedleToFull_ThenBackToItsReading()
+        {
+            // Deferred clean-up (owner 2026-12-09): the layout's "TEST lights every lamp and sweeps every needle".
+            _go = new GameObject("Cockpit");   // torn down with all under it
+            var face = new GameObject("Gauge");
+            face.transform.SetParent(_go.transform);
+            var needle = new GameObject("Needle").transform;
+            needle.SetParent(face.transform, false);
+            var gauge = face.AddComponent<NeedleGauge>();
+            gauge.Bind(needle, null, 240f, 0.8f);
+            gauge.Target = 0.2f;
+            for (int k = 0; k < 300; k++) gauge.Tick(1f / 72f);
+            Assert.AreEqual(0.2f, gauge.Reading, 0.01f, "set-up: reading 0.2");
+            var sw = new GameObject("ANN_LT").AddComponent<ThreeWaySwitch>();
+            sw.transform.SetParent(_go.transform);
+            var t = _go.AddComponent<LampTest>();
+            t.Bind(sw, _go.transform);   // as the builders bind it: everything under the cockpit
+
+            sw.Set(ThreeWay.Down);
+            t.Tick();
+            for (int k = 0; k < 300; k++) gauge.Tick(1f / 72f);
+            Assert.AreEqual(1f, gauge.Reading, 0.01f, "TEST: the needle swept to full scale");
+            Assert.AreEqual(0.2f, gauge.Target, 1e-6f, "its owner's reading kept");
+            gauge.Target = 0.3f;   // the owner still writes it
+            sw.Set(ThreeWay.Centre);
+            t.Tick();
+            for (int k = 0; k < 300; k++) gauge.Tick(1f / 72f);
+            Assert.AreEqual(0.3f, gauge.Reading, 0.01f, "released: back to the owner's reading");
+        }
     }
 }

@@ -37,6 +37,7 @@ namespace IronLiturgy.Core
         bool _runL, _runR;
         bool _cutoffWasL, _cutoffWasR;
         int _coughsL, _coughsR;
+        bool _crankL, _crankR;
 
         public StartupChecklist(bool startPowered)
         {
@@ -50,6 +51,9 @@ namespace IronLiturgy.Core
         public bool ApuRunning => _apuRunning;
         public float DriveRpm01(int leg) => leg == 0 ? _rpmL : _rpmR;
         public bool DriveRunning(int leg) => leg == 0 ? _runL : _runR;
+        /// <summary>The leg's starter is turning its stopped drive this tick (held, the APU running, the CUTOFF at
+        /// CUTOFF): what its STARTER lamp shows.</summary>
+        public bool Cranking(int leg) => leg == 0 ? _crankL : _crankR;
         public int Coughs(int leg) => leg == 0 ? _coughsL : _coughsR;
 
         /// <summary>Everything cold: needles at zero, nothing running, the coughs forgotten.</summary>
@@ -59,6 +63,7 @@ namespace IronLiturgy.Core
             _apuRunning = _runL = _runR = false;
             _cutoffWasL = _cutoffWasR = false;
             _coughsL = _coughsR = 0;
+            _crankL = _crankR = false;
             Step = StartStep.Key;
         }
 
@@ -88,8 +93,8 @@ namespace IronLiturgy.Core
             else _apuRpm = Down(_apuRpm, dt);
 
             // The drives.
-            Leg(dt, live && _apuRunning, i.StarterL, i.CutoffIdleL, ref _rpmL, ref _runL, ref _cutoffWasL, ref _coughsL);
-            Leg(dt, live && _apuRunning, i.StarterR, i.CutoffIdleR, ref _rpmR, ref _runR, ref _cutoffWasR, ref _coughsR);
+            _crankL = Leg(dt, live && _apuRunning, i.StarterL, i.CutoffIdleL, ref _rpmL, ref _runL, ref _cutoffWasL, ref _coughsL);
+            _crankR = Leg(dt, live && _apuRunning, i.StarterR, i.CutoffIdleR, ref _rpmR, ref _runR, ref _cutoffWasR, ref _coughsR);
 
             Step = !i.KeyOn ? StartStep.Key
                 : !i.BatteryOn ? StartStep.Battery
@@ -99,7 +104,8 @@ namespace IronLiturgy.Core
                 : StartStep.Powered;
         }
 
-        static void Leg(float dt, bool ready, bool starter, bool cutoffIdle, ref float rpm, ref bool running, ref bool cutoffWas, ref int coughs)
+        // One leg's tick; true while its starter cranks it.
+        static bool Leg(float dt, bool ready, bool starter, bool cutoffIdle, ref float rpm, ref bool running, ref bool cutoffWas, ref int coughs)
         {
             bool toIdle = cutoffIdle && !cutoffWas;
             cutoffWas = cutoffIdle;
@@ -107,7 +113,7 @@ namespace IronLiturgy.Core
             if (running)
             {
                 rpm = Up(rpm, dt / DriveSeconds);
-                return;
+                return false;
             }
             if (ready && toIdle)
             {
@@ -115,12 +121,18 @@ namespace IronLiturgy.Core
                 {
                     running = true;
                     rpm = Up(rpm, dt / DriveSeconds);
-                    return;
+                    return false;
                 }
                 coughs++;
             }
-            if (ready && starter && !cutoffIdle) rpm = Up(rpm, dt / DriveSeconds);
-            else rpm = Down(rpm, dt);
+            if (ready && starter && !cutoffIdle)
+            {
+                rpm = Up(rpm, dt / DriveSeconds);
+                return true;
+            }
+
+            rpm = Down(rpm, dt);
+            return false;
         }
 
         static float Up(float rpm, float step) => Math.Min(1f, rpm + step);

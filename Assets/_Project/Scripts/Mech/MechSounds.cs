@@ -93,6 +93,34 @@ namespace IronLiturgy.Mech
             });
         }
 
+        /// <summary>The cockpit fan running: a soft motor hum under moving air, a 2 s loop (its tones whole cycles in it,
+        /// its ends faded into each other). The fan sets its pitch and volume by its speed.</summary>
+        public static AudioClip FanWhirr(int seed = 31)
+        {
+            const float length = 2f;
+            int n = (int)(length * Rate);
+            var rng = new System.Random(seed);
+            const int Fade = Rate / 10;
+            var air = new float[n + Fade];   // a fade's worth run on past the end
+            float lp = 0f;
+            for (int k = 0; k < air.Length; k++)
+            {
+                lp += 0.06f * ((float)(rng.NextDouble() * 2.0 - 1.0) - lp);
+                air[k] = lp;
+            }
+
+            return Build("FanWhirr", length, t =>
+            {
+                int k = Mathf.Min((int)(t * Rate), n - 1);
+                float a = air[k];
+                // The loop's seam: the start fades in from the run past the end, which follows straight on from the
+                // last sample (review 2026-12-11: the tail faded toward the wrong sample, a click every loop).
+                if (k < Fade) a = Mathf.Lerp(air[n + k], a, k / (float)Fade);
+                float hum = 0.5f * Mathf.Sin(2f * Mathf.PI * 110f * t) + 0.2f * Mathf.Sin(2f * Mathf.PI * 220f * t);
+                return 0.6f * a * 4f + 0.25f * hum;
+            });
+        }
+
         /// <summary>Refused dash: a harsh, stuttering overheat buzz.</summary>
         public static AudioClip OverheatBuzz()
         {

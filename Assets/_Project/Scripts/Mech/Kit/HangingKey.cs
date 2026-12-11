@@ -17,9 +17,11 @@ namespace IronLiturgy.Mech
     /// rest, so its faces stay as they were made. Each keeps its far end <see cref="Clearance"/> off the panel (this
     /// transform's XZ plane). A move of more than <see cref="TeleportDistance"/> in a frame (a load, a respawn)
     /// starts it again at rest.
-    /// The cockpit's key is also the master key (cockpit move plan, Task 5): a key that is a grab item leaves the ring's
-    /// swing when grabbed (<see cref="Release"/>; the ring and the tag keep hanging) and hangs again when it comes home
-    /// (its <see cref="LooseItem.ReturnedHome"/>, or <see cref="Rehang"/>).
+    /// The cockpit's key is also the master key (cockpit move plan, Task 5): a key that is a grab item takes the ring and
+    /// the tag with it when grabbed (<see cref="Release"/>; owner 2026-12-09: one group): the ring then hangs from the
+    /// key's bow (the ring's key point at the key's pivot) and the tag from the ring, wherever the key is (a hand, the
+    /// keyhole); all hang on the hook again when the key comes home (its <see cref="LooseItem.ReturnedHome"/>, or
+    /// <see cref="Rehang"/>).
     /// </summary>
     public class HangingKey : MonoBehaviour
     {
@@ -70,6 +72,7 @@ namespace IronLiturgy.Mech
         Vector3 _side;     // in the key's space: the side of its plane the tag hangs
         Vector3 _offset;   // tagCentre's X and Z: held off its hang line
         Vector3 _lastHook;
+        Vector3 _lastKey;
         bool _ready;
         bool _released;
         Transform _keyParent;
@@ -109,11 +112,30 @@ namespace IronLiturgy.Mech
 
         void OnDestroy() => Unhook();
 
-        /// <summary>The key leaves the ring (a hand took it): the ring and the tag keep hanging; the key is left alone.</summary>
+        void OnEnable() => Application.onBeforeRender += FollowKey;
+
+        void OnDisable() => Application.onBeforeRender -= FollowKey;
+
+        /// <summary>Off the hook, the ring and tag catch up with the key's last move: XRI moves a held key once more just
+        /// before render, after <see cref="Tick"/> posed them (review 2026-12-11). Only their pose: the next tick swings
+        /// on from where the key is then.</summary>
+        [BeforeRenderOrder(UnityEngine.XR.Interaction.Toolkit.XRInteractionUpdateOrder.k_BeforeRenderOrder + 1)]
+        public void FollowKey()
+        {
+            if (!_released || key == null) return;
+            Vector3 moved = key.position - _lastKey;
+            if (moved.sqrMagnitude < 1e-12f || moved.sqrMagnitude > TeleportDistance * TeleportDistance) return;
+            ring.position += moved;
+            streamer.position += moved;
+        }
+
+        /// <summary>The key leaves the hook (a hand took it): the ring and the tag come with it, hanging from its bow;
+        /// the key itself is left to whatever holds it.</summary>
         public void Release()
         {
             Init();
             _released = true;
+            if (_ready) HangFromKey();
         }
 
         /// <summary>The key hangs on the ring again: back under the hook, at rest on its ring point.</summary>
@@ -124,10 +146,29 @@ namespace IronLiturgy.Mech
             _released = false;
             if (key.parent != _keyParent) key.SetParent(_keyParent, true);
             key.localRotation = keyRest;
-            Vector3 pivot = ring.TransformPoint(keyOnRing);
-            Vector3 dir = Along(key) * keyRest * Vector3.up;
-            _key.Place(pivot, pivot + dir * keyLength);
-            Pose(key, keyRest, dir, pivot);
+            AtRest();   // the ring back on the hook, the key and the tag on the ring
+        }
+
+        // The ring hung straight down from the key's bow, the tag straight down from the ring.
+        void HangFromKey()
+        {
+            Vector3 at = key.position, down = Physics.gravity.sqrMagnitude > 0f ? Physics.gravity.normalized : Vector3.down;
+            _ring.Place(at, at + down * ringLength);
+            PoseFromKey(down, at);
+            Vector3 tagPivot = ring.TransformPoint(tagOnRing);
+            _tag.Place(tagPivot, tagPivot + down * tagCentre.y);
+            Pose(streamer, tagRest, down, tagPivot);
+            _lastKey = at;
+        }
+
+        // The ring hanging from the key: turned the least way so its hang line runs from its key point the other way
+        // (its -Y along dir), then moved so its key point is on the key's pivot.
+        void PoseFromKey(Vector3 dir, Vector3 at)
+        {
+            if (dir.sqrMagnitude < 1e-12f) return;
+            Quaternion rest = Along(ring) * ringRest;
+            ring.rotation = Quaternion.FromToRotation(rest * Vector3.down, dir) * rest;
+            ring.position += at - ring.TransformPoint(keyOnRing);
         }
 
         void OnKeyGrabbed(SelectEnterEventArgs _) => Release();
@@ -210,8 +251,16 @@ namespace IronLiturgy.Mech
         Quaternion Along(Transform t) => t.parent != null ? t.parent.rotation : Quaternion.identity;
 
         // All hanging as authored, from where the hook is now.
+        const float Free = -1e6f;   // a clearance no plane asks for: off the hook, nothing to keep off
+
         void AtRest()
         {
+            if (_released)
+            {
+                HangFromKey();
+                return;
+            }
+
             Vector3 hook = Hook();
             Vector3 dir = Along(ring) * ringRest * Vector3.up;
             _ring.Place(hook, hook + dir * ringLength);
@@ -242,6 +291,31 @@ namespace IronLiturgy.Mech
             Init();
             if (!_ready || !(dt > 0f)) return;
             Vector3 hook = Hook();
+            Vector3 g = Physics.gravity;
+            if (_released)
+            {
+                // Off the hook: the ring swings from the key's bow, the tag from the ring; nothing near a panel, and no
+                // hand knocks them (the holding hand is round them).
+                Vector3 at = key.position;
+                if ((at - _lastKey).sqrMagnitude > TeleportDistance * TeleportDistance)
+                {
+                    HangFromKey();
+                    return;
+                }
+
+                // The air is the cabin's: it moves with the hook's frame, not the hand (review 2026-12-11).
+                Vector3 cabin = hook - _lastHook;
+                _lastKey = at;
+                _ring.Step(at, g, dt, at, Vector3.up, Free, cabin);
+                PoseFromKey(_ring.Position - at, at);
+                Vector3 pivotOff = ring.TransformPoint(tagOnRing);
+                _tag.Step(pivotOff, g, dt, pivotOff, Vector3.up, Free, cabin);
+                Pose(streamer, tagRest, _tag.Position - pivotOff, pivotOff);
+                _lastHook = hook;
+                _handFresh[0] = _handFresh[1] = false;
+                return;
+            }
+
             if ((hook - _lastHook).sqrMagnitude > TeleportDistance * TeleportDistance)
             {
                 AtRest();
@@ -253,7 +327,6 @@ namespace IronLiturgy.Mech
             Vector3 plane = transform.position, normal = transform.up;
             float k = Mathf.Abs(transform.lossyScale.y);
             float clear = Clearance * (k > 1e-6f ? k : 1f);
-            Vector3 g = Physics.gravity;
 
             _ring.Step(hook, g, dt, plane, normal, AtCentre(hook, plane, normal, clear, ringLength, ringReach), air);
             Pose(ring, ringRest, _ring.Position - hook, hook);

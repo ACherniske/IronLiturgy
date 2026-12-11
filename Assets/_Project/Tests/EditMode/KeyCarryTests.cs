@@ -15,7 +15,7 @@ namespace IronLiturgy.Tests
 {
     /// <summary>
     /// The master key, carried (cockpit move design 5, Phase 2, owner ruling "Carry"): it starts on its hook on BREAKERS,
-    /// is grabbed off it (the ring and the tag keep hanging), pushed into POWER's keyhole (which takes only it), turned
+    /// is grabbed off it (the ring and the tag come with it, hanging from the key), pushed into POWER's keyhole (which takes only it), turned
     /// ON, and pulled out only at OFF. Dropped below the floor it comes back to its hook; Cold Start hangs it back too.
     /// Each test runs on a copy of the fitting (in the test runner's own scene), so the fitting itself is never changed.
     /// </summary>
@@ -115,18 +115,84 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
-        public void Key_GrabbedOffTheHook_RingStaysHanging()
+        public void Key_GrabbedOffTheHook_RingAndTagComeWithIt()
         {
             Hang(0.1f);
             Grabbed();
             Assert.IsFalse(_hook.KeyOnHook, "grabbed: off the hook");
-            Vector3 carried = _hook.transform.position + _hook.transform.right * 0.3f;
-            _key.transform.position = carried;
-            Hang(1f);
-            Assert.Less(Vector3.Distance(_key.transform.position, carried), 1e-5f, "the hook no longer moves the key");
-            Assert.AreEqual(_hook.transform.Find("KitKeyHook"), Ring.parent, "the ring stays on the hook");
-            Assert.Less(Vector3.Angle(Tag.up, Physics.gravity), 15f, "the tag still hangs");
-            Assert.Less(Vector3.Angle(Ring.up, Physics.gravity), 25f, "and the ring");
+            Vector3 TagPoint() => Ring.TransformPoint(new SerializedObject(_hook).FindProperty("tagOnRing").vector3Value);
+            foreach (var carried in new[] { _hook.transform.position + _hook.transform.right * 0.3f, _hook.transform.position + Vector3.down * 0.4f })
+            {
+                Vector3 from = _key.transform.position;
+                for (int f = 1; f <= 60; f++)   // carried at a hand's pace (a jump would start it again at rest)
+                {
+                    _key.transform.position = Vector3.Lerp(from, carried, f / 60f);
+                    _hook.Tick(Dt);
+                }
+
+                Hang(1.5f);
+                Assert.Less(Vector3.Distance(_key.transform.position, carried), 1e-5f, "the hand has the key, not the hook");
+                Assert.Less(Vector3.Distance(RingPoint, _key.transform.position), 0.0005f, "the ring runs through the key's bow (owner, 2026-12-09: one group)");
+                Assert.Less(Vector3.Distance(Tag.position, TagPoint()), 0.0005f, "the tag hangs on the ring");
+                Assert.Less(Vector3.Angle(Tag.up, Physics.gravity), 15f, "the tag hangs down from it");
+                Assert.Less(Vector3.Angle(-Ring.up, Physics.gravity), 25f, "the ring hangs down from the key");
+            }
+        }
+
+        [Test]
+        public void Key_SweptSideways_TheTagTrailsInTheStillCabin()
+        {
+            // Review 2026-12-11: the hand's own move went in as the cabin's air, so the tag was dragged along with it.
+            Hang(0.1f);
+            Grabbed();
+            Hang(1.5f);
+            Vector3 side = _hook.transform.right;
+            Vector3 from = _key.transform.position;
+            Vector3 centre = new SerializedObject(_hook).FindProperty("tagCentre").vector3Value;
+            float trail = 0f;
+            for (int f = 1; f <= 72; f++)   // a steady carry: half a metre in a second
+            {
+                _key.transform.position = from + side * (0.5f * f / 72f);
+                _hook.Tick(Dt);
+                if (f > 54) trail += Vector3.Dot(_key.transform.position - Tag.TransformPoint(centre), side) / 18f;
+            }
+
+            Assert.Greater(trail, 0.01f, "still leaning back behind the hand at the end, the air still (it hangs straight once the hand stops)");
+        }
+
+        [Test]
+        public void Key_MovedAgainBeforeRender_RingAndTagStillOnIt()
+        {
+            // Review 2026-12-11: XRI moves a held key once more just before render, after the ring was posed.
+            Hang(0.1f);
+            Grabbed();
+            Hang(1.5f);
+            Vector3 tagOnRing = new SerializedObject(_hook).FindProperty("tagOnRing").vector3Value;
+            _key.transform.position += new Vector3(0.02f, -0.01f, 0.015f);
+            _hook.FollowKey();
+            Assert.Less(Vector3.Distance(RingPoint, _key.transform.position), 0.0005f, "the ring through the bow where it is now");
+            Assert.Less(Vector3.Distance(Tag.position, Ring.TransformPoint(tagOnRing)), 0.0005f, "the tag on the ring");
+        }
+
+        [Test]
+        public void Key_HeldByItsBow_BladeForward_SeatedAsBefore()
+        {
+            Transform grip = _key.attachTransform;
+            Assert.IsNotNull(grip, "a grip point (owner, headset 2026-12-09: the key faced the wrong way in the hand)");
+            Assert.AreEqual(_key.transform, grip.parent, "on the key");
+            Assert.IsFalse(_key.useDynamicAttach, "the hand takes it by the grip, not as it hung");
+            Assert.Less(Vector3.Angle(grip.forward, _key.transform.up), 1f, "the blade points along the hand's forward");
+            Assert.Less(Vector3.Angle(grip.up, _key.transform.right), 1f, "its flat faces up, pinched between thumb and finger");
+            Assert.Less(grip.localPosition.y, 0.008f, "held by the bow");
+            var socket = (XRSocketInteractor)new SerializedObject(_switch).FindProperty("socket").objectReferenceValue;
+            var seat = (Transform)new SerializedObject(_switch).FindProperty("seat").objectReferenceValue;
+            Transform at = socket.attachTransform;
+            Assert.AreEqual(seat, at.parent, "the socket's attach on the seat");
+            // The socket puts the key's grip on its attach: the key's own pose is then the seat's, as KeySwitch holds it.
+            Quaternion keyRot = at.rotation * Quaternion.Inverse(grip.localRotation);
+            Vector3 keyPos = at.position - keyRot * Vector3.Scale(grip.localPosition, _key.transform.lossyScale);
+            Assert.Less(Vector3.Distance(keyPos, seat.position), 0.0005f, "seated where it was");
+            Assert.Less(Quaternion.Angle(keyRot, seat.rotation), 1f, "turned as it was");
         }
 
         [Test]
