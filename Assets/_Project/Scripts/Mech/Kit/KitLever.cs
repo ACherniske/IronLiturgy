@@ -104,6 +104,14 @@ namespace IronLiturgy.Mech
         }
 
         /// <summary>Lets go of a <see cref="Drive"/>: it settles to its stop as after a hand.</summary>
+        // A sprung lever goes home: the gate rule is told it is there now (else, let go from behind the gate, it still
+        // holds the lever behind it and the next grab snaps the lever back there: phase review).
+        float SpringHome()
+        {
+            _rule.Release(start);
+            return start;
+        }
+
         public void EndDrive()
         {
             if (!_driven) return;
@@ -111,7 +119,7 @@ namespace IronLiturgy.Mech
             if (_holder >= 0) return;
             _rise = 0f;
             int before = _rule.Current;
-            _settleTo = springBack ? start : _rule.Release(_value);
+            _settleTo = springBack ? SpringHome() : _rule.Release(_value);
             if (_rule.Current != before) Changed(Hand.Left, false);
             Pose();
         }
@@ -220,7 +228,7 @@ namespace IronLiturgy.Mech
             _holder = -1;
             _rise = 0f;
             int before = _rule.Current;
-            _settleTo = springBack ? start : _rule.Release(_value);
+            _settleTo = springBack ? SpringHome() : _rule.Release(_value);
             if (_rule.Current != before) Changed(hand, false);
             Pose();
         }

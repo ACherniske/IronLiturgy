@@ -76,6 +76,7 @@ namespace IronLiturgy.Tests
             _lever = leverGo.AddComponent<KitLever>();
             SetField(_lever, "bandEdges", new[] { 0f, 0.9f });
             SetField(_lever, "gateEdge", 0.01f);
+            SetField(_lever, "gateBack", true);                    // never latches: free forward from the end stop
             SetField(_lever, "springBack", true);
             _lever.Bind(arm, 30f, 1f);                              // rests forward; pulled toward the pilot to 0
             _feed = mechGo.AddComponent<FeedMechanism>();
@@ -476,6 +477,67 @@ namespace IronLiturgy.Tests
             Assert.IsFalse(mouth.activeSelf, "hidden while seated");
             _feed.OnBoxLost(_a);
             Assert.IsTrue(mouth.activeSelf, "taken out full: shown again");
+        }
+
+        [Test]
+        public void DumpedFull_TheCansMouthRoundShowsAgain()
+        {
+            // Phase review: a dumped full box went home to the rack with its mouth round still hidden.
+            var mouth = Make("MouthRound", _a.transform);
+            typeof(AmmoBox).GetField("mouthRound", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(_a, mouth);
+            _a.Rounds = 12;
+            Ritual(_a);
+            _feed.OnLidChanged(false);
+            DumpWithLever();
+            Assert.AreEqual(1, _kicked);
+            Assert.IsTrue(mouth.activeSelf, "out of the feed: its own round shows");
+        }
+
+        [Test]
+        public void Lever_PulledThroughTwice_FollowsTheHandEachTime()
+        {
+            // Phase review: let go from the end stop, the sprung lever's gate rule still thought it sat behind the gate,
+            // and the next grab snapped it to a full pull (dumping whatever box was seated). Checked on the gate that
+            // showed it (forward gate, gateBack off): KitLever tells the rule it is home whatever the gate.
+            SetField(_lever, "gateBack", false);
+            _lever.Bind(_lever.transform.Find("Arm"), 30f, 1f);
+            Pull(1f);
+            Run(0.3f);
+            _lever.EndDrive();
+            Run(1f);
+            Assert.AreEqual(1f, _lever.Normalized, 1e-3f, "home");
+            Pull(0.1f);
+            Assert.AreEqual(0.9f, _lever.Normalized, 1e-3f, "the second pull follows the hand");
+        }
+
+        [Test]
+        public void LeverHeldThrough_TheNextBoxStays_UntilPulledAgain()
+        {
+            // Phase review: a lever still held past the tip point dumped the next box seated, too.
+            EmptyAndOpen();
+            Pull(1f);
+            Run(1f);                                                 // the first box out; the lever still held
+            Assert.AreEqual(1, _kicked);
+            _b.Rounds = 20;
+            _feed.OnBoxSeated(_b);
+            Assert.AreSame(_b, _feed.Mounted);
+            Run(0.5f);
+            Assert.AreSame(_b, _feed.Mounted, "held through: not dumped");
+            Assert.AreEqual(1, _kicked);
+            Pull(0.5f);                                              // eased back short of the tip point
+            Run(0.1f);
+            Pull(1f);                                                // and pulled through again
+            Run(1f);
+            Assert.AreEqual(2, _kicked, "a fresh pull dumps it");
+        }
+
+        [Test]
+        public void FlapShutSecondsZero_FlapStillShuts()
+        {
+            SetField(_feed, "flapShutSeconds", 0f);
+            EmptyAndOpen();
+            DumpWithLever();
+            Assert.Less(FlapAngle, 0.5f);
         }
     }
 }

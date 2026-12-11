@@ -76,6 +76,7 @@ namespace IronLiturgy.Mech
         float _flapAt;                    // where along the way the flap stands, 0..1
         float _flapShut = -1f;            // seconds left of the flap's swing shut
         float _flapAngle;
+        bool _heldThrough;                // the lever still past the tip point since the last dump: no dump until eased back
         Vector3 _fromPos, _toPos;         // the way out, in the feed's frame (the mech walks under it)
         Quaternion _fromRot, _toRot;
 
@@ -97,6 +98,8 @@ namespace IronLiturgy.Mech
         /// <summary>A dumped box is on its way down the bed and out.</summary>
         public bool Dumping => _sliding != null;
 
+        float ShutTime => Mathf.Max(flapShutSeconds, 0.02f);   // never 0: the flap's swing shut must run to slap
+
         float Pull => tipLever != null ? 1f - tipLever.Normalized : 0f;
 
         /// <summary>One frame (Update calls it): the reload clock, the bed, the dump and the flap. A paused frame does nothing.</summary>
@@ -110,18 +113,19 @@ namespace IronLiturgy.Mech
 
             _clock.Tick(dt);
             float pull = Pull;
+            if (pull < tipPoint) _heldThrough = false;
             if (_sliding != null)
             {
                 Slide(dt);
             }
-            else if (pull >= tipPoint && _feed.CanDump)
+            else if (pull >= tipPoint && _feed.CanDump && !_heldThrough)
             {
                 StartDump(pull);
             }
             else if (_flapShut > 0f)
             {
                 _flapShut = Mathf.Max(0f, _flapShut - dt);
-                _flapAngle = flapOpen * _flapShut / flapShutSeconds;
+                _flapAngle = flapOpen * _flapShut / ShutTime;
                 if (_flapShut == 0f)
                 {
                     sfx.PlayOneShot(_slam, 0.5f);   // the flap slaps shut
@@ -146,7 +150,7 @@ namespace IronLiturgy.Mech
                 }
                 else if (_flapAngle > 0f)
                 {
-                    _flapShut = flapShutSeconds * Mathf.Clamp01(_flapAngle / flapOpen);
+                    _flapShut = ShutTime * Mathf.Clamp01(_flapAngle / flapOpen);
                 }
             }
             if (flap != null) flap.localRotation = _flapRest * Quaternion.AngleAxis(_flapAngle, flapAxis);
@@ -173,6 +177,7 @@ namespace IronLiturgy.Mech
             Mounted = null;
             _feed.Dump();
             _bedHold = tipAngle * pull;
+            _heldThrough = true;
             _clock.Started();
             sfx.PlayOneShot(_dull);   // the bed's clunk at the tip
             if (haptics != null) haptics.Pulse(Hand.Right, 0.5f, 0.08f);   // the lever is on the right console
@@ -181,6 +186,7 @@ namespace IronLiturgy.Mech
                 return;
             }
 
+            box.SetFeeding(false);   // out of the feed: its own mouth round shows again
             box.Item.Grab.interactionLayers = InteractionLayerMask.GetMask("Default", "AmmoBox");
             _releasing = true;
             try
@@ -245,7 +251,7 @@ namespace IronLiturgy.Mech
             }
 
             _sliding = null;
-            _flapShut = flapShutSeconds;
+            _flapShut = ShutTime;
             sfx.PlayOneShot(_kick);
             BoxKicked?.Invoke();
         }
