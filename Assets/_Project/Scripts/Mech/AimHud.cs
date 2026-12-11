@@ -122,6 +122,7 @@ namespace IronLiturgy.Mech
         BootLines _boot;
         float _holdLeft;
         int _shownBootLines = -1;
+        bool _started;
         AudioSource _bootSound;
         AudioClip _bootTick;
 
@@ -135,6 +136,13 @@ namespace IronLiturgy.Mech
             {
                 power.PoweredOn += OnPoweredOn;
                 power.PoweredOff += OnPoweredOff;
+                // Switched back on (AVIONICS shows and hides the projection it sits on): catch up with a power-on or
+                // -off it missed while off (owner, headset 2026-12-11: no reticles when AVIONICS went on after power).
+                if (_started && power.Powered != (_state != HudPower.Off))
+                {
+                    if (power.Powered) OnPoweredOn();
+                    else OnPoweredOff();
+                }
             }
         }
 
@@ -249,6 +257,7 @@ namespace IronLiturgy.Mech
             ShowParts(powered);
             if (bootText != null) bootText.gameObject.SetActive(false);
             _readyColour = ammoText != null ? ammoText.color : Color.white;
+            _started = true;
         }
 
         void LateUpdate()

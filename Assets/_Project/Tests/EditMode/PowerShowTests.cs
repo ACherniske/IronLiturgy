@@ -160,6 +160,26 @@ namespace IronLiturgy.Tests
         }
 
         [Test]
+        public void Hud_PoweredWhileAvionicsOff_BootsWhenAvionicsComesOn()
+        {
+            // Owner, headset 2026-12-11: the reticles never showed when AVIONICS went on after the power (AVIONICS hides
+            // the projection the HUD sits on, so it missed the power-on).
+            var hud = Hud(out MechPower power, out GameObject[] parts, out Component boot);
+            Call(hud, "OnDisable");            // AVIONICS off
+            PowerOn(power);
+            Call(hud, "OnEnable");             // AVIONICS on
+            for (int i = 0; i < 12; i++) hud.StepPower(0.35f);
+            Assert.IsTrue(hud.HudUp, "up once AVIONICS is on");
+            Assert.AreEqual(parts.Length, Shown(parts), "the reticles and boxes with it");
+            Call(hud, "OnDisable");            // AVIONICS off
+            power.ColdStart();
+            Call(hud, "OnEnable");             // AVIONICS on, the mech dead
+            Assert.IsFalse(hud.HudUp, "dead: down");
+            Assert.AreEqual(0, Shown(parts), "nothing on the canopy");
+            Call(hud, "OnDisable");
+        }
+
+        [Test]
         public void Hud_CutMidBoot_BootsAgainWithEveryTick()
         {
             var hud = Hud(out MechPower power, out GameObject[] parts, out Component boot);
