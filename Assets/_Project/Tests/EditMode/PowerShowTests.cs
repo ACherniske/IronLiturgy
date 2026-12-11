@@ -29,9 +29,8 @@ namespace IronLiturgy.Tests
 
         static void PowerOn(MechPower p)
         {
-            p.Sequence.SeatCell();
-            for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
-            p.Refresh();
+            p.Init();
+            p.PowerUp();
         }
 
         MechPower Power(bool startPowered)
@@ -56,12 +55,12 @@ namespace IronLiturgy.Tests
             int on = 0, off = 0;
             p.PoweredOn += () => on++;
             p.PoweredOff += () => off++;
-            p.Refresh();
-            p.Refresh();
-            p.Refresh();
-            Assert.AreEqual(1, on, "once, however many frames");
+            typeof(MechPower).GetMethod("Start", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(p, null);
+            p.PowerUp();
+            p.PowerUp();
+            Assert.AreEqual(1, on, "once: announced on the first frame, a power-up of a powered mech says nothing");
             p.ColdStart();
-            p.Refresh();
+            p.ColdStart();
             Assert.AreEqual(1, off);
             Assert.AreEqual(1, on, "no PoweredOn while dead");
             Assert.IsFalse(p.Powered);
@@ -157,6 +156,26 @@ namespace IronLiturgy.Tests
             Assert.IsTrue(hud.HudUp, "the HUD is up");
             Assert.IsFalse(boot.gameObject.activeSelf);
             Assert.AreEqual(parts.Length, Shown(parts));
+            Call(hud, "OnDisable");
+        }
+
+        [Test]
+        public void Hud_PoweredWhileAvionicsOff_BootsWhenAvionicsComesOn()
+        {
+            // Owner, headset 2026-12-11: the reticles never showed when AVIONICS went on after the power (AVIONICS hides
+            // the projection the HUD sits on, so it missed the power-on).
+            var hud = Hud(out MechPower power, out GameObject[] parts, out Component boot);
+            Call(hud, "OnDisable");            // AVIONICS off
+            PowerOn(power);
+            Call(hud, "OnEnable");             // AVIONICS on
+            for (int i = 0; i < 12; i++) hud.StepPower(0.35f);
+            Assert.IsTrue(hud.HudUp, "up once AVIONICS is on");
+            Assert.AreEqual(parts.Length, Shown(parts), "the reticles and boxes with it");
+            Call(hud, "OnDisable");            // AVIONICS off
+            power.ColdStart();
+            Call(hud, "OnEnable");             // AVIONICS on, the mech dead
+            Assert.IsFalse(hud.HudUp, "dead: down");
+            Assert.AreEqual(0, Shown(parts), "nothing on the canopy");
             Call(hud, "OnDisable");
         }
 

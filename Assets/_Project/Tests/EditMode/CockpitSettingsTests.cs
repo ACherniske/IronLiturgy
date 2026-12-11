@@ -203,7 +203,10 @@ namespace IronLiturgy.Tests
             m.Step(SettingId.Sway, -1);
             Assert.AreEqual(0.9f, _gait.Sway, 1e-5f, "SWAY");
             m.Step(SettingId.Shake, -1);
-            Assert.AreEqual(0.9f, _gait.Shake, 1e-5f, "SHAKE");
+            Assert.AreEqual(0.4f, _gait.Shake, 1e-5f, "SHAKE (from its 50 % default)");
+            Assert.IsTrue(_gait.RideJolt, "RIDE JOLT on by default");
+            m.Step(SettingId.RideJolt, -1);
+            Assert.IsFalse(_gait.RideJolt, "RIDE JOLT off");
             m.Step(SettingId.Vignette, 1);
             Assert.AreEqual(VignetteLevel.Low, _vignette.Level, "VIGNETTE LOW");
             m.Step(SettingId.Vignette, 1);

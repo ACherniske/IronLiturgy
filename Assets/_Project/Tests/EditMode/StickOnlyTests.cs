@@ -65,9 +65,8 @@ namespace IronLiturgy.Tests
             aim.Init();
             var p = mech.GetComponent<MechPower>();
             p.Init();
-            p.Sequence.SeatCell();
-            for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
-            p.Refresh();
+            p.Init();
+            p.PowerUp();
             Assert.IsTrue(p.Powered);
             return mech;
         }

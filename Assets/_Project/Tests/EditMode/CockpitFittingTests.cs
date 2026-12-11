@@ -214,16 +214,18 @@ namespace IronLiturgy.Tests
             Transform views = _fitting.Find("Views");   // cockpit move plan Phase 1: the old cockpit's parts, moved in on purpose
             Transform ammo = _fitting.Find("Ammo");     // cockpit move plan Task 2: the ammo rack and feed
             Transform shutter = _fitting.Find("Shutter");   // cockpit move plan Task 3: the front window's shutter
+            Transform cabin = _fitting.Find("CabinVolume");   // cockpit move plan Task 5: the cabin the dropped key stays in
             bool Home(Component c) =>
                 c.transform.IsChildOf(chair) || (strip != null && c.transform.IsChildOf(strip)) || (flip != null && c.transform.IsChildOf(flip))
                 || (views != null && c.transform.IsChildOf(views)) || (ammo != null && c.transform.IsChildOf(ammo))
-                || (shutter != null && c.transform.IsChildOf(shutter)) || OnAPanel(c);
+                || (shutter != null && c.transform.IsChildOf(shutter)) || (cabin != null && c.transform.IsChildOf(cabin)) || OnAPanel(c);
             string[] Stray<T>() where T : Component =>
                 All<T>().Where(c => c != null && !Home(c)).Select(c => typeof(T).Name + " on " + c.name).ToArray();
             Assert.IsEmpty(Stray<XRBaseInteractable>(), "interactables");
             Assert.IsEmpty(Stray<PokeSwitch>(), "poke switches");
             Assert.IsEmpty(Stray<KitPart>(), "kit parts");
-            var allowed = new[] { typeof(PilotSeat), typeof(Fingertips) };
+            var allowed = new[] { typeof(PilotSeat), typeof(Fingertips), typeof(CockpitStartup),   // cockpit move plan Task 6: the start-up, on Fitting
+                                  typeof(CockpitHands), typeof(CockpitFan) };   // deferred clean-up (owner 2026-12-09): the hands' pick, on Fitting; the cab fan on the dash
             var mech = All<MonoBehaviour>()
                 .Where(c => c != null && c.GetType().Namespace == "IronLiturgy.Mech" && !allowed.Contains(c.GetType()) && !Home(c))
                 .Select(c => c.GetType().Name + " on " + c.name).ToArray();

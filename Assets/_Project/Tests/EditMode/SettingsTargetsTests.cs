@@ -45,9 +45,8 @@ namespace IronLiturgy.Tests
 
         static void PowerOn(MechPower p)
         {
-            p.Sequence.SeatCell();
-            for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
-            p.Refresh();
+            p.Init();
+            p.PowerUp();
             Assert.IsTrue(p.Powered);
         }
 

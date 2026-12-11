@@ -103,7 +103,7 @@ namespace IronLiturgy.Tests
             string json = SettingsFile.Write(Changed())
                 .Replace("\"sway\": 40", "\"sway\": 250")
                 .Replace("\"drive\": \"CLASSIC\"", "\"drive\": \"HOVER\"")
-                .Replace("\"shake\": 100", "\"shake\": 30");
+                .Replace("\"shake\": 50", "\"shake\": 30");   // SHAKE's default is 50 % (2026-12-11)
             Assert.AreEqual(LoadResult.Partial, SettingsFile.Read(json, m));
             Assert.AreEqual(10, m.Get(SettingId.Sway));
             Assert.AreEqual(0, m.Get(SettingId.Drive));

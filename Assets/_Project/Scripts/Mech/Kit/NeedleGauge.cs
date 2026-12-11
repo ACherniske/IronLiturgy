@@ -38,6 +38,10 @@ namespace IronLiturgy.Mech
 
         float _target = float.NaN;   // NaN until set: the start reading (a reading set before Awake is kept)
 
+        /// <summary>ANN LT at TEST (<see cref="LampTest"/>): the needle sweeps to full scale and holds there; off, it
+        /// goes back to <see cref="Target"/>, which its owner kept writing.</summary>
+        public bool Test { get; set; }
+
         /// <summary>Where the needle points now, 0..1.</summary>
         public float Reading
         {
@@ -91,7 +95,7 @@ namespace IronLiturgy.Mech
         public void Tick(float dt)
         {
             Init();
-            _spring.Tick(Target, dt);
+            _spring.Tick(Test ? 1f : Target, dt);
             Pose();
         }
 

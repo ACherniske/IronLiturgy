@@ -41,7 +41,7 @@ namespace IronLiturgy.Core
         {
             new ScreenPage("SETTINGS", SettingId.Drive, SettingId.Twist, SettingId.Aim, SettingId.LockCone, SettingId.Range),
             new ScreenPage("SETTINGS", SettingId.InvertPitch, SettingId.Sway, SettingId.Shake, SettingId.Vignette, SettingId.Volume),
-            new ScreenPage("SETTINGS", SettingId.RecenterSeat),   // CHECKLIST left the screen (design 13): the clipboard's later
+            new ScreenPage("SETTINGS", SettingId.RecenterSeat, SettingId.RideJolt),   // CHECKLIST left the screen (design 13): the clipboard's later
         });
 
         public SettingsModel Model { get; }

@@ -64,9 +64,7 @@ namespace IronLiturgy.Tests
 
         void PowerUp()
         {
-            _power.Sequence.SeatCell();
-            for (int i = 0; i < StartupSequence.SwitchCount; i++) _power.Sequence.Flip(i);
-            _power.Refresh();
+            _power.PowerUp();
             Assert.IsTrue(_screen.IsPowered, "the rig: powered");
         }
 

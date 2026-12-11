@@ -23,6 +23,7 @@ namespace IronLiturgy.Mech
         float _target;
         AudioClip _grind;
         bool _ready;
+        bool _commanded;   // told where to be before Start (the cockpit's start-up): Start leaves it there
 
         /// <summary>0 shut, 1 fully open.</summary>
         public float Open01 => _open01;
@@ -66,15 +67,27 @@ namespace IronLiturgy.Mech
         void Start()
         {
             Init();
+            if (_commanded) return;
             float at = power == null || power.Powered ? 1f : 0f;
             _target = at;
             Place(at);
         }
 
         /// <summary>Grinds up out of view.</summary>
-        public void Open()
+        public void Open() => Open(false);
+
+        /// <summary>Grinds up out of view, or is up at once (a power-up straight to powered: no grind).</summary>
+        public void Open(bool instant)
         {
             Init();
+            _commanded = true;
+            if (instant)
+            {
+                _target = 1f;
+                Place(1f);
+                return;
+            }
+
             if (_target >= 1f) return;
             _target = 1f;
             sfx.PlayOneShot(_grind);
@@ -89,6 +102,7 @@ namespace IronLiturgy.Mech
         public void Close(bool instant)
         {
             Init();
+            _commanded = true;
             _target = 0f;
             if (instant)
             {
@@ -101,6 +115,14 @@ namespace IronLiturgy.Mech
         }
 
         void CloseSlowly() => Close(false);
+
+        /// <summary>The drive dies (its breaker pulled): the plates stop where they are.</summary>
+        public void Stop()
+        {
+            Init();
+            _commanded = true;
+            _target = _open01;
+        }
 
         void Update() => Tick(Time.deltaTime);
 

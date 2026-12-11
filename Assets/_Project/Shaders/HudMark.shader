@@ -7,6 +7,9 @@ Shader "IronLiturgy/HudMark"
     Properties
     {
         _Color ("Colour", Color) = (0.45, 1, 0.55, 1)
+        // Scales the alpha: the windscreen HUD paints one phosphor colour on every mark (a property block), so a
+        // faint mark (the gaze box, the gaze dot) keeps its faintness here.
+        _Fade ("Fade", Range(0, 1)) = 1
         [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth Test", Float) = 8
         // The windscreen HUD (cockpit move plan Task 1b) draws only inside the front window's stencil mask.
         _StencilRef ("Stencil Ref", Float) = 0
@@ -36,6 +39,7 @@ Shader "IronLiturgy/HudMark"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
+                half _Fade;
                 float _ZTest;
                 float _SrcBlend;
                 float _DstBlend;
@@ -67,7 +71,9 @@ Shader "IronLiturgy/HudMark"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                return _Color;
+                half4 c = _Color;
+                c.a *= _Fade;
+                return c;
             }
             ENDHLSL
         }

@@ -41,14 +41,15 @@ namespace IronLiturgy.Mech
             }
 
             bool isLeft = interactor.handedness == InteractorHandedness.Left;
-            GrabberKind kind = KindOf(interactor, out Vector3 origin, out float radius);
-            float distance = kind == GrabberKind.Hand ? HandDistance(origin, interactable) : float.PositiveInfinity;
+            GrabberKind kind = KindOf(interactor, fallbackRadius, out Vector3 origin, out float radius);
+            float distance = kind == GrabberKind.Hand ? SurfaceDistance(origin, interactable, out _) : float.PositiveInfinity;
             return CockpitGrab.Allows(kind, isLeft, hands, distance, ReachFor(radius));
         }
 
-        // A socket takes items; a hand grabs from its near-grab point (origin, radius);
-        // anything else (rays, gaze, poke) is Other.
-        GrabberKind KindOf(IXRSelectInteractor interactor, out Vector3 origin, out float radius)
+        /// <summary>What <paramref name="interactor"/> is: a socket takes items; a hand grabs from its near-grab point
+        /// (<paramref name="origin"/>, <paramref name="radius"/>, or <paramref name="fallbackRadius"/> with no sphere
+        /// caster); anything else (rays, gaze, poke) is Other. <see cref="HandGrabPick"/> measures from the same point.</summary>
+        public static GrabberKind KindOf(IXRInteractor interactor, float fallbackRadius, out Vector3 origin, out float radius)
         {
             radius = fallbackRadius;
             origin = default;
@@ -78,16 +79,23 @@ namespace IronLiturgy.Mech
             return GrabberKind.Other;
         }
 
-        // Distance from the hand's near-grab point to the closest point on the control's colliders.
-        static float HandDistance(Vector3 origin, IXRSelectInteractable interactable)
+        /// <summary>Distance from <paramref name="origin"/> (a hand's near-grab point) to the closest point on the
+        /// control's enabled colliders, that point in <paramref name="closest"/>; infinity with none.</summary>
+        public static float SurfaceDistance(Vector3 origin, IXRInteractable interactable, out Vector3 closest)
         {
-
             float best = float.PositiveInfinity;
+            closest = origin;
             foreach (var col in interactable.colliders)
             {
                 if (col != null && col.enabled)
                 {
-                    best = Mathf.Min(best, Vector3.Distance(origin, col.ClosestPoint(origin)));
+                    Vector3 p = col.ClosestPoint(origin);
+                    float d = Vector3.Distance(origin, p);
+                    if (d < best)
+                    {
+                        best = d;
+                        closest = p;
+                    }
                 }
             }
 

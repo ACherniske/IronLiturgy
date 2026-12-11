@@ -23,7 +23,7 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(3, p.Count);
             CollectionAssert.AreEqual(new[] { SettingId.Drive, SettingId.Twist, SettingId.Aim, SettingId.LockCone, SettingId.Range }, p[0].Rows);
             CollectionAssert.AreEqual(new[] { SettingId.InvertPitch, SettingId.Sway, SettingId.Shake, SettingId.Vignette, SettingId.Volume }, p[1].Rows);
-            CollectionAssert.AreEqual(new[] { SettingId.RecenterSeat }, p[2].Rows);
+            CollectionAssert.AreEqual(new[] { SettingId.RecenterSeat, SettingId.RideJolt }, p[2].Rows);
             foreach (var page in p)
                 CollectionAssert.DoesNotContain(page.Rows, SettingId.Checklist, "CHECKLIST is off the screen (design 13): the clipboard's later");
             foreach (var page in p) Assert.AreEqual("SETTINGS", page.Title);
@@ -49,7 +49,7 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(MenuResult.AtEnd, menu.Press(ScreenKey.Reset));
             menu.Press(ScreenKey.Page);
             menu.Press(ScreenKey.Page);
-            menu.Press(ScreenKey.Row1);   // RECENTER SEAT
+            menu.Press(ScreenKey.Row0);   // RECENTER SEAT
             Assert.AreEqual(SettingId.RecenterSeat, menu.PickedId);
             Assert.AreEqual(MenuResult.AtEnd, menu.Press(ScreenKey.Reset));
             Assert.AreEqual(0, changes);
@@ -93,8 +93,8 @@ namespace IronLiturgy.Tests
         {
             var menu = NewMenu(out _);
             menu.Press(ScreenKey.Page);
-            menu.Press(ScreenKey.Page);   // page 3: RECENTER SEAT
-            Assert.AreEqual(MenuResult.None, menu.Press(ScreenKey.Row1));
+            menu.Press(ScreenKey.Page);   // page 3: RECENTER SEAT, RIDE JOLT
+            Assert.AreEqual(MenuResult.None, menu.Press(ScreenKey.Row2));
             Assert.AreEqual(MenuResult.None, menu.Press(ScreenKey.Row4));
             Assert.AreEqual(0, menu.Picked, "an empty slot keeps the pick");
         }
@@ -154,7 +154,7 @@ namespace IronLiturgy.Tests
             m.Changed += id => { if (id == SettingId.RecenterSeat) runs++; };
             menu.Press(ScreenKey.Page);
             menu.Press(ScreenKey.Page);
-            menu.Press(ScreenKey.Row1);
+            menu.Press(ScreenKey.Row0);
             Assert.AreEqual(SettingId.RecenterSeat, menu.PickedId);
             Assert.AreEqual(MenuResult.Ran, menu.Press(ScreenKey.Up));
             Assert.AreEqual(MenuResult.Ran, menu.Press(ScreenKey.Down));

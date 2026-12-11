@@ -40,7 +40,7 @@ namespace IronLiturgy.Mech
         Vector3 _handleRest;
 
         /// <summary>How far the ring is pulled, 0 (rest) to 1 (full travel).</summary>
-        public float Pull01 => _pull.Pull01;
+        public float Pull01 => _pull != null ? _pull.Pull01 : 0f;
 
         /// <summary>How far the ring is pulled, metres.</summary>
         public float Travel => _pull != null ? _pull.Travel : 0f;

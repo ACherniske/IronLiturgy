@@ -12,6 +12,9 @@ namespace IronLiturgy.Mech
     /// the foot's side; sings the swinging leg's servo; rumbles while rolling on a dash; and raises
     /// <see cref="Planted"/> for the cockpit props.
     /// </summary>
+    // Before the default order: the hips and the cockpit are where this frame puts them before anything mounted in the
+    // cockpit (the chains, the wires, the HUD) works out its own pose in LateUpdate.
+    [DefaultExecutionOrder(-50)]
     public class MechGait : MonoBehaviour
     {
         const float ServoMaxVolume = 0.35f;
@@ -24,8 +27,14 @@ namespace IronLiturgy.Mech
         [SerializeField] MechHaptics haptics;
         [Tooltip("Body/Hips: the slow hip motion moves it.")]
         [SerializeField] Transform hips;
-        [Tooltip("Cockpit/Cabin: the landing jolt moves it (shell visuals only).")]
+        [Tooltip("The cockpit: the landing jolt moves it.")]
         [SerializeField] Transform cabin;
+        [Tooltip("PilotEyePoint (the rig), the cabin's sibling: with RIDE JOLT it rides the jolt, so the controls stay put under the hands.")]
+        [SerializeField] Transform pilot;
+        [Tooltip("Powered, the mech sags onto its legs (start-up step 5): the hips lower by sagMetres over sagSeconds.")]
+        [SerializeField] MechPower power;
+        [SerializeField] float sagMetres = 0.04f;
+        [SerializeField] float sagSeconds = 1.5f;
         [Tooltip("The greybox foot boxes; moved to the virtual feet so their sound sits at the real foot.")]
         [SerializeField] Transform footLeft;
         [SerializeField] Transform footRight;
@@ -39,8 +48,12 @@ namespace IronLiturgy.Mech
         AudioClip _clank;
         AudioClip _hiss;
         Vector3 _hipsRestPos;
+        float _sag;
+        bool _sagSet;
         Quaternion _hipsRestRot;
         Vector3 _cabinRestPos;
+        Vector3 _pilotRestPos;
+        Quaternion _pilotRestRot;
         Quaternion _cabinRestRot;
         Vector3 _footLeftRest;
         Vector3 _footRightRest;
@@ -64,6 +77,9 @@ namespace IronLiturgy.Mech
             get { Init(); return Jolt.Scale; }
             set { Init(); Jolt.Scale = Mathf.Clamp01(value); }
         }
+
+        /// <summary>RIDE JOLT: the pilot rides the cabin's jolt (on), or stays at rest while the cabin jolts (off).</summary>
+        public bool RideJolt { get; set; } = true;
 
         /// <summary>This frame's gait.</summary>
         public GaitFrame Last { get; private set; }
@@ -89,6 +105,7 @@ namespace IronLiturgy.Mech
 
             if (hips != null) { _hipsRestPos = hips.localPosition; _hipsRestRot = hips.localRotation; }
             if (cabin != null) { _cabinRestPos = cabin.localPosition; _cabinRestRot = cabin.localRotation; }
+            if (pilot != null) { _pilotRestPos = pilot.localPosition; _pilotRestRot = pilot.localRotation; }
             if (footLeft != null) _footLeftRest = footLeft.localPosition;
             if (footRight != null) _footRightRest = footRight.localPosition;
 
@@ -122,9 +139,18 @@ namespace IronLiturgy.Mech
             }
 
             var hip = Hip.Update(Last, dt);
+            float sagTo = power != null && power.Powered ? sagMetres : 0f;
+            if (!_sagSet)
+            {
+                _sagSet = true;
+                if (power != null && power.StartPowered) _sag = sagTo;   // a restart starts already sagged
+            }
+
+            if (sagSeconds > 0f) _sag = Mathf.MoveTowards(_sag, sagTo, sagMetres / sagSeconds * dt);
+            else _sag = sagTo;
             if (hips != null)
             {
-                hips.localPosition = _hipsRestPos + new Vector3(hip.Sway, hip.Bob, 0f);
+                hips.localPosition = _hipsRestPos + new Vector3(hip.Sway, hip.Bob - _sag, 0f);
                 hips.localRotation = _hipsRestRot * Quaternion.Euler(0f, 0f, -hip.Roll);
             }
 
@@ -133,6 +159,14 @@ namespace IronLiturgy.Mech
             {
                 cabin.localPosition = _cabinRestPos + new Vector3(0f, -jolt.Drop + jolt.Rumble, 0f);
                 cabin.localRotation = _cabinRestRot * Quaternion.Euler(0f, 0f, -jolt.Tilt);
+                if (pilot != null)
+                {
+                    // The cabin's move from rest, applied to its sibling the pilot: rigid with the cabin, so the sticks
+                    // and switches keep their place in the pilot's view and under the hands.
+                    Quaternion turn = RideJolt ? cabin.localRotation * Quaternion.Inverse(_cabinRestRot) : Quaternion.identity;
+                    pilot.localPosition = RideJolt ? cabin.localPosition + turn * (_pilotRestPos - _cabinRestPos) : _pilotRestPos;
+                    pilot.localRotation = turn * _pilotRestRot;
+                }
             }
 
             PlaceFoot(footLeft, _footLeftRest, Last.Left);

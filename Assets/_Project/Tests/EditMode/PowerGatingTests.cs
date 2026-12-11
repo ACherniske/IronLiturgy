@@ -46,11 +46,7 @@ namespace IronLiturgy.Tests
 
         void PowerOn()
         {
-            _power.Sequence.SeatCell();
-            _power.Sequence.Flip(0);
-            _power.Sequence.Flip(1);
-            _power.Sequence.Flip(2);
-            _power.Refresh();
+            _power.PowerUp();
             Assert.IsTrue(_power.Powered);
         }
 
@@ -143,9 +139,8 @@ namespace IronLiturgy.Tests
         static void PowerOn(GameObject mech)
         {
             var p = mech.GetComponent<MechPower>();
-            p.Sequence.SeatCell();
-            for (int i = 0; i < 3; i++) p.Sequence.Flip(i);
-            p.Refresh();
+            p.Init();
+            p.PowerUp();
         }
 
         static Transform Head(AimController aim) => (Transform)typeof(AimController).GetField("head", F).GetValue(aim);
@@ -200,15 +195,11 @@ namespace IronLiturgy.Tests
             _made.Add(mech);
             var cannon = mech.GetComponentInChildren<Cannon>(true);
             var aim = mech.GetComponentInChildren<AimController>(true);
-            var panel = mech.GetComponentInChildren<MasterArmPanel>(true);
-            var so = new SerializedObject(panel);
-            var cover = (PokeSwitch)so.FindProperty("cover").objectReferenceValue;
-            var armSwitch = (PokeSwitch)so.FindProperty("armSwitch").objectReferenceValue;
-            foreach (var m in new[] { "Awake", "OnEnable", "Start" }) typeof(MasterArmPanel).GetMethod(m, F)?.Invoke(panel, null);
-            cover.Set(true);
-            panel.Tick(Time.time + 1f);
-            armSwitch.Set(true);
-            Assert.IsTrue(panel.Armed, "armed");
+            var arm = (GuardedToggle)new SerializedObject(cannon).FindProperty("armSwitch").objectReferenceValue;   // cockpit move Task 8
+            arm.Init();
+            arm.Cover.Set(true);
+            arm.Toggle.Set(true);
+            Assert.IsTrue(cannon.Armed, "armed");
             Assert.IsFalse(mech.GetComponent<MechPower>().Powered, "the prefab starts dead");
             cannon.Fire.Refill(12);
             var pulled = new List<FireOutcome>();
@@ -217,7 +208,6 @@ namespace IronLiturgy.Tests
             cannon.Tick(0.02f);
             Assert.AreEqual(0, pulled.Count, "no click, no TriggerPulled");
             Assert.AreEqual(12, cannon.Fire.Ammo, "nothing spent");
-            typeof(MasterArmPanel).GetMethod("OnDisable", F)?.Invoke(panel, null);
             if (typeof(Cannon).GetField("_shells", F).GetValue(cannon) is Shell[] shells)
                 foreach (var s in shells) if (s != null) Object.DestroyImmediate(s.gameObject);
             if (typeof(Cannon).GetField("_casings", F).GetValue(cannon) is Rigidbody[] casings)

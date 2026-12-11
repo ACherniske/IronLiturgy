@@ -6,7 +6,7 @@ namespace IronLiturgy.Core
     /// <summary>Every row on the settings screen (design 2026-12-05, D6.1).</summary>
     public enum SettingId
     {
-        Drive, Twist, Aim, LockCone, Range, InvertPitch, Sway, Shake, Vignette, Volume, Checklist, RecenterSeat
+        Drive, Twist, Aim, LockCone, Range, InvertPitch, Sway, Shake, Vignette, Volume, Checklist, RecenterSeat, RideJolt
     }
 
     /// <summary>A row picks one of its words, holds 0–10 tens of percent, or runs an action.</summary>
@@ -64,11 +64,12 @@ namespace IronLiturgy.Core
                 new SettingRow(SettingId.Range, "range", "RANGE", SettingKind.Choice, 0, "AUTO", "MANUAL"),
                 new SettingRow(SettingId.InvertPitch, "invertPitch", "INVERT PITCH", SettingKind.Choice, 0, "OFF", "ON"),
                 new SettingRow(SettingId.Sway, "sway", "SWAY", SettingKind.Percent, 10),
-                new SettingRow(SettingId.Shake, "shake", "SHAKE", SettingKind.Percent, 10),
+                new SettingRow(SettingId.Shake, "shake", "SHAKE", SettingKind.Percent, 5),   // 50 %: owner, headset 2026-12-11 (with RIDE JOLT)
                 new SettingRow(SettingId.Vignette, "vignette", "VIGNETTE", SettingKind.Choice, 0, "OFF", "LOW", "HIGH"),
                 new SettingRow(SettingId.Volume, "volume", "VOLUME", SettingKind.Percent, 10),
                 new SettingRow(SettingId.Checklist, "checklist", "CHECKLIST", SettingKind.Choice, 0, "FULL", "CREW ASSIST"),
                 new SettingRow(SettingId.RecenterSeat, "recenterSeat", "RECENTER SEAT", SettingKind.Action, 0),
+                new SettingRow(SettingId.RideJolt, "rideJolt", "RIDE JOLT", SettingKind.Choice, 1, "OFF", "ON"),   // owner ruling 2026-12-11
             };
             _values = new int[_rows.Length];
             for (int i = 0; i < _rows.Length; i++) _values[i] = _rows[i].Default;

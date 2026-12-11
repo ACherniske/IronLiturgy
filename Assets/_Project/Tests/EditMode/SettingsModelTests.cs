@@ -13,7 +13,10 @@ namespace IronLiturgy.Tests
         public void Defaults_MatchDesign()
         {
             var m = new SettingsModel();
-            Assert.AreEqual(12, m.Rows.Count);
+            Assert.AreEqual(13, m.Rows.Count);
+            Assert.AreEqual(1, m.Get(SettingId.RideJolt), "RIDE JOLT on (owner ruling, 2026-12-11)");
+            CollectionAssert.AreEqual(new[] { "OFF", "ON" }, m.Row(SettingId.RideJolt).Choices);
+            Assert.AreEqual("RIDE JOLT", m.Row(SettingId.RideJolt).Label);
             Assert.AreEqual(0, m.Get(SettingId.Drive));
             Assert.AreEqual(0, m.Get(SettingId.Twist));
             Assert.AreEqual(0, m.Get(SettingId.Aim));
@@ -21,7 +24,7 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(0, m.Get(SettingId.Range));
             Assert.AreEqual(0, m.Get(SettingId.InvertPitch));
             Assert.AreEqual(10, m.Get(SettingId.Sway));
-            Assert.AreEqual(10, m.Get(SettingId.Shake));
+            Assert.AreEqual(5, m.Get(SettingId.Shake), "SHAKE 50 % (owner, headset 2026-12-11: with RIDE JOLT)");
             Assert.AreEqual(0, m.Get(SettingId.Vignette));
             Assert.AreEqual(10, m.Get(SettingId.Volume));
             Assert.AreEqual(0, m.Get(SettingId.Checklist));

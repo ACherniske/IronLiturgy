@@ -16,7 +16,9 @@ namespace IronLiturgy.Mech
     /// barrel at its OFF stop, pulling it straight out of the panel (<see cref="pullOut"/>, measured
     /// from where the hand was when the barrel last reached OFF) hands the key back to that hand; at ON,
     /// or part-way round, it's locked in. A key let go away from the keyhole goes back into it after
-    /// <see cref="homeAfter"/> seconds (the showcase has no floor to land on; the cockpit clip comes later).
+    /// <see cref="homeAfter"/> seconds (the showcase has no floor to land on). A key with a home of its own (a
+    /// <see cref="LooseItem"/>: the cockpit's master key on its hook, cockpit move plan Task 5) starts there, not in the
+    /// keyhole, and goes back there, not to the keyhole; <see cref="ColdStart"/> turns the barrel OFF and sends it home.
     /// This is also the select and hover filter on the key, the barrel and the socket: hands take the
     /// key only while it's out, the barrel only while a key is in, and the socket only this key, only
     /// when out; a grab already made is kept.
@@ -51,6 +53,7 @@ namespace IronLiturgy.Mech
         bool _handingOver;
         bool _quiet;
         AudioClip _seatClip;
+        LooseItem _keyHome;
         bool _ready;
 
         public KeyState State => Rule.State;
@@ -99,6 +102,7 @@ namespace IronLiturgy.Mech
             if (_ready) return;
             _ready = true;
             _rule = new KeyRule();
+            _keyHome = key != null ? key.GetComponent<LooseItem>() : null;
             if (turn != null) turn.Changed += OnTurn;
             if (socket != null)
             {
@@ -143,7 +147,7 @@ namespace IronLiturgy.Mech
 
         void Start()
         {
-            if (socket != null && key != null && socket.interactionManager != null)
+            if (_keyHome == null && socket != null && key != null && socket.interactionManager != null)
             {
                 _quiet = true;
                 socket.interactionManager.SelectEnter((IXRSelectInteractor)socket, (IXRSelectInteractable)key);
@@ -162,7 +166,7 @@ namespace IronLiturgy.Mech
         // A key let go away from the keyhole goes back in after a while.
         void GoHomeIfDropped(float dt)
         {
-            if (Rule.State != KeyState.Out || key == null || socket == null || key.isSelected || seat == null ||
+            if (_keyHome != null || Rule.State != KeyState.Out || key == null || socket == null || key.isSelected || seat == null ||
                 Vector3.Distance(key.transform.position, seat.position) < homeDistance)
             {
                 _awayFor = 0f;
@@ -181,6 +185,65 @@ namespace IronLiturgy.Mech
 
             key.transform.SetPositionAndRotation(seat.position, seat.rotation);
             socket.interactionManager.SelectEnter((IXRSelectInteractor)socket, (IXRSelectInteractable)key);
+        }
+
+        /// <summary>
+        /// Back to cold (the settings' Cold Start): the barrel to OFF, the key out of the keyhole and, if it has a home
+        /// of its own, back there (the cockpit's key on its hook), wherever it was: in the keyhole, in a hand or loose.
+        /// </summary>
+        public void ColdStart()
+        {
+            Init();
+            if (turn != null)
+            {
+                turn.Drive(0f);
+                turn.EndDrive();
+            }
+
+            if (Rule.State == KeyState.On && Rule.Turn(false)) onTurned.Invoke(false);
+            if (Rule.State == KeyState.Seated)
+            {
+                Rule.TryRemove();
+                _removing = true;
+                try
+                {
+                    if (socket != null && key != null && socket.interactionManager != null && socket.IsSelecting(key))
+                        socket.interactionManager.SelectExit((IXRSelectInteractor)socket, (IXRSelectInteractable)key);
+                }
+                finally
+                {
+                    _removing = false;
+                }
+            }
+
+            if (_keyHome != null) _keyHome.GoHome();
+        }
+
+        /// <summary>
+        /// The key in the keyhole and ON at once (the start-up's power-up), from wherever it was: out of a hand or off its
+        /// hook into the socket (or, with no interaction manager, as edit-mode tests run, seated by the rule alone).
+        /// </summary>
+        public void SeatAndTurnOn()
+        {
+            Init();
+            if (Rule.State == KeyState.Out && key != null)
+            {
+                if (seat != null) key.transform.SetPositionAndRotation(seat.position, seat.rotation);
+                var manager = socket != null ? socket.interactionManager : null;
+                if (manager != null && !socket.IsSelecting(key))
+                {
+                    if (key.isSelected) manager.CancelInteractableSelection((IXRSelectInteractable)key);
+                    manager.SelectEnter((IXRSelectInteractor)socket, (IXRSelectInteractable)key);
+                }
+
+                if (Rule.State == KeyState.Out) Seat();
+            }
+
+            if (turn != null)
+            {
+                turn.Drive(turn.StepDegrees);
+                turn.EndDrive();
+            }
         }
 
         // ---- seams -------------------------------------------------------------------------------

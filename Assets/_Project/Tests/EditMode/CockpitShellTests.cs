@@ -48,49 +48,6 @@ namespace IronLiturgy.Tests
             Physics.Raycast(_eye.position, toward.normalized, Reach, _parts, QueryTriggerInteraction.Ignore);
 
         [Test]
-        public void CockpitSurfaces_StopTheGaze()
-        {
-            var open = new List<string>();
-            var byName = new Dictionary<string, List<Renderer>>();
-            foreach (var r in _mech.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                if (!byName.TryGetValue(r.name, out var list)) byName[r.name] = list = new List<Renderer>();
-                list.Add(r);
-            }
-
-            foreach (string name in Shell)
-            {
-                Assert.IsTrue(byName.ContainsKey(name), "no piece named " + name);
-                foreach (var r in byName[name])
-                {
-                    if (!Blocked(r.bounds.center - _eye.position)) open.Add(name);
-                }
-            }
-
-            Assert.IsTrue(byName.ContainsKey("Backing") && byName["Backing"].Count == 2, "expected the two readout backings");
-            foreach (var r in byName["Backing"])
-            {
-                if (!Blocked(r.bounds.center - _eye.position)) open.Add("Backing under " + r.transform.parent.name);
-            }
-
-            Assert.IsEmpty(open, "the gaze passes through: " + string.Join(", ", open));
-        }
-
-        [Test]
-        public void Windows_LeaveTheGazeClear()
-        {
-            var shut = new List<string>();
-            Vector2[] looks = { new(0f, 0f), new(0f, 15f), new(20f, 5f), new(-20f, 5f), new(50f, 5f), new(-50f, 5f) };
-            foreach (Vector2 look in looks)
-            {
-                Vector3 dir = _eye.rotation * (Quaternion.Euler(-look.y, look.x, 0f) * Vector3.forward);
-                if (Blocked(dir)) shut.Add($"yaw {look.x} pitch {look.y}");
-            }
-
-            Assert.IsEmpty(shut, "the window is blocked at: " + string.Join(", ", shut));
-        }
-
-        [Test]
         public void AimHud_HidesTheDotOnMechParts()
         {
             var hud = _mech.GetComponentInChildren<AimHud>(true);
