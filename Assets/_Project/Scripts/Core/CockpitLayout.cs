@@ -322,11 +322,11 @@ namespace IronLiturgy.Core
                         "TEST", "BRT", "DIM"),
                     C("ALARM", KitKind.Sculpt, 1, "Speaker grille: where the chime and the alarm come from").Sized(0.060f, 0.060f)),
 
-                new PanelZone("EndL", "PWR", CockpitSurface.Visor, -0.475f, -0.41f, 0.005f, 0.175f,
-                    C("CONDUIT PWR", KitKind.Sculpt, 0, "Three ribbed conduits in clamps from POWER at the visor's left end down the left window post")),
+                // The visor's ends: no controls; the conduits that met them are map runs now (SystemsMap.json, finish
+                // plan Task 3), ending on these zones (Z_ENDL, Z_ENDR).
+                new PanelZone("EndL", "PWR", CockpitSurface.Visor, -0.475f, -0.41f, 0.005f, 0.175f),
 
-                new PanelZone("EndR", "AVNX", CockpitSurface.Visor, 0.33f, 0.475f, 0.005f, 0.175f,
-                    C("CONDUIT AVNX", KitKind.Sculpt, 0, "Three ribbed conduits in clamps from AVIONICS at the visor's right end down the right window post")),
+                new PanelZone("EndR", "AVNX", CockpitSurface.Visor, 0.33f, 0.475f, 0.005f, 0.175f),
 
                 new PanelZone("Comms", "COMMS", CockpitSurface.PodL, 0.02f, 0.24f, 0.03f, 0.28f,
                     C("RADIO", KitKind.Rotary, 0, "Channel; RANGE is range control", "OFF", "RANGE", "STATIC", "MUSIC").Sized(0.058f, 0.046f),   // look gate 2: room for MUSIC beside it

@@ -19,7 +19,7 @@ namespace IronLiturgy.Core
     /// the named anchors it runs between, and its route, all in fitting space (Cockpit_Fitting's Fitting frame). The
     /// Blender run generator builds the art from it and the tests read it, so a move is one edit here and a rebuild.
     /// JSON: <c>{ "anchors": [ { "id", "kind", "zone", "part", "point" } ], "runs": [ { "id", "system", "kind",
-    /// "from", "to", "route", "sag", "radius", "ties" } ] }</c>; points and routes are written "x,y,z" and
+    /// "from", "to", "route", "sag", "radius", "ties", "behind" } ] }</c>; points and routes are written "x,y,z" and
     /// "x,y,z; x,y,z; ..."; enums as lower-case words; ties as fractions along the run, "0.2, 0.55". Pure C#.
     /// </summary>
     public sealed class SystemsMap
@@ -51,10 +51,13 @@ namespace IronLiturgy.Core
             public float Radius { get; set; }
             /// <summary>Hand-placed ties (zip ties, straps), as fractions 0..1 along the run.</summary>
             public float[] Ties { get; set; } = Array.Empty<float>();
+            /// <summary>Runs behind the panels (panel to panel inside a pod, the visor or the dash), as a real build
+            /// hides them: part of the systems, never modelled.</summary>
+            public bool Behind { get; set; }
         }
 
         [Serializable] class AnchorDto { public string id, kind, zone, part, point; }
-        [Serializable] class RunDto { public string id, system, kind, from, to, route, ties; public float sag, radius; }
+        [Serializable] class RunDto { public string id, system, kind, from, to, route, ties; public float sag, radius; public bool behind; }
         [Serializable] class MapDto { public AnchorDto[] anchors; public RunDto[] runs; }
 
         readonly List<Run> _runs = new List<Run>();
@@ -86,6 +89,7 @@ namespace IronLiturgy.Core
                 {
                     Id = r.id, System = Word<SystemKind>(r.system, r.id), Kind = Word<RunKind>(r.kind, r.id),
                     From = r.from, To = r.to, Route = route, Sag = r.sag, Radius = r.radius, Ties = Floats(r.ties, r.id),
+                    Behind = r.behind,
                 });
             }
 

@@ -194,5 +194,184 @@ namespace IronLiturgy.Tests
             Assert.IsNotNull(a, "no " + kind + " anchor with " + idContains);
             return a.Id;
         }
+
+        // ---- Task 3: the runs built from the map (Fitting/Runs/<System>_<Area>, from blender/parts/runs.py) ----
+        // Each modelled run carries two end markers, End_<run>_From and End_<run>_To, at the centre of the fitting its end
+        // lands in (the grommet, terminal strip, tee, connector or bulkhead flange the generator built there). Runs behind
+        // the panels are not modelled and carry none.
+        const float EndTol = 0.01f;
+        const float HeadClear = 0.25f;   // no run within this of the eye: the head and a little room (my call, Task 3)
+        const int RunBudget = 4000;
+        const float Touch = 0.0015f;   // a part seated on the steel may graze it by this; past it, it is through
+        const float EndZone = 0.04f;   // a run may go into the skin this near its End_ marker (its port or grommet)
+        static readonly Vector3 Eye = new Vector3(0f, 3.20f, -0.25f);
+
+        static void InFitting(System.Action<Transform> body)
+        {
+            Scene scene = SceneManager.GetSceneByPath(ScenePath);
+            bool listed = scene.IsValid(), opened = !scene.isLoaded;
+            if (opened) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            try { body(scene.GetRootGameObjects().First(g => g.name == "Fitting").transform); }
+            finally { if (opened && scene.IsValid()) EditorSceneManager.CloseScene(scene, !listed); }
+        }
+
+        static MeshFilter[] RunMeshes(Transform fitting)
+        {
+            Transform runs = fitting.Find("Runs");
+            Assert.IsNotNull(runs, "Fitting/Runs");
+            var meshes = runs.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null).ToArray();
+            Assert.IsNotEmpty(meshes, "run meshes under Fitting/Runs");
+            return meshes;
+        }
+
+        [Test]
+        public void EveryRun_MeetsItsAnchors_InTheFitting()
+        {
+            SystemsMap map = Map();
+            InFitting(fitting =>
+            {
+                Transform runs = fitting.Find("Runs");
+                Assert.IsNotNull(runs, "Fitting/Runs");
+                var ends = runs.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("End_"))
+                    .ToDictionary(t => t.name, t => fitting.InverseTransformPoint(t.position));
+                var bad = new System.Collections.Generic.List<string>();
+                foreach (SystemsMap.Run r in map.Runs)
+                    foreach (var (end, anchor) in new[] { ("From", r.From), ("To", r.To) })
+                    {
+                        string name = "End_" + r.Id + "_" + end;
+                        if (r.Behind)
+                        {
+                            if (ends.ContainsKey(name)) bad.Add(name + " built, but the run is behind the panels");
+                            continue;
+                        }
+                        if (!ends.TryGetValue(name, out Vector3 at)) { bad.Add(name + " missing"); continue; }
+                        float d = Vector3.Distance(at, map.Anchors[anchor].Point);
+                        if (d > EndTol) bad.Add($"{name} {d * 1000f:F0} mm from {anchor}");
+                    }
+                Assert.IsEmpty(bad, "run ends off their anchors");
+            });
+        }
+
+        // Seen runs stay slim (owner look gate, Task 3: "really thick and bulky in bad spots"): a loom or conduit at
+        // most 16 mm across, a hose or pipe at most 36 mm.
+        [Test]
+        public void SeenRuns_AreSlim()
+        {
+            var bad = Map().Runs.Where(r => !r.Behind)
+                .Where(r => r.Radius > ((r.Kind == RunKind.Loom || r.Kind == RunKind.Conduit) ? 0.008f : 0.018f) + 1e-5f)
+                .Select(r => $"{r.Id} {r.Kind} r {r.Radius * 1000f:F0} mm").ToArray();
+            Assert.IsEmpty(bad, "bulky runs");
+        }
+
+        [Test]
+        public void Runs_ClearOfControls()
+        {
+            InFitting(fitting =>
+            {
+                // An interactable's colliders list is filled in Awake, which edit mode never runs: an empty one means
+                // its own non-trigger colliders, as XRI would take them.
+                var interactables = fitting.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable>(true);
+                var grabs = interactables.SelectMany(i => (i.colliders.Count > 0 ? i.colliders.Where(c => c != null)
+                        : i.GetComponentsInChildren<Collider>(true).Where(c => !c.isTrigger)).Select(c => (i.name, c.bounds))).ToArray();
+                Assert.IsNotEmpty(grabs, "the fitting's controls");
+                Assert.IsTrue(interactables.All(i => grabs.Any(g => g.name == i.name)), "every control has a grab volume");
+                var bad = new System.Collections.Generic.List<string>();
+                foreach (MeshFilter f in RunMeshes(fitting))
+                {
+                    Bounds mb = f.GetComponent<Renderer>().bounds;
+                    var near = grabs.Where(g => g.bounds.Intersects(mb)).ToArray();
+                    if (near.Length == 0) continue;
+                    var verts = f.sharedMesh.vertices.Select(v => f.transform.TransformPoint(v)).ToArray();
+                    int[] tri = f.sharedMesh.triangles;
+                    foreach (var (control, b) in near)
+                        for (int k = 0; k < tri.Length; k += 3)   // every edge, not only the vertices: rings can be far apart
+                            for (int e = 0; e < 3; e++)
+                            {
+                                Vector3 p = verts[tri[k + e]], q = verts[tri[k + (e + 1) % 3]];
+                                float len = Vector3.Distance(p, q);
+                                if (b.Contains(p) || (len > 1e-6f && b.IntersectRay(new Ray(p, q - p), out float d) && d <= len))
+                                { bad.Add($"{f.name} through {control}'s grab volume"); k = tri.Length; break; }
+                            }
+                }
+                Assert.IsEmpty(bad.Distinct().ToArray(), "runs in the way of a hand");
+            });
+        }
+
+        [Test]
+        public void Runs_ClearOfTheHead()
+        {
+            InFitting(fitting =>
+            {
+                var bad = RunMeshes(fitting)
+                    .Select(f => (f.name, d: f.sharedMesh.vertices.Min(v => Vector3.Distance(fitting.InverseTransformPoint(f.transform.TransformPoint(v)), Eye))))
+                    .Where(x => x.d < HeadClear).Select(x => $"{x.name} {x.d:F3} m from the eye").ToArray();
+                Assert.IsEmpty(bad, "runs near the head");
+            });
+        }
+
+        [Test]
+        public void Runs_InsideTheShell()
+        {
+            // Owner, headset (Task 3): runs clipped through the walls. From each run vertex toward the seat's eye,
+            // the first shell face met must face the eye: one facing away means the vertex is through the skin
+            // (or inside a console). Only near a run's own fitting (its End_ marker) may it go into the skin.
+            InFitting(fitting =>
+            {
+                var added = new System.Collections.Generic.List<MeshCollider>();
+                bool backfaces = Physics.queriesHitBackfaces;
+                try
+                {
+                    foreach (var mf in fitting.Find("Shell").GetComponentsInChildren<MeshFilter>())
+                    {
+                        if (mf.name.Contains("Glass") || mf.sharedMesh == null) continue;
+                        var mc = mf.gameObject.AddComponent<MeshCollider>();
+                        mc.sharedMesh = mf.sharedMesh;
+                        added.Add(mc);
+                    }
+                    Physics.SyncTransforms();
+                    Physics.queriesHitBackfaces = true;
+                    var ends = fitting.Find("Runs").GetComponentsInChildren<Transform>(true).Where(x => x.name.StartsWith("End_")).Select(x => x.position).ToArray();
+                    Vector3 eye = fitting.TransformPoint(Eye);
+                    var bad = new System.Collections.Generic.List<string>();
+                    foreach (var f in RunMeshes(fitting))
+                    {
+                        int n = 0;
+                        Vector3 first = Vector3.zero;
+                        foreach (var v in f.sharedMesh.vertices)
+                        {
+                            Vector3 p = f.transform.TransformPoint(v);
+                            if (ends.Any(e => Vector3.Distance(e, p) < EndZone)) continue;
+                            Vector3 to = eye - p;
+                            RaycastHit best = default;
+                            float bd = float.MaxValue;
+                            foreach (var h in Physics.RaycastAll(p, to.normalized, to.magnitude))
+                                if (h.collider is MeshCollider m && added.Contains(m) && h.distance < bd) { bd = h.distance; best = h; }
+                            if (bd < float.MaxValue && bd > Touch && Vector3.Dot(best.normal, to) > 0f)
+                            {
+                                if (n++ == 0) first = fitting.InverseTransformPoint(p);
+                            }
+                        }
+                        if (n > 0) bad.Add($"{f.name}: {n} vertices through the shell, first at {first:F3}");
+                    }
+                    Assert.IsEmpty(bad, "runs through the shell");
+                }
+                finally
+                {
+                    Physics.queriesHitBackfaces = backfaces;
+                    foreach (var mc in added) Object.DestroyImmediate(mc);
+                }
+            });
+        }
+
+        [Test]
+        public void RunMeshes_UnderBudget()
+        {
+            InFitting(fitting =>
+            {
+                var bad = RunMeshes(fitting).Where(f => f.sharedMesh.triangles.Length / 3 >= RunBudget)
+                    .Select(f => $"{f.name} {f.sharedMesh.triangles.Length / 3} tris").ToArray();
+                Assert.IsEmpty(bad, "run meshes over " + RunBudget);
+            });
+        }
     }
 }

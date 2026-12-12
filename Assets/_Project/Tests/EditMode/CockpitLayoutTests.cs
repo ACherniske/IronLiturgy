@@ -91,7 +91,7 @@ namespace IronLiturgy.Tests
             var want = new Dictionary<string, int>
             {
                 { "Legs", 11 }, { "Power", 10 }, { "Avionics", 7 }, { "Caution", 15 }, { "Master", 4 },
-                { "EndL", 1 }, { "EndR", 1 }, { "Comms", 7 }, { "Lights", 4 }, { "Breakers", 17 },
+                { "EndL", 0 }, { "EndR", 0 }, { "Comms", 7 }, { "Lights", 4 }, { "Breakers", 17 },
                 { "Armament", 6 }, { "Environment", 5 }, { "Hatch", 3 }, { "Slot", 4 },
             };
             foreach (var kv in want)
