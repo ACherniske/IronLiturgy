@@ -52,6 +52,8 @@ ExportedObj/
 sysinfo.txt
 
 # Builds
+/[Bb]uilds/
+*_BurstDebugInformation_DoNotShip/
 *.apk
 *.aab
 *.unitypackage
@@ -69,6 +71,9 @@ crashlytics-build.properties
 
 # Test results
 /TestResults/
+
+# Unity 6.3 Android native build intermediates
+/.utmp/
 
 # OS files
 .DS_Store
