@@ -1,8 +1,26 @@
-# Video checklist (draft, 2026-12-11)
+# Video checklist (2026-12-11, updated after Task 9)
 
 Built from the rubric mapping in the design doc (`IronLiturgy-notes/design/2026-11-13-proving-ground-design.md`). The
 course's own assignment text isn't in the repo or the notes, so check this against it. The plan says 3 to 5 minutes,
 captured in the headset over Link.
+
+## Intro: what to say (about 30–40 s, over the cold, dark cockpit)
+
+Pick three or four of these; you don't need all of them. Taken from the design docs.
+
+- **What it is.** *Iron Liturgy: Proving Ground*. You're a pilot being certified on a heavy, cramped walking mech that pilots call the "Tin Coffin". You power it up by hand, walk the test course and fire on the range.
+- **The goal.** Make you feel like you're *inside* heavy powered armour: the weight, the servo noise, a machine that answers a little slowly.
+- **Why VR.** Every control is something real you grab, flip or push: a key, guarded switches, breakers, a gear lever and two sticks. A flat screen can't give you "my hand is on the throttle of a four-metre machine."
+- **Why seated.** You never leave the seat, and the cockpit frame around you is what keeps a big machine's movement comfortable in VR.
+- **The look.** Analog and grimy rather than sleek sci-fi: worn steel, brass, messy wiring, amber CRTs, warning lamps. The mood is gothic and industrial, with *Warhammer 40k* as a mood reference only; every model and name is original.
+- **The name.** Starting the mech is a ritual: key, battery, APU, each drive, the leg locks, in order, by hand. Do it out of order and it coughs or refuses. That's the "liturgy".
+- **Inspirations.** The cramped mechanical feel of *VOTOMS*, the cockpit coming online in *Titanfall 2*, hand-driven cockpits in *Engines of Destruction*, separate legs and torso from *MechWarrior*, and *Steel Battalion*'s control layout.
+- **Platform.** PC VR, built in Unity 6 with OpenXR and the XR Interaction Toolkit, and played on a Quest 3 over Link.
+
+Lines to drop in later, at the moment they happen:
+- At the first walk: "The legs and torso are separate. The stick twists the torso, so you can face a target and keep walking past it."
+- At aiming: "The stick does the big swings, and your head does the final lock-on."
+- At the settings screen: "Comfort is a setting: smooth or snap twist, the vignette, sway, and the ride jolt."
 
 ## Rubric items: show each one on camera
 
@@ -23,8 +41,8 @@ captured in the headset over Link.
 
 ## Suggested order (about 4 minutes)
 
-1. **0:00–0:20.** Title, then sitting in the cold, dark cockpit. One line: what the project is.
-2. **0:20–1:20.** The cold start: key, BATT, APU to START, one deliberate early IDLE (the cough), both drives, the leg locks. The sound carries this part. Covers 2, 6 and 8.
+1. **0:00–0:40.** Title, then sitting in the cold, dark cockpit. The intro talking points above.
+2. **0:20–1:30.** The cold start: BATT (dome and DC VOLTS come up), key, APU to START (the volts climb to 26), one deliberate early IDLE (the cough), both drives (GEN OFF lights amber), GEN L and R ON (the lights go out, 28 V), APU to OFF, the leg locks. The sound carries this part. Optional beat: pull the FAN breaker and push it back in. Covers 2, 6 and 8.
 3. **1:20–1:50.** Settings: TWIST, VIGNETTE, VOLUME, RECENTER SEAT. Covers 7, 9 and 10.
 4. **1:50–2:30.** Walk out: gear lever, stick, a twist with the vignette on. Covers 1 and 9.
 5. **2:30–3:20.** The range: MASTER ARM, aim, fire, casings, targets falling, dry fire, reload a box from the rack. Covers 3, 4 and 5.
@@ -34,7 +52,8 @@ captured in the headset over Link.
 
 ## Avoid on camera until Phase 2 lands
 
-- The breakers, gyro, GEN and HYD controls, the caution legends and the CRT text. They're built but don't do anything yet, and the CRT screens are dark.
+- The gyro, HYD controls, the CAUTION legends (except BUS LOW) and the CRT text. They're built but don't do anything yet, and the CRT screens are dark.
+- Working since Tasks 8 and 9 (fine to show): the breakers (FAN, HUD, CAB LT, SHTR, ARM, FEED), GEN L/R, DC VOLTS, GEN OFF, BATT DISCH, BUS LOW, the APU going off, the flicker with the generators skipped.
 - The wiper and roof hatch are modelled but don't move yet (Phase 3).
 
 ## Before recording
