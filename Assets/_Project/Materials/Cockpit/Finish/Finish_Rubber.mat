@@ -30,14 +30,14 @@ Material:
     m_Ints: []
     m_Floats:
     - _BareMetallic: 0
-    - _BareSmoothness: 0.45
-    - _ChipAmount: 0.3
+    - _BareSmoothness: 0.08
+    - _ChipAmount: 0.75
     - _Metallic: 0
     - _NoiseScale: 400
     - _PrimerWidth: 0
     - _Smoothness: 0.25
     m_Colors:
-    - _BareColor: {r: 0.18974826, g: 0.18974826, b: 0.19311506, a: 1}
+    - _BareColor: {r: 0.303532, g: 0.29543707, b: 0.28493488, a: 1}
     - _BaseColor: {r: 0.11207492, g: 0.11207492, b: 0.11774101, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _PrimerColor: {r: 0.11207492, g: 0.11207492, b: 0.11774101, a: 1}

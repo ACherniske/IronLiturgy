@@ -84,7 +84,7 @@ namespace IronLiturgy.Tests
         [Test]
         public void Shell_HasTheEightPieces()
         {
-            var shellMats = new[] { "Finish_Paint", "Finish_Steel", "Finish_Glass", "Finish_Rubber" }
+            var shellMats = new[] { "Finish_Paint", "Finish_Steel", "Finish_Glass", "Finish_Rubber", "Finish_GlassOuter" }
                 .Select(n => AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + "Finish/" + n + ".mat")).ToArray();
             foreach (Material m in shellMats) Assert.IsNotNull(m, "a Finish_ material is missing");
             foreach (string p in Pieces)

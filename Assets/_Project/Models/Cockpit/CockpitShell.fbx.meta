@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: GlassOuter
+    second: {fileID: 2100000, guid: b421eb4911f94624da9bd9e5b5b0ec07, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Paint
     second: {fileID: 2100000, guid: 95b1386e6176983429c4d1fbd104eed6, type: 2}
   - first:
