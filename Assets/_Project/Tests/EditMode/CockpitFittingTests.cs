@@ -22,7 +22,7 @@ namespace IronLiturgy.Tests
         const string ScenePath = "Assets/_Project/Scenes/Cockpit_Fitting.unity";
         const string ProvingGround = "Assets/_Project/Scenes/ProvingGround.unity";
         const string MaterialsDir = "Assets/_Project/Materials/Cockpit/";
-        const string GlassPath = MaterialsDir + "Shell_Glass.mat";
+        const string GlassPath = MaterialsDir + "Finish/Finish_Glass.mat";   // cockpit finish Task 2: the shell on Finish materials
         const string ChairPrefab = "Assets/_Project/Prefabs/Cockpit/PilotChair.prefab";
         const float FloorY = 2.05f;
         static readonly Vector3 Eye = new Vector3(0f, 3.20f, -0.25f);
@@ -84,15 +84,15 @@ namespace IronLiturgy.Tests
         [Test]
         public void Shell_HasTheEightPieces()
         {
-            var shellMats = new[] { "Shell_Paint", "Shell_Steel", "Shell_Glass", "Shell_Rubber" }
-                .Select(n => AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + n + ".mat")).ToArray();
-            foreach (Material m in shellMats) Assert.IsNotNull(m, "a Shell_ material is missing");
+            var shellMats = new[] { "Finish_Paint", "Finish_Steel", "Finish_Glass", "Finish_Rubber", "Finish_GlassOuter" }
+                .Select(n => AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + "Finish/" + n + ".mat")).ToArray();
+            foreach (Material m in shellMats) Assert.IsNotNull(m, "a Finish_ material is missing");
             foreach (string p in Pieces)
             {
                 var r = Piece(p).GetComponent<MeshRenderer>();
                 Assert.IsNotNull(r, p + " renders");
                 foreach (Material m in r.sharedMaterials)
-                    Assert.Contains(m, shellMats, p + " uses " + (m == null ? "no material" : m.name) + ", not a Shell_ material");
+                    Assert.Contains(m, shellMats, p + " uses " + (m == null ? "no material" : m.name) + ", not a Finish_ material");
             }
             Transform shell = _fitting.Find("Shell");
             Assert.AreEqual(Pieces.Length, shell.childCount, "only the shell's pieces (the chair is its own model)");
@@ -160,7 +160,103 @@ namespace IronLiturgy.Tests
             var r = body.GetComponent<MeshRenderer>();
             Assert.IsNotNull(r, "the chair renders");
             var names = r.sharedMaterials.Select(m => m == null ? "none" : m.name).OrderBy(n => n).ToArray();
-            CollectionAssert.AreEqual(new[] { "Shell_Paint", "Shell_Steel" }, names, "the chair's materials");
+            CollectionAssert.AreEqual(new[] { "Chair_Paint", "Chair_Steel", "Chair_Vinyl", "Chair_Webbing" }, names,
+                "the chair's materials (finish plan Task 2b: the crew seat on its own worn ones)");
+        }
+
+        // Cockpit finish plan, Task 2b (owner, 2026-12-11): the crew seat. The captain's chair's headrest wings hid the
+        // valve station's wall and the ammo bay when the head turned; nothing of the seat sits beside the head now.
+
+        (Vector3[] verts, int[] tris)[] ChairMeshes()
+        {
+            Transform model = _fitting.Find("PilotChair/Model");
+            Assert.IsNotNull(model, "Fitting/PilotChair/Model");
+            return model.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null)
+                .Select(f => (f.sharedMesh.vertices.Select(v => f.transform.TransformPoint(v)).ToArray(), f.sharedMesh.triangles))
+                .ToArray();
+        }
+
+        [Test]
+        public void Seat_NothingBesideTheHead()
+        {
+            var near = ChairMeshes().SelectMany(m => m.verts)
+                .Where(p => Mathf.Abs(p.x) > 0.08f && Mathf.Abs(p.x) < 0.35f && Mathf.Abs(p.y - Eye.y) <= 0.12f && p.z >= -0.60f && p.z <= Eye.z)
+                .ToArray();
+            Assert.IsEmpty(near.Take(5).Select(p => p.ToString("F3")).ToArray(),
+                $"{near.Length} chair vertices beside the head (|x| 0.08..0.35, eye height +-0.12, z -0.60..{Eye.z})");
+        }
+
+        [Test]
+        public void Seat_ValveStationAndAmmoSeen()
+        {
+            // The head turned 70 deg about the neck (9 cm behind the eye), sitting up and leaned back 10 cm against the seat.
+            var meshes = ChairMeshes();
+            var targets = new System.Collections.Generic.List<(string what, float yaw, Vector3 at)>();
+            foreach (float y in new[] { 2.95f, 3.08f, 3.20f })
+                foreach (float z in new[] { -0.40f, -0.50f })
+                    targets.Add(("the valve station's wall", -70f, new Vector3(-0.455f, y, z)));
+            foreach (float y in new[] { 3.00f, 3.15f })
+                foreach (float z in new[] { -0.45f, -0.55f, -0.65f })
+                    targets.Add(("the ammo bay", 70f, new Vector3(0.30f, y, z)));
+            var blocked = new System.Collections.Generic.List<string>();
+            foreach (float lean in new[] { 0f, 0.10f })
+            {
+                Vector3 neck = new Vector3(Eye.x, Eye.y, Eye.z - 0.09f - lean);
+                foreach (var (what, yaw, at) in targets)
+                {
+                    Vector3 eye = neck + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0f, 0.09f);
+                    if (HitsAny(meshes, eye, at))
+                        blocked.Add($"{what} {at.ToString("F2")} from {eye.ToString("F3")}");
+                }
+            }
+            Assert.IsEmpty(blocked, "sight lines the chair blocks");
+        }
+
+        static bool HitsAny((Vector3[] verts, int[] tris)[] meshes, Vector3 from, Vector3 to)
+        {
+            Vector3 d = to - from;
+            foreach (var (v, t) in meshes)
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    // Moller-Trumbore, both faces, 0 < t < 1 along the segment
+                    Vector3 a = v[t[i]], e1 = v[t[i + 1]] - a, e2 = v[t[i + 2]] - a;
+                    Vector3 p = Vector3.Cross(d, e2);
+                    float det = Vector3.Dot(e1, p);
+                    if (Mathf.Abs(det) < 1e-9f) continue;
+                    Vector3 s = from - a;
+                    float u = Vector3.Dot(s, p) / det;
+                    if (u < 0f || u > 1f) continue;
+                    Vector3 q = Vector3.Cross(s, e1);
+                    float w = Vector3.Dot(d, q) / det;
+                    if (w < 0f || u + w > 1f) continue;
+                    float k = Vector3.Dot(e2, q) / det;
+                    if (k > 1e-4f && k < 1f) return true;
+                }
+            return false;
+        }
+
+        [Test]
+        public void Seat_HingesAndPadsUnmoved()
+        {
+            // Baseline recorded 2026-12-11 from PilotChair.prefab before the crew seat (chair-local = mech space).
+            var baseline = new (string path, Vector3 at)[]
+            {
+                ("Model/Hinge_L", new Vector3(-0.22000f, 2.68235f, -0.05000f)),
+                ("Model/Hinge_R", new Vector3(0.22000f, 2.68235f, -0.05000f)),
+                ("Model/Plate_L", new Vector3(-0.22000f, 2.68235f, -0.05000f)),
+                ("Model/Plate_R", new Vector3(0.22000f, 2.68235f, -0.05000f)),
+                ("Model/Plate_L/Pad_L", new Vector3(-0.09000f, 2.70235f, -0.08076f)),
+                ("Model/Plate_R/Pad_R", new Vector3(0.10300f, 2.70235f, -0.09076f)),
+            };
+            Transform chair = _fitting.Find("PilotChair");
+            Assert.IsNotNull(chair, "Fitting/PilotChair");
+            foreach (var (path, at) in baseline)
+            {
+                Transform t = chair.Find(path);
+                Assert.IsNotNull(t, "PilotChair/" + path);
+                Vector3 now = chair.InverseTransformPoint(t.position);
+                Assert.Less(Vector3.Distance(now, at), 0.001f, $"{path} at {now.ToString("F4")}, was {at.ToString("F4")}");
+            }
         }
 
         [Test]
@@ -225,7 +321,9 @@ namespace IronLiturgy.Tests
             Assert.IsEmpty(Stray<PokeSwitch>(), "poke switches");
             Assert.IsEmpty(Stray<KitPart>(), "kit parts");
             var allowed = new[] { typeof(PilotSeat), typeof(Fingertips), typeof(CockpitStartup),   // cockpit move plan Task 6: the start-up, on Fitting
-                                  typeof(CockpitHands), typeof(CockpitFan) };   // deferred clean-up (owner 2026-12-09): the hands' pick, on Fitting; the cab fan on the dash
+                                  typeof(CockpitHands), typeof(CockpitFan),   // deferred clean-up (owner 2026-12-09): the hands' pick, on Fitting; the cab fan on the dash
+                                  typeof(CockpitAudio),   // cockpit finish Task 20: the start-up's sounds, on Fitting beside it
+                                  typeof(CockpitElectrics) };   // cockpit finish Task 8: the electrical hub, on Fitting
             var mech = All<MonoBehaviour>()
                 .Where(c => c != null && c.GetType().Namespace == "IronLiturgy.Mech" && !allowed.Contains(c.GetType()) && !Home(c))
                 .Select(c => c.GetType().Name + " on " + c.name).ToArray();

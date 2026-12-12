@@ -63,6 +63,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitGrabFilter
   hands: 0
   fallbackRadius: 0.1
+  reach: 0
 --- !u!114 &3426879888420892282
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -140,8 +141,8 @@ MonoBehaviour:
   m_AutoFindParentInteractableInHierarchy: 0
   m_ParentInteractableObject: {fileID: 0}
   handle: {fileID: 3549405186881084381}
-  maxTravel: 0.03
-  returnSpeed: 0.25
+  maxTravel: 0.06
+  returnSpeed: 0.5
   fireAt: 0.85
   rearmBelow: 0.2
   latching: 0
@@ -171,16 +172,17 @@ MonoBehaviour:
   - {fileID: 478307304480065336}
   - {fileID: 8714903983836912691}
   handle: {fileID: 3549405186881084381}
-  pivot: {x: 0, y: -0.035, z: 0}
-  kickPerSpeed: 3
+  pivot: {x: 0, y: -0.07, z: 0}
+  damping: 1.2
+  inertia: 0.25
   restPositions:
-  - {x: -0, y: -0.005, z: 0}
-  - {x: -0, y: -0.017, z: 0}
-  - {x: -0, y: -0.029, z: 0}
-  - {x: -0, y: -0.041, z: 0}
-  - {x: -0, y: -0.053, z: 0}
-  - {x: -0, y: -0.065, z: 0}
-  - {x: -0, y: -0.077, z: 0}
+  - {x: -0, y: -0.01, z: 0}
+  - {x: -0, y: -0.034, z: 0}
+  - {x: -0, y: -0.058, z: 0}
+  - {x: -0, y: -0.082, z: 0}
+  - {x: -0, y: -0.106, z: 0}
+  - {x: -0, y: -0.13, z: 0}
+  - {x: -0, y: -0.154, z: 0}
   restRotations:
   - {x: 0, y: -0, z: -0, w: 1}
   - {x: 0, y: -0, z: -0, w: 1}
@@ -243,8 +245,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.044, y: 0.018, z: 0.018}
-  m_Center: {x: 0, y: -0.015, z: 0}
+  m_Size: {x: 0.088, y: 0.036, z: 0.036}
+  m_Center: {x: 0, y: -0.03, z: 0}
 --- !u!1001 &2951533797962959863
 PrefabInstance:
   m_ObjectHideFlags: 0

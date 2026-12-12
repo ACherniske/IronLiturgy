@@ -310,5 +310,61 @@ namespace IronLiturgy.Tests
             Assert.AreEqual(StartStep.Powered, c.Step);
             Assert.IsTrue(c.ApuRunning && c.DriveRunning(0) && c.DriveRunning(1));
         }
+        // ---- Cockpit finish Task 9: the APU knob to OFF ----
+
+        [Test]
+        public void ApuOff_DrivesRunning_StaysPowered_ApuWindsDown()
+        {
+            var c = Started(out var i);
+            i.ApuOff = true;
+            Run(c, ref i, StartupChecklist.WindDownSeconds + 0.5f);
+            Assert.IsFalse(c.ApuRunning, "the APU stopped");
+            Assert.AreEqual(0f, c.ApuRpm01, 1e-4f, "wound down");
+            Assert.IsTrue(c.DriveRunning(0) && c.DriveRunning(1), "the drives are the engines: still running");
+            Assert.IsTrue(c.Powered, "the start-up isn't undone");
+        }
+
+        [Test]
+        public void ApuOff_BeforeTheDrives_BackToTheApuStep()
+        {
+            var c = new StartupChecklist(false);
+            var i = Cold;
+            i.KeyOn = i.BatteryOn = i.ApuStartHeld = true;
+            Run(c, ref i, StartupChecklist.ApuSeconds + 0.1f);
+            i.ApuStartHeld = false;
+            Run(c, ref i, 0.1f);
+            Assert.AreEqual(StartStep.Drives, c.Step);
+            i.ApuOff = true;
+            Run(c, ref i, 0.1f);
+            Assert.IsFalse(c.ApuRunning);
+            Assert.AreEqual(StartStep.Apu, c.Step, "no drive yet: the APU's needed again");
+            SetStarter(ref i, 0, true);
+            Run(c, ref i, 2f);
+            Assert.IsFalse(c.Cranking(0), "no APU, no crank");
+        }
+
+        [Test]
+        public void OneDriveRunning_ApuOff_TheOtherCantStart()
+        {
+            var c = new StartupChecklist(false);
+            var i = Cold;
+            i.KeyOn = i.BatteryOn = i.ApuStartHeld = true;
+            Run(c, ref i, StartupChecklist.ApuSeconds + 0.1f);
+            i.ApuStartHeld = false;
+            SetStarter(ref i, 0, true);
+            Run(c, ref i, 5f);
+            SetCutoff(ref i, 0, true);
+            SetStarter(ref i, 0, false);
+            Run(c, ref i, 0.1f);
+            Assert.IsTrue(c.DriveRunning(0));
+            i.ApuOff = true;
+            Run(c, ref i, 0.1f);
+            Assert.IsTrue(c.DriveRunning(0), "the left drive keeps running");
+            Assert.AreEqual(StartStep.Apu, c.Step, "the right still needs the APU");
+            i.ApuOff = false;
+            i.ApuStartHeld = true;
+            Run(c, ref i, StartupChecklist.ApuSeconds + 0.1f);
+            Assert.AreEqual(StartStep.Drives, c.Step, "the APU back: on to the right drive, nothing jammed");
+        }
     }
 }

@@ -47,6 +47,9 @@ namespace IronLiturgy.Mech
         /// <summary>All the lamps turned down (ANN LT at DIM): 1 as they are.</summary>
         public float Brightness { get; set; } = 1f;
 
+        /// <summary>The bus's supply (cockpit finish Task 9: dips while the generators are skipped): 1 steady.</summary>
+        public float Supply { get; set; } = 1f;
+
         /// <summary>Sets the lens and colour from code (builders and tests).</summary>
         public void Bind(Renderer lens, int index, Color lampColour, float lampIntensity)
         {
@@ -75,7 +78,7 @@ namespace IronLiturgy.Mech
         {
             Init();
             if (target == null) return;
-            float level = (Test ? 1f : _rule.Level(time)) * Brightness;
+            float level = (Test ? 1f : _rule.Level(time)) * Brightness * Supply;
             if (level == _written) return;
             _written = level;
             Color c = colour * (level * intensity);

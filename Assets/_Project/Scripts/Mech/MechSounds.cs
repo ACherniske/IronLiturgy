@@ -499,6 +499,162 @@ namespace IronLiturgy.Mech
             });
         }
 
+        // ---- the start-up and cabin (cockpit finish Task 20) ----------------------------------------------------
+        // Loops are 1 or 2 s with every tone a whole number of cycles in them, and their noise run on a fade past the end
+        // and faded back in at the start (LoopNoise), so they loop without a click.
+
+        /// <summary>Low-passed noise, n samples, its start faded in from a run past its end: it loops seamlessly.</summary>
+        static float[] LoopNoise(int seed, float length, float smooth)
+        {
+            int n = Mathf.CeilToInt(Rate * length);
+            const int Fade = Rate / 10;
+            var rng = new System.Random(seed);
+            var raw = new float[n + Fade];
+            float lp = 0f;
+            for (int k = 0; k < raw.Length; k++)
+            {
+                lp += smooth * ((float)(rng.NextDouble() * 2.0 - 1.0) - lp);
+                raw[k] = lp;
+            }
+            var o = new float[n];
+            for (int k = 0; k < n; k++) o[k] = k < Fade ? Mathf.Lerp(raw[n + k], raw[k], k / (float)Fade) : raw[k];
+            float peak = 1e-6f;
+            foreach (float v in o) peak = Mathf.Max(peak, Mathf.Abs(v));
+            for (int k = 0; k < n; k++) o[k] /= peak;
+            return o;
+        }
+
+        static float Noise(float[] loop, float t) => loop[Mathf.Min((int)(t * Rate), loop.Length - 1)];
+
+        /// <summary>A relay pulling in (or dropping out): a hard tick with a short metal ring and a small thump.</summary>
+        public static AudioClip RelayClick()
+        {
+            var rng = new System.Random(808);
+            return Build("RelayClick", 0.09f, t =>
+            {
+                float tick = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 900f);
+                float ring = Mathf.Sin(2f * Mathf.PI * 2400f * t) * Mathf.Exp(-t * 110f);
+                float thump = Mathf.Sin(2f * Mathf.PI * 170f * t) * Mathf.Exp(-t * 70f);
+                return 0.8f * tick + 0.3f * ring + 0.35f * thump;
+            });
+        }
+
+        /// <summary>The APU running: a turbine whine over rushing air, a 1 s loop; its source sets the pitch by its speed.</summary>
+        public static AudioClip ApuWhine()
+        {
+            float[] air = LoopNoise(4101, 1f, 0.25f);
+            return Build("ApuWhine", 1f, t =>
+            {
+                float w = 2f * Mathf.PI * t;
+                float whine = Mathf.Sin(w * 420f) + 0.45f * Mathf.Sin(w * 840f) + 0.2f * Mathf.Sin(w * 1260f) + 0.1f * Mathf.Sin(w * 2950f);
+                float wobble = 0.85f + 0.15f * Mathf.Sin(w * 7f);
+                return 0.22f * whine * wobble + 0.25f * Noise(air, t);
+            });
+        }
+
+        /// <summary>A starter turning a drive over: a geared grind that swells on each compression stroke, five a second,
+        /// a 1 s loop.</summary>
+        public static AudioClip StarterCrank()
+        {
+            float[] grit = LoopNoise(4202, 1f, 0.3f);
+            return Build("StarterCrank", 1f, t =>
+            {
+                float w = 2f * Mathf.PI * t;
+                float stroke = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(w * 5f), 2f);   // 0..1, five strokes
+                // a buzzy motor (a few harmonics of 95 Hz: a raw saw would jump at the loop's seam)
+                float motor = 0.6f * (Mathf.Sin(w * 95f) + 0.5f * Mathf.Sin(w * 190f) + 0.33f * Mathf.Sin(w * 285f) + 0.25f * Mathf.Sin(w * 380f));
+                return (0.15f + 0.85f * stroke) * (0.35f * motor + 0.3f * Noise(grit, t)) + 0.25f * stroke * Mathf.Sin(w * 45f);
+            });
+        }
+
+        /// <summary>A drive cut to IDLE before it was turning fast enough: two or three wet pops and a sag.</summary>
+        public static AudioClip DriveCough()
+        {
+            var rng = new System.Random(4303);
+            float low = 0f;
+            float[] pops = { 0f, 0.17f, 0.31f };
+            return Build("DriveCough", 0.7f, t =>
+            {
+                low += 0.12f * ((float)(rng.NextDouble() * 2.0 - 1.0) - low);
+                float e = 0f;
+                for (int i = 0; i < pops.Length; i++)
+                {
+                    float d = t - pops[i];
+                    if (d >= 0f) e += (1f - 0.3f * i) * Mathf.Exp(-d * 28f);
+                }
+                return Mathf.Clamp(e, 0f, 1.2f) * (0.7f * low * 3f + 0.4f * Mathf.Sin(2f * Mathf.PI * 55f * t));
+            });
+        }
+
+        /// <summary>A drive catching: a bark, then its note climbing and settling into the run.</summary>
+        public static AudioClip DriveCatch()
+        {
+            var rng = new System.Random(4404);
+            float low = 0f, phase = 0f;
+            return Build("DriveCatch", 1.0f, t =>
+            {
+                low += 0.15f * ((float)(rng.NextDouble() * 2.0 - 1.0) - low);
+                float f = Mathf.Lerp(30f, 52f, Mathf.Clamp01(t / 0.4f));
+                phase += 2f * Mathf.PI * f / Rate;
+                float bark = Mathf.Exp(-t * 18f);
+                float roar = Mathf.Clamp01(t / 0.08f) * Mathf.Exp(-t * 4.5f);
+                return 0.9f * bark * low * 3f + 0.6f * roar * (Mathf.Sin(phase) + 0.4f * Mathf.Sin(2f * phase)) + 0.25f * roar * low * 2f;
+            });
+        }
+
+        /// <summary>A drive running, with its generator: a low throb of firing pulses, twelve a second, and a faint
+        /// generator whine; a 1 s loop, its source setting the pitch by the drive's speed.</summary>
+        public static AudioClip DriveRun()
+        {
+            float[] rough = LoopNoise(4505, 1f, 0.08f);
+            return Build("DriveRun", 1f, t =>
+            {
+                float w = 2f * Mathf.PI * t;
+                float pulse = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(w * 12f), 3f);
+                float body = Mathf.Sin(w * 36f) + 0.5f * Mathf.Sin(w * 72f) + 0.2f * Mathf.Sin(w * 108f);
+                float gen = 0.06f * Mathf.Sin(w * 400f) + 0.03f * Mathf.Sin(w * 800f);
+                return 0.3f * body * (0.55f + 0.45f * pulse) + 0.3f * pulse * Noise(rough, t) + gen;
+            });
+        }
+
+        /// <summary>A CRT coming on: the degauss thunk, a buzz dying away under it, and a faint rising sweep.</summary>
+        public static AudioClip CrtThunk()
+        {
+            var rng = new System.Random(4606);
+            float phase = 0f;
+            return Build("CrtThunk", 0.6f, t =>
+            {
+                float thump = Mathf.Sin(2f * Mathf.PI * 75f * t) * Mathf.Exp(-t * 22f);
+                float buzz = (Mathf.Sin(2f * Mathf.PI * 60f * t) > 0f ? 1f : -1f) * 0.25f * Mathf.Exp(-t * 9f);
+                phase += 2f * Mathf.PI * Mathf.Lerp(900f, 3200f, t / 0.6f) / Rate;
+                float sweep = 0.05f * Mathf.Sin(phase) * Mathf.Exp(-t * 6f);
+                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 300f);
+                return 0.7f * thump + 0.5f * buzz + sweep + 0.4f * crack;
+            });
+        }
+
+        /// <summary>A CRT on: its 15.7 kHz line whine, faint, over a little mains buzz; a 1 s loop.</summary>
+        public static AudioClip CrtWhine()
+        {
+            return Build("CrtWhine", 1f, t =>
+            {
+                float w = 2f * Mathf.PI * t;
+                return 0.045f * Mathf.Sin(w * 15734f) + 0.03f * Mathf.Sin(w * 100f) + 0.012f * Mathf.Sin(w * 200f);
+            });
+        }
+
+        /// <summary>The cabin: a deep structural rumble and moving air, a 2 s loop; louder as the drives spin.</summary>
+        public static AudioClip CabinBed()
+        {
+            float[] deep = LoopNoise(4707, 2f, 0.01f);
+            float[] air = LoopNoise(4708, 2f, 0.2f);
+            return Build("CabinBed", 2f, t =>
+            {
+                float hum = Mathf.Sin(2f * Mathf.PI * 31f * t) + 0.4f * Mathf.Sin(2f * Mathf.PI * 62f * t);
+                return 0.5f * Noise(deep, t) + 0.12f * Noise(air, t) + 0.15f * hum;
+            });
+        }
+
         static AudioClip Build(string name, float length, System.Func<float, float> sample)
         {
             int n = Mathf.CeilToInt(Rate * length);

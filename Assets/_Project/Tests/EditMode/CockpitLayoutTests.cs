@@ -91,7 +91,7 @@ namespace IronLiturgy.Tests
             var want = new Dictionary<string, int>
             {
                 { "Legs", 11 }, { "Power", 10 }, { "Avionics", 7 }, { "Caution", 15 }, { "Master", 4 },
-                { "EndL", 1 }, { "EndR", 1 }, { "Comms", 7 }, { "Lights", 4 }, { "Breakers", 17 },
+                { "EndL", 0 }, { "EndR", 0 }, { "Comms", 7 }, { "Lights", 4 }, { "Breakers", 17 },
                 { "Armament", 6 }, { "Environment", 5 }, { "Hatch", 3 }, { "Slot", 4 },
             };
             foreach (var kv in want)
@@ -295,5 +295,21 @@ namespace IronLiturgy.Tests
 
         static void AssertNear(Vector3 want, Vector3 got, string what) =>
             Assert.Less(Vector3.Distance(want, got), 0.002f, what + ": " + got.ToString("F3"));
+
+        [Test]
+        public void EveryToggle3_HasAStart()
+        {
+            // Cockpit finish plan, Task 7: every three-way switch starts somewhere on purpose (the index into its
+            // Positions: 0 the printed bottom, Down; 1 the middle; 2 the top, Up).
+            var expected = new Dictionary<string, string> { ["FAN"] = "OFF", ["SHUTTER"] = "AUTO", ["ANN_LT"] = "BRT" };
+            var all = CockpitLayout.Zones.SelectMany(z => z.Controls).Where(c => c.Kit == KitKind.Toggle3).ToArray();
+            Assert.IsNotEmpty(all, "three-way switches");
+            foreach (PanelControl c in all)
+            {
+                Assert.That(c.Start >= 0 && c.Start < c.Positions.Length, $"{c.Id} has a start ({c.Start})");
+                if (expected.TryGetValue(c.Id, out string at)) Assert.AreEqual(at, c.Positions[c.Start], c.Id + " starts at " + at);
+            }
+            Assert.That(expected.Keys.All(k => all.Any(c => c.Id == k)), "FAN, SHUTTER and ANN LT are three-way switches");
+        }
     }
 }

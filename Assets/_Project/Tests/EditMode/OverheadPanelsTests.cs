@@ -66,8 +66,6 @@ namespace IronLiturgy.Tests
         [TestCase("Avionics")]
         [TestCase("Caution")]
         [TestCase("Master")]
-        [TestCase("EndL")]
-        [TestCase("EndR")]
         [TestCase("Comms")]
         [TestCase("Breakers")]
         [TestCase("Armament")]
@@ -248,6 +246,28 @@ namespace IronLiturgy.Tests
             var lso = new UnityEditor.SerializedObject(lt);
             Assert.AreSame(ann, lso.FindProperty("annLt").objectReferenceValue);
             Assert.AreEqual("Fitting", ((Transform)lso.FindProperty("scope").objectReferenceValue).name);
+        }
+
+        [Test]
+        public void SlotConduits_RunOnToFrontBoxes()
+        {
+            // Cockpit finish look gate (owner, Task 3): the slot's conduits stopped mid-roof; they run on to the front
+            // and end in junction boxes like the back ones.
+            foreach (string side in new[] { "L", "R" })
+            {
+                string name = side == "L" ? "Left" : "Right";
+                Bounds back = GameObject.Find("Fitting/Panels/Panel_Slot/CONDUITS/" + name).GetComponent<Renderer>().bounds;
+                GameObject frontGo = GameObject.Find("Fitting/Panels/Detail/ConduitsFront" + side);
+                Assert.IsNotNull(frontGo, "ConduitsFront" + side + ": the conduits carry on forward");
+                Bounds front = frontGo.GetComponent<Renderer>().bounds;
+                Assert.AreEqual(back.max.z, front.min.z, 0.003f, name + "Front: carries on from where the back run ends");
+                Assert.Less(Mathf.Abs(front.center.x - back.center.x), 0.001f, name + "Front: on the same line");
+                GameObject boxGo = GameObject.Find("Fitting/Panels/Detail/JunctionBoxF" + side);
+                Assert.IsNotNull(boxGo, "JunctionBoxF" + side + ": a box at the front end");
+                Bounds box = boxGo.GetComponent<Renderer>().bounds;
+                Assert.Greater(front.max.z - box.min.z, 0.003f, "JunctionBoxF" + side + ": the tubes run into its glands");
+                Assert.Less(Mathf.Abs(box.center.x - front.center.x), 0.001f, "JunctionBoxF" + side + ": on the run's line");
+            }
         }
 
         [Test]

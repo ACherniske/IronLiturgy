@@ -18,6 +18,8 @@ namespace IronLiturgy.Mech
 
         [SerializeField] ThreeWaySwitch fanSwitch;
         [SerializeField] CockpitStartup startup;
+        [Tooltip("The electrical hub (cockpit finish Task 8): this system's power is its circuit there; none, as before.")]
+        [SerializeField] CockpitElectrics electrics;
         [SerializeField] Transform blades;
         [Tooltip("The blades' spin axis in their own space (the hub's axis, toward the front guard).")]
         [SerializeField] Vector3 axis = Vector3.forward;
@@ -69,7 +71,8 @@ namespace IronLiturgy.Mech
 
         float Want()
         {
-            if (startup == null || !startup.BusLive || fanSwitch == null) return 0f;
+            bool fed = electrics != null ? electrics.Has(Circuit.Fan) : startup != null && startup.BusLive;
+            if (!fed || fanSwitch == null) return 0f;
             ThreeWay at = fanSwitch.State;
             return at == offAt ? 0f : at == ThreeWay.Centre ? LoRevs : HiRevs;
         }

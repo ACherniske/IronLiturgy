@@ -15,7 +15,7 @@ namespace IronLiturgy.Editor
         public const string ModelFolder = "Assets/_Project/Models/ControlKit/";
         public const string MaterialFolder = "Assets/_Project/Materials/ControlKit/";
         public const string AtlasPath = "Assets/_Project/Textures/ControlKit/KitMasks.png";
-        public static readonly string[] Slots = { "Paint", "Rubber", "Brass", "Steel", "Lens", "Red", "Marking", "Yellow", "Glass" };
+        public static readonly string[] Slots = { "Paint", "Rubber", "Brass", "Steel", "Lens", "Red", "Marking", "Yellow", "Glass", "SteelWorn" };   // SteelWorn: the shutter's rails, rubbed bright (finish Task 6)
 
         // Bump to reimport every kit asset when these rules change.
         public override uint GetVersion() => 5;
