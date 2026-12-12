@@ -224,5 +224,91 @@ namespace IronLiturgy.Tests
                 Object.DestroyImmediate(mech);
             }
         }
+        // ---- Task 9: the sources and the instruments ----
+
+        T Part<T>(string path) where T : Component
+        {
+            var t = _rig.Find(path);
+            Assert.IsNotNull(t, path);
+            var c = t.GetComponentInChildren<T>(true);
+            Assert.IsNotNull(c, path + " has a " + typeof(T).Name);
+            return c;
+        }
+
+        [Test]
+        public void Wired_SourcesAndInstruments()
+        {
+            var so = new SerializedObject(_hub);
+            void Is(string field, Object expected) => Assert.AreSame(expected, so.FindProperty(field).objectReferenceValue, field);
+            Is("startup", _rig.GetComponent<CockpitStartup>());
+            Is("genL", Part<PokeSwitch>("Panels/Panel_Power/GEN_L"));
+            Is("genR", Part<PokeSwitch>("Panels/Panel_Power/GEN_R"));
+            Is("dcVolts", Part<NeedleGauge>("Panels/Panel_Power/DC_VOLTS"));
+            Is("genOffL", Part<KitLamp>("Panels/Panel_Power/GEN_OFF_L"));
+            Is("genOffR", Part<KitLamp>("Panels/Panel_Power/GEN_OFF_R"));
+            Is("battDisch", Part<KitLamp>("Panels/Panel_Power/BATT_DISCH"));
+            var low = Part<KitLamp>("Panels/Panel_Caution/BUS_LOW");
+            Is("busLow", low);
+            Assert.AreEqual("BUS LOW", _rig.Find("Panels/Panel_Caution/BUS_LOW").GetComponentsInChildren<TMPro.TMP_Text>(true).First(t => t.name == "Legend").text, "its words");
+            Color c = new SerializedObject(low).FindProperty("colour").colorValue;
+            Assert.That(c.r > 0.9f && c.g < 0.3f, "BUS LOW is red, not amber: " + c);
+            Assert.IsNull(_rig.Find("Panels/Panel_Caution/BLANK"), "the spare window used");
+        }
+
+        [Test]
+        public void Instruments_FollowTheBus()
+        {
+            LiveByHand();
+            var volts = Part<NeedleGauge>("Panels/Panel_Power/DC_VOLTS");
+            KitLamp offL = Part<KitLamp>("Panels/Panel_Power/GEN_OFF_L"), offR = Part<KitLamp>("Panels/Panel_Power/GEN_OFF_R");
+            KitLamp disch = Part<KitLamp>("Panels/Panel_Power/BATT_DISCH"), low = Part<KitLamp>("Panels/Panel_Caution/BUS_LOW");
+            _hub.BindSources(null, null, null, volts, offL, offR, disch, low);
+
+            _hub.Tick(0f, 0f);
+            Assert.AreEqual(24f / 30f, volts.Target, 1e-3f, "BATT alone: 24 V, on the mark");
+            Assert.AreEqual(LampMode.On, disch.Mode, "BATT DISCH");
+            _hub.Bus.SetSources(false, true, true, true, true);
+            _hub.Tick(0f, 0f);
+            Assert.AreEqual(26f / 30f, volts.Target, 1e-3f, "the APU: 26 V");
+            Assert.AreEqual(LampMode.On, offL.Mode, "GEN OFF L: its drive running, its generator off");
+            Assert.AreEqual(LampMode.Off, offR.Mode, "GEN R online");
+            Assert.AreEqual(LampMode.Off, disch.Mode);
+            _hub.Bus.SetSources(true, true, true, true, false);
+            _hub.Tick(0f, 0f);
+            Assert.AreEqual(28f / 30f, volts.Target, 1e-3f, "carried: 28 V");
+            Assert.AreEqual(LampMode.Off, offL.Mode);
+
+            _hub.Bus.SetSources(false, false, true, true, false);
+            for (int s = 0; s < 50; s++) _hub.Tick(1f, s);
+            Assert.AreEqual(LampMode.On, low.Mode, "50 s on the battery: BUS LOW");
+            Assert.IsFalse(_hub.Has(Circuit.Hud), "the HUD dropped out");
+        }
+
+        [Test]
+        public void GensSkipped_EveryLampAndTheDomeFlicker()
+        {
+            LiveByHand();
+            _hub.BindSources(null, null, null, null, null, null, null, null);
+            var dome = _rig.GetComponentInChildren<DomeLight>(true);
+            var lamp = (Light)new SerializedObject(dome).FindProperty("lamp").objectReferenceValue;
+            var knob = (RotaryKnob)new SerializedObject(dome).FindProperty("cabin").objectReferenceValue;
+            knob.Drive(knob.StepDegrees * 5);
+            knob.EndDrive();
+            dome.Tick(Dt);
+            float steady = lamp.intensity;
+            _hub.Bus.SetSources(false, false, true, true, true);
+            float dip = Enumerable.Range(0, 720).Select(f => f / 72f).First(t => ElectricBus.FlickerLevel(t) < 0.9f);
+            _hub.Tick(0f, dip);
+            Assert.Less(_hub.LampFlicker, 0.9f, "a dip");
+            var legend = Part<KitLamp>("Panels/Panel_Power/GEN_OFF_L");
+            Assert.AreEqual(_hub.LampFlicker, legend.Supply, 1e-4f, "the legends dip with it");
+            dome.Tick(Dt);
+            Assert.Less(lamp.intensity, 0.9f * steady, "the dome dips with it");
+            _hub.Bus.SetSources(true, true, true, true, true);
+            _hub.Tick(0f, dip);
+            dome.Tick(Dt);
+            Assert.AreEqual(1f, legend.Supply, "the generators on: steady");
+            Assert.AreEqual(steady, lamp.intensity, 1e-4f);
+        }
     }
 }

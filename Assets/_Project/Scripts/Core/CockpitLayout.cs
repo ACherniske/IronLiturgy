@@ -246,7 +246,7 @@ namespace IronLiturgy.Core
                 Skipped("HYD VALVE", "hydraulic valve"), C("ELEC", KitKind.Legend, 0, "Lit while the generators are off"),
                 Skipped("AVIONICS", "avionics"), Skipped("GYRO", "gyro"), Skipped("BEACON", "beacon"),
                 C("RANGE", KitKind.Legend, 0, "Lit while range control hasn't been called"),
-                C("BLANK", KitKind.Legend, 0, "Spare window, never lit"),
+                C("BUS LOW", KitKind.Legend, 0, "Red under 22 V: on the battery alone too long, the HUD and the CRTs drop out"),   // cockpit finish Task 9: was the spare BLANK window
                 C("COOLANT PRESS", KitKind.Legend, 0, "Amber at 75 % coolant pressure"),
                 C("OVERHEAT", KitKind.Legend, 0, "Red at 90 % coolant pressure"),
                 C("DERATE", KitKind.Legend, 0, "Amber at 100 % until a purge: the drives are held back"),

@@ -34,6 +34,7 @@ namespace IronLiturgy.Mech
         MaterialPropertyBlock _block;
         int _step = -1;
         bool _red;
+        float _supply = 1f;
 
         /// <summary>0 (off or unpowered) .. 1 (BRT).</summary>
         public float Level => _step <= 0 ? 0f : Steps[_step] / Steps[Steps.Length - 1];
@@ -53,18 +54,21 @@ namespace IronLiturgy.Mech
 
         public void Tick(float dt)
         {
-            bool powered = electrics != null ? electrics.Has(Circuit.CabinLt) : power != null && power.BatteryOn;
+            // A battery circuit (BATT alone, the layout's word; cockpit finish Task 9), through CAB LT's breaker.
+            bool powered = electrics != null ? electrics.HasHot(Circuit.CabinLt) : power != null && power.BatteryOn;
+            float supply = electrics != null ? electrics.LampFlicker : 1f;
             int step = powered && cabin != null ? Mathf.Clamp(cabin.Index, 0, Steps.Length - 1) : 0;
             bool red = whiteRed != null && whiteRed.IsOn;
-            if (step == _step && red == _red) return;
+            if (step == _step && red == _red && supply == _supply) return;
             _step = step;
             _red = red;
+            _supply = supply;
             Write();
         }
 
         void Write()
         {
-            float intensity = Steps[_step] * (_red ? RedFactor : 1f);
+            float intensity = Steps[_step] * (_red ? RedFactor : 1f) * _supply;
             Color colour = _red ? RedGlow : White;
             if (lamp != null)
             {

@@ -9,6 +9,8 @@ namespace IronLiturgy.Core
     public struct StartupInputs
     {
         public bool KeyOn, BatteryOn, ApuStartHeld, StarterL, StarterR, CutoffIdleL, CutoffIdleR, LegLocksHome;
+        /// <summary>The APU knob at OFF (cockpit finish Task 9): the APU stops; running drives keep running.</summary>
+        public bool ApuOff;
     }
 
     /// <summary>
@@ -83,9 +85,9 @@ namespace IronLiturgy.Core
             bool live = i.KeyOn && i.BatteryOn;
 
             // The APU.
-            if (!live) _apuRunning = false;
+            if (!live || i.ApuOff) _apuRunning = false;
             if (_apuRunning) _apuRpm = Up(_apuRpm, dt / ApuSeconds);
-            else if (live && i.ApuStartHeld)
+            else if (live && i.ApuStartHeld && !i.ApuOff)
             {
                 _apuRpm = Up(_apuRpm, dt / ApuSeconds);
                 if (_apuRpm >= Mark) _apuRunning = true;
@@ -93,23 +95,23 @@ namespace IronLiturgy.Core
             else _apuRpm = Down(_apuRpm, dt);
 
             // The drives.
-            _crankL = Leg(dt, live && _apuRunning, i.StarterL, i.CutoffIdleL, ref _rpmL, ref _runL, ref _cutoffWasL, ref _coughsL);
-            _crankR = Leg(dt, live && _apuRunning, i.StarterR, i.CutoffIdleR, ref _rpmR, ref _runR, ref _cutoffWasR, ref _coughsR);
+            // A drive needs the APU to start; once running it's an engine of its own (cockpit finish Task 9).
+            _crankL = Leg(dt, live, live && _apuRunning, i.StarterL, i.CutoffIdleL, ref _rpmL, ref _runL, ref _cutoffWasL, ref _coughsL);
+            _crankR = Leg(dt, live, live && _apuRunning, i.StarterR, i.CutoffIdleR, ref _rpmR, ref _runR, ref _cutoffWasR, ref _coughsR);
 
             Step = !i.KeyOn ? StartStep.Key
                 : !i.BatteryOn ? StartStep.Battery
-                : !_apuRunning ? StartStep.Apu
-                : !(_runL && _runR) ? StartStep.Drives
+                : !(_runL && _runR) ? (_apuRunning ? StartStep.Drives : StartStep.Apu)
                 : !i.LegLocksHome ? StartStep.LegLocks
                 : StartStep.Powered;
         }
 
         // One leg's tick; true while its starter cranks it.
-        static bool Leg(float dt, bool ready, bool starter, bool cutoffIdle, ref float rpm, ref bool running, ref bool cutoffWas, ref int coughs)
+        static bool Leg(float dt, bool live, bool ready, bool starter, bool cutoffIdle, ref float rpm, ref bool running, ref bool cutoffWas, ref int coughs)
         {
             bool toIdle = cutoffIdle && !cutoffWas;
             cutoffWas = cutoffIdle;
-            if (!ready || !cutoffIdle) running = false;
+            if (!live || !cutoffIdle) running = false;
             if (running)
             {
                 rpm = Up(rpm, dt / DriveSeconds);

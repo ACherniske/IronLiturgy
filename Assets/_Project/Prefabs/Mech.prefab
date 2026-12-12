@@ -19265,6 +19265,10 @@ PrefabInstance:
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 134489371626511741, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 148286478346739951, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
@@ -19386,6 +19390,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 473287230721584494, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 509090068258413531, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
@@ -19530,6 +19538,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 706411025921817001, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 760592895319649205, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
@@ -19817,6 +19829,10 @@ PrefabInstance:
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1620466930521280956, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 1629087669677495189, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
@@ -19850,6 +19866,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 1713602614814614862, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 1716082501046565817, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
@@ -20025,6 +20045,10 @@ PrefabInstance:
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2118251098451921974, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 2118634407851074340, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
@@ -20034,6 +20058,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 2132164981803931241, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2145506299071600305, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
@@ -20177,6 +20205,10 @@ PrefabInstance:
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2625865985613022728, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 2629291364787842786, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
@@ -20194,6 +20226,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 2656024288730514083, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2661525786081245633, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
@@ -20254,6 +20290,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 2879165825251095088, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 2888811772770455683, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
@@ -20326,6 +20366,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 3066646371773083279, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3071314100005833723, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
@@ -20542,6 +20586,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 3611956327917411279, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 3620207108099657035, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
@@ -21129,6 +21177,10 @@ PrefabInstance:
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 5149833385211361473, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 5165295177897283016, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
@@ -21597,6 +21649,10 @@ PrefabInstance:
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6867938989316337661, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 6872242484280980403, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
@@ -21646,6 +21702,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 6969079070110957937, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 6979945687413127369, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}
@@ -21850,6 +21910,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1714964745007635368}
     - target: {fileID: 7495852909830280306, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
+      propertyPath: haptics
+      value: 
+      objectReference: {fileID: 1714964745007635368}
+    - target: {fileID: 7497666046090068286, guid: b6efbaa32d233f64f9bc996b3529cf11, type: 3}
       propertyPath: haptics
       value: 
       objectReference: {fileID: 1714964745007635368}

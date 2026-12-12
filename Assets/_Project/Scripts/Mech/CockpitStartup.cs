@@ -170,6 +170,7 @@ namespace IronLiturgy.Mech
                 CutoffIdleL = cutoffL != null && cutoffL.IsOn,
                 CutoffIdleR = cutoffR != null && cutoffR.IsOn,
                 LegLocksHome = legLocks == null || legLocks.Pull01 < LocksHomeBelow,
+                ApuOff = apu != null && apu.Index == 0,   // cockpit finish Task 9: the APU can go off
             };
             Checklist.Tick(dt, inputs);
             Show(false, inputs.KeyOn && inputs.BatteryOn);

@@ -13298,6 +13298,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1159534401704564638, guid: 8e59f127501a88946be586a563949363, type: 3}
   m_PrefabInstance: {fileID: 482990924}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &482990926 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6274825239809600864, guid: 8e59f127501a88946be586a563949363, type: 3}
+  m_PrefabInstance: {fileID: 482990924}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3021b48aae10849b2a4b4a1f20f2cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLamp
 --- !u!1 &484884332
 GameObject:
   m_ObjectHideFlags: 0
@@ -14997,6 +15008,14 @@ MonoBehaviour:
   - {fileID: 8015465}
   - {fileID: 124306071}
   - {fileID: 306089777}
+  startup: {fileID: 546659202}
+  genL: {fileID: 1851410455}
+  genR: {fileID: 2025879721}
+  dcVolts: {fileID: 704759062}
+  genOffL: {fileID: 482990926}
+  genOffR: {fileID: 1411721310}
+  battDisch: {fileID: 1461416039}
+  busLow: {fileID: 2077277671}
 --- !u!1 &582007793
 GameObject:
   m_ObjectHideFlags: 0
@@ -18812,6 +18831,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86129c9150f61b44db0b8e8ce7752000, type: 3}
   m_Name: 
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PanelMount
+--- !u!114 &704759062 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8420465151147443021, guid: fac72484fcc052243ae4b57131493512, type: 3}
+  m_PrefabInstance: {fileID: 704759058}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 704759060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f16690e7c9d39cb409e7daf049c55a26, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.NeedleGauge
 --- !u!1 &706678551
 GameObject:
   m_ObjectHideFlags: 0
@@ -38249,6 +38279,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1159534401704564638, guid: 8e59f127501a88946be586a563949363, type: 3}
   m_PrefabInstance: {fileID: 1411721308}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1411721310 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6274825239809600864, guid: 8e59f127501a88946be586a563949363, type: 3}
+  m_PrefabInstance: {fileID: 1411721308}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3021b48aae10849b2a4b4a1f20f2cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLamp
 --- !u!1 &1412678495
 GameObject:
   m_ObjectHideFlags: 0
@@ -39381,6 +39422,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1159534401704564638, guid: 8e59f127501a88946be586a563949363, type: 3}
   m_PrefabInstance: {fileID: 1461416037}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1461416039 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6274825239809600864, guid: 8e59f127501a88946be586a563949363, type: 3}
+  m_PrefabInstance: {fileID: 1461416037}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3021b48aae10849b2a4b4a1f20f2cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLamp
 --- !u!1 &1464611506
 GameObject:
   m_ObjectHideFlags: 0
@@ -50533,6 +50585,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86129c9150f61b44db0b8e8ce7752000, type: 3}
   m_Name: 
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PanelMount
+--- !u!114 &1851410455 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1167298246227449007, guid: 6c27abac39b84204a9ad55bad4869708, type: 3}
+  m_PrefabInstance: {fileID: 1851410451}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1851410453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0568790dd3cd3c468dc72d0dc541c2d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PokeSwitch
 --- !u!1001 &1864252491
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -54356,6 +54419,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86129c9150f61b44db0b8e8ce7752000, type: 3}
   m_Name: 
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PanelMount
+--- !u!114 &2025879721 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1167298246227449007, guid: 6c27abac39b84204a9ad55bad4869708, type: 3}
+  m_PrefabInstance: {fileID: 2025879717}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2025879719}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0568790dd3cd3c468dc72d0dc541c2d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.PokeSwitch
 --- !u!1 &2034325275
 GameObject:
   m_ObjectHideFlags: 0
@@ -55808,9 +55882,17 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6274825239809600864, guid: 8e59f127501a88946be586a563949363, type: 3}
+      propertyPath: colour.b
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 6274825239809600864, guid: 8e59f127501a88946be586a563949363, type: 3}
+      propertyPath: colour.g
+      value: 0.12
+      objectReference: {fileID: 0}
     - target: {fileID: 6662852963507761920, guid: 8e59f127501a88946be586a563949363, type: 3}
       propertyPath: m_text
-      value: BLANK
+      value: BUS LOW
       objectReference: {fileID: 0}
     - target: {fileID: 6662852963507761920, guid: 8e59f127501a88946be586a563949363, type: 3}
       propertyPath: m_fontSize
@@ -55818,7 +55900,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7905151033817049975, guid: 8e59f127501a88946be586a563949363, type: 3}
       propertyPath: m_Name
-      value: BLANK
+      value: BUS_LOW
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -55833,6 +55915,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1159534401704564638, guid: 8e59f127501a88946be586a563949363, type: 3}
   m_PrefabInstance: {fileID: 2077277669}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2077277671 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6274825239809600864, guid: 8e59f127501a88946be586a563949363, type: 3}
+  m_PrefabInstance: {fileID: 2077277669}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b3021b48aae10849b2a4b4a1f20f2cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.KitLamp
 --- !u!1 &2077818988
 GameObject:
   m_ObjectHideFlags: 0

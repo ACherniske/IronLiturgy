@@ -273,8 +273,6 @@ namespace IronLiturgy.Tests
         [Test]
         public void Fitting_OpensDark_BattBringsTheDomeUp()
         {
-            // Cockpit finish Task 8: the dome is on the bus (CABIN LT's breaker), live with the key ON and BATT on.
-            KeySwitch key = null;
             PokeSwitch batt = null;
             bool was = false;
             DomeLight dome = null;
@@ -289,19 +287,14 @@ namespace IronLiturgy.Tests
                 Assert.AreEqual(5, cabin.Index, "CABIN starts at BRT");
                 Assert.IsFalse(fitting.Find("Panels/Panel_Lights/WHITE_RED").GetComponentInChildren<PokeSwitch>().IsOn, "WHITE");
                 was = batt.IsOn;
-                key = (KeySwitch)new SerializedObject(fitting.GetComponent<CockpitStartup>()).FindProperty("masterKey").objectReferenceValue;
                 batt.Set(true, false);
                 dome.Tick(Dt);
-                Assert.IsFalse(lamp.enabled, "BATT on, the key on its hook: the bus dead, dark");
-                key.SeatAndTurnOn();
-                dome.Tick(Dt);
-                Assert.IsTrue(lamp.enabled, "the key ON too: lit");
+                Assert.IsTrue(lamp.enabled, "BATT on: lit");
                 Assert.AreEqual(1f, dome.Level, 1e-4f, "at full");
                 Near(DomeLight.White, lamp.color, "white");
             }
             finally
             {
-                if (key != null) key.ColdStart();
                 if (batt != null) { batt.Set(was, false); dome?.Tick(Dt); }
                 CloseFitting();
             }
