@@ -75,6 +75,9 @@ namespace IronLiturgy.Core
         /// <summary>The boxed group it belongs to, its title printed in the box's top line; null for none.</summary>
         public string Group { get; private set; }
         public Emphasis Emphasis { get; private set; }
+        /// <summary>Where a three-way switch starts: an index into <see cref="Positions"/> (0 the printed bottom, Down;
+        /// 1 the middle; 2 the top, Up); -1 for anything else (cockpit finish Task 7).</summary>
+        public int Start { get; private set; } = -1;
 
         public PanelControl(string label, KitKind kit, int row, string purpose, bool working, params string[] positions)
         {
@@ -107,6 +110,12 @@ namespace IronLiturgy.Core
         internal PanelControl In(string group)
         {
             Group = group;
+            return this;
+        }
+
+        internal PanelControl Starts(int position)
+        {
+            Start = position;
             return this;
         }
 
@@ -319,7 +328,7 @@ namespace IronLiturgy.Core
                     C("MASTER CAUTION", KitKind.LegendButton, 0, "Flashes amber with any new amber light; press to silence the chime and reset"),
                     C("MASTER WARN", KitKind.LegendButton, 0, "Flashes red with any new red light and an alarm; press to silence and reset"),
                     C("ANN LT", KitKind.Toggle3, 0, "TEST lights every lamp and sweeps every needle (springs back); BRT / DIM set all legend lights",
-                        "TEST", "BRT", "DIM"),
+                        "TEST", "BRT", "DIM").Starts(1),
                     C("ALARM", KitKind.Sculpt, 1, "Speaker grille: where the chime and the alarm come from").Sized(0.060f, 0.060f)),
 
                 // The visor's ends: no controls; the conduits that met them are map runs now (SystemsMap.json, finish
@@ -331,7 +340,7 @@ namespace IronLiturgy.Core
                 new PanelZone("Comms", "COMMS", CockpitSurface.PodL, 0.02f, 0.24f, 0.03f, 0.28f,
                     C("RADIO", KitKind.Rotary, 0, "Channel; RANGE is range control", "OFF", "RANGE", "STATIC", "MUSIC").Sized(0.058f, 0.046f),   // look gate 2: room for MUSIC beside it
                     C("VOL", KitKind.Rotary, 0, "Radio volume", "MIN", "MAX"),
-                    C("SHUTTER", KitKind.Toggle3, 0, "The window armour: CLOSE shuts it by hand, AUTO follows power, OPEN winds it up while powered", "CLOSE", "AUTO", "OPEN"),
+                    C("SHUTTER", KitKind.Toggle3, 0, "The window armour: CLOSE shuts it by hand, AUTO follows power, OPEN winds it up while powered", "CLOSE", "AUTO", "OPEN").Starts(1),
                     C("TALK", KitKind.Button, 1, "Optional step: hold on RANGE to call range control and get cleared; lit while transmitting"),
                     C("CALL", KitKind.Legend, 1, "Green, blinks when range control calls"),
                     C("HORN", KitKind.Button, 1, "The horn outside"),
@@ -356,7 +365,7 @@ namespace IronLiturgy.Core
                     C("FEED", KitKind.Legend, 1, "Amber when a box is empty or the feed is jammed: reload")),
 
                 new PanelZone("Environment", "ENVIRONMENT", CockpitSurface.PodR, 0.27f, 0.47f, 0.03f, 0.28f,
-                    C("FAN", KitKind.Toggle3, 0, "The cabin fan (front left end)", "OFF", "LO", "HI"),
+                    C("FAN", KitKind.Toggle3, 0, "The cabin fan (front left end)", "OFF", "LO", "HI").Starts(0),
                     C("COOLANT PUMP", KitKind.Toggle, 0, "Optional step; off, pressure builds faster and the purge does nothing", "OFF", "ON").Prints("COOLANT\nPUMP"),
                     C("WINDOW HEAT", KitKind.Toggle, 0, "Clears misted windscreen edges on a cold start in about 20 s", "OFF", "ON").Prints("WINDOW\nHEAT"),
                     C("COOLANT PRESS", KitKind.Gauge, 1, "Coolant pressure: green, amber from 75 %, red from 90 %").Prints("COOLANT\nPRESS"),
