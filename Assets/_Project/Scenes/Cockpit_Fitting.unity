@@ -292,6 +292,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 8015463}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &8015465 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 8015463}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &12470224
 GameObject:
   m_ObjectHideFlags: 0
@@ -3296,6 +3307,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 124306069}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &124306071 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 124306069}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &124808504
 GameObject:
   m_ObjectHideFlags: 0
@@ -8526,6 +8548,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 306089775}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &306089777 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 306089775}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1001 &308381447
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9702,6 +9735,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.WindscreenHud
   avionics: {fileID: 308381451}
+  electrics: {fileID: 546659205}
   brightness: {fileID: 1731766362}
   colour: {fileID: 1675257721}
   masterCaution: {fileID: 1567427122}
@@ -14816,6 +14850,7 @@ GameObject:
   - component: {fileID: 546659202}
   - component: {fileID: 546659203}
   - component: {fileID: 546659204}
+  - component: {fileID: 546659205}
   m_Layer: 0
   m_Name: Fitting
   m_TagString: Untagged
@@ -14887,6 +14922,7 @@ MonoBehaviour:
   shutterSwitch: {fileID: 740961967}
   closeThrow: -1
   shutterBreaker: {fileID: 1096071107}
+  electrics: {fileID: 546659205}
 --- !u!114 &546659203
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14930,6 +14966,37 @@ MonoBehaviour:
   crtVolume: 0.5
   cueVolume: 0.8
   ease: 3
+--- !u!114 &546659205
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 546659200}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6784f9e1cbb1924f8f6374a163d2dcc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitElectrics
+  masterKey: {fileID: 5482286518991906180}
+  battery: {fileID: 1178859007}
+  breakers:
+  - {fileID: 784101295}
+  - {fileID: 811528587}
+  - {fileID: 1958265756}
+  - {fileID: 1162866223}
+  - {fileID: 1864252493}
+  - {fileID: 1456623132}
+  - {fileID: 2040073215}
+  - {fileID: 1595849907}
+  - {fileID: 1352477976}
+  - {fileID: 873688812}
+  - {fileID: 1715998004}
+  - {fileID: 670375733}
+  - {fileID: 1096071107}
+  - {fileID: 8015465}
+  - {fileID: 124306071}
+  - {fileID: 306089777}
 --- !u!1 &582007793
 GameObject:
   m_ObjectHideFlags: 0
@@ -17783,6 +17850,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 670375731}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &670375733 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 670375731}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &672360541
 GameObject:
   m_ObjectHideFlags: 0
@@ -20417,6 +20495,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 784101293}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &784101295 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 784101293}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &787239683
 GameObject:
   m_ObjectHideFlags: 0
@@ -20785,6 +20874,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 811528585}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &811528587 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 811528585}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &818272573
 GameObject:
   m_ObjectHideFlags: 0
@@ -22362,6 +22462,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 873688810}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &873688812 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 873688810}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &883778992
 GameObject:
   m_ObjectHideFlags: 0
@@ -30799,6 +30910,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 1162866221}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1162866223 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 1162866221}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &1164966995
 GameObject:
   m_ObjectHideFlags: 0
@@ -35988,6 +36110,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 1352477974}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1352477976 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 1352477974}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &1354011963
 GameObject:
   m_ObjectHideFlags: 0
@@ -39074,6 +39207,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 1456623130}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1456623132 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 1456623130}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &1457622424
 GameObject:
   m_ObjectHideFlags: 0
@@ -42500,6 +42644,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 1595849905}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1595849907 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 1595849905}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &1595874542
 GameObject:
   m_ObjectHideFlags: 0
@@ -45629,6 +45784,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 1715998002}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1715998004 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 1715998002}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &1719243021
 GameObject:
   m_ObjectHideFlags: 0
@@ -50433,6 +50599,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 1864252491}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1864252493 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 1864252491}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &1866508368
 GameObject:
   m_ObjectHideFlags: 0
@@ -52925,6 +53102,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 1958265754}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1958265756 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 1958265754}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &1963328964
 GameObject:
   m_ObjectHideFlags: 0
@@ -54075,6 +54263,7 @@ MonoBehaviour:
   cabin: {fileID: 115647967}
   whiteRed: {fileID: 2095370342}
   power: {fileID: 1292926599}
+  electrics: {fileID: 546659205}
   lamp: {fileID: 2018944042}
   lens: {fileID: 2018944043}
 --- !u!1001 &2025879717
@@ -54548,6 +54737,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8885749465930283712, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
   m_PrefabInstance: {fileID: 2040073213}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2040073215 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1118159872265120227, guid: aa9b6e2efe1dd3f4d8a6dab1dfec551a, type: 3}
+  m_PrefabInstance: {fileID: 2040073213}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfcd61544991aa84c95c0d1c42f7df3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CircuitBreaker
 --- !u!1 &2044793374
 GameObject:
   m_ObjectHideFlags: 0
@@ -63449,6 +63649,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronLiturgy.Mech::IronLiturgy.Mech.CockpitFan
   fanSwitch: {fileID: 892283249}
   startup: {fileID: 546659202}
+  electrics: {fileID: 546659205}
   blades: {fileID: 7070317595926312480}
   axis: {x: 7.0663466e-12, y: -0.00000004470348, z: 1}
   offAt: -1

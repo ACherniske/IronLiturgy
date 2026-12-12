@@ -32,6 +32,8 @@ namespace IronLiturgy.Mech
         [SerializeField] AimController aim;
         [Tooltip("ARMAMENT's guarded MASTER ARM: on, the cannon is armed.")]
         [SerializeField] GuardedToggle armSwitch;
+        [Tooltip("The electrical hub (cockpit finish Task 8): this system's power is its circuit there; none, as before.")]
+        [SerializeField] CockpitElectrics electrics;
         [Tooltip("Main power: unpowered, the trigger does nothing. Empty = always powered.")]
         [SerializeField] MechPower power;
 
@@ -110,6 +112,10 @@ namespace IronLiturgy.Mech
 
         /// <summary>MASTER ARM on.</summary>
         public bool Armed => armSwitch != null && armSwitch.IsOn;
+        /// <summary>The ARM circuit live (or no hub): with it dead the trigger is safe, whatever MASTER ARM says.</summary>
+        public bool ArmPowered => electrics == null || electrics.Has(Circuit.Arm);
+        /// <summary>The FEED circuit live (or no hub): with it dead, no round comes up.</summary>
+        public bool Fed => electrics == null || electrics.Has(Circuit.Feed);
 
         void Awake() => Init();
 
@@ -215,7 +221,9 @@ namespace IronLiturgy.Mech
         public FireOutcome PullTrigger()
         {
             Init();
-            FireOutcome outcome = _fire.TryFire(Armed);
+            // Cockpit finish Task 8: ARM's breaker out, safe; FEED's out, no round comes up (the chain stays as it is).
+            bool armed = Armed && ArmPowered;
+            FireOutcome outcome = Fed ? _fire.TryFire(armed) : armed ? FireOutcome.NoChain : FireOutcome.Safe;
             switch (outcome)
             {
                 case FireOutcome.Fired:

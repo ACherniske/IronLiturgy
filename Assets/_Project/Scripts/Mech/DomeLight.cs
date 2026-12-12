@@ -1,3 +1,4 @@
+using IronLiturgy.Core;
 using UnityEngine;
 
 namespace IronLiturgy.Mech
@@ -25,6 +26,8 @@ namespace IronLiturgy.Mech
         [SerializeField] PokeSwitch whiteRed;
         [Tooltip("The chair: its BatteryOn (POWER's BATT) powers the dome. Empty reads as off.")]
         [SerializeField] ChairFold power;
+        [Tooltip("The electrical hub (cockpit finish Task 8): this system's power is its circuit there; none, as before.")]
+        [SerializeField] CockpitElectrics electrics;
         [SerializeField] Light lamp;
         [SerializeField] Renderer lens;
 
@@ -50,7 +53,7 @@ namespace IronLiturgy.Mech
 
         public void Tick(float dt)
         {
-            bool powered = power != null && power.BatteryOn;
+            bool powered = electrics != null ? electrics.Has(Circuit.CabinLt) : power != null && power.BatteryOn;
             int step = powered && cabin != null ? Mathf.Clamp(cabin.Index, 0, Steps.Length - 1) : 0;
             bool red = whiteRed != null && whiteRed.IsOn;
             if (step == _step && red == _red) return;

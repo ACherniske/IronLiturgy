@@ -16,6 +16,8 @@ namespace IronLiturgy.Mech
 
         [Header("Switches (empty: on, full bright, amber, no caution)")]
         [SerializeField] PokeSwitch avionics;
+        [Tooltip("The electrical hub (cockpit finish Task 8): this system's power is its circuit there; none, as before.")]
+        [SerializeField] CockpitElectrics electrics;
         [SerializeField] RotaryKnob brightness;
         [Tooltip("HUD COLOR: off GRN, on AMB.")]
         [SerializeField] PokeSwitch colour;
@@ -39,10 +41,13 @@ namespace IronLiturgy.Mech
         readonly char[] _clock = new char[8];
         Material _phosphor;
         MaterialPropertyBlock _block;
-        float _onSince = -1f, _nextRefresh;
+        float _boot, _lastRefresh = -1f, _nextRefresh;
         int _shownCompass = -1, _shownSecond = -1;
 
         public bool Shown { get; private set; } = true;
+        /// <summary>How far into its boot, seconds: runs while shown, holds while its breaker is out (cockpit finish
+        /// Task 8, Review Focus 1), starts again when AVIONICS goes off.</summary>
+        public float BootElapsed => _boot;
         public Color Colour { get; private set; }
 
         void Update()
@@ -55,9 +60,12 @@ namespace IronLiturgy.Mech
         /// <summary>Sets the HUD from its switches (Update calls it at the refresh rate; tests call it directly).</summary>
         public void Refresh(float time)
         {
-            bool on = avionics == null || avionics.IsOn;
-            if (!on) _onSince = -1f;
-            else if (_onSince < 0f) _onSince = time;
+            bool switchOn = avionics == null || avionics.IsOn;
+            bool on = switchOn && (electrics == null || electrics.Has(Circuit.Hud));
+            float step = _lastRefresh < 0f ? 0f : Mathf.Max(0f, time - _lastRefresh);
+            _lastRefresh = time;
+            if (!switchOn) _boot = 0f;
+            else if (on) _boot = Mathf.Min(_boot + step, HudFace.BootSeconds + 1f);
             if (on != Shown || _block == null)
                 foreach (var p in parts)
                     if (p != null) p.SetActive(on);
@@ -69,7 +77,7 @@ namespace IronLiturgy.Mech
             if (!Application.isPlaying) return;   // edit mode (tests, the fitting): work out the look, touch no scene object
             Paint();
 
-            int boot = Mathf.RoundToInt(time - _onSince < HudFace.BootSeconds ? (time - _onSince) * 1000f : -1);
+            int boot = Mathf.RoundToInt(_boot < HudFace.BootSeconds ? _boot * 1000f : -1);
             foreach (var t in texts)
                 if (t != null) t.maxVisibleCharacters = boot < 0 ? 99999 : HudFace.BootCharacters(boot / 1000f, t.textInfo.characterCount);
 

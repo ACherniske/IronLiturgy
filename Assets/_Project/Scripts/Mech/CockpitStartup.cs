@@ -51,6 +51,8 @@ namespace IronLiturgy.Mech
         [Tooltip("The throw of SHUTTER beside its printed CLOSE (MV6 reads it off the panel).")]
         [SerializeField] ThreeWay closeThrow = ThreeWay.Down;
         [SerializeField] CircuitBreaker shutterBreaker;
+        [Tooltip("The electrical hub (cockpit finish Task 8): this system's power is its circuit there; none, as before.")]
+        [SerializeField] CockpitElectrics electrics;
 
         enum Drive { None, Shut, Open, Hold }
 
@@ -67,6 +69,8 @@ namespace IronLiturgy.Mech
         public bool Powered => _powered;
         /// <summary>The cockpit's electrics are live (the key ON and BATT on): what the fan and lamps run on.</summary>
         public bool BusLive => _live;
+        /// <summary>SHTR's breaker in: the shutter may move (through the hub when there is one; held where it is when out).</summary>
+        public bool ShutterFed => electrics != null ? electrics.BreakerIn(Circuit.Shutter) : shutterBreaker == null || shutterBreaker.IsIn;
 
         /// <summary>Start straight at powered (the mech's MechPower sets it from its own startPowered, before Start).</summary>
         public bool StartPowered
@@ -253,7 +257,7 @@ namespace IronLiturgy.Mech
 
         Drive ShutterWants()
         {
-            if (shutterBreaker != null && !shutterBreaker.IsIn) return Drive.Hold;
+            if (!ShutterFed) return Drive.Hold;
             ThreeWay at = shutterSwitch != null ? shutterSwitch.State : ThreeWay.Centre;
             if (at == closeThrow) return Drive.Shut;
             if (_powered) return Drive.Open;

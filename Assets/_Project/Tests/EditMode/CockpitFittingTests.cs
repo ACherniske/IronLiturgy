@@ -322,7 +322,8 @@ namespace IronLiturgy.Tests
             Assert.IsEmpty(Stray<KitPart>(), "kit parts");
             var allowed = new[] { typeof(PilotSeat), typeof(Fingertips), typeof(CockpitStartup),   // cockpit move plan Task 6: the start-up, on Fitting
                                   typeof(CockpitHands), typeof(CockpitFan),   // deferred clean-up (owner 2026-12-09): the hands' pick, on Fitting; the cab fan on the dash
-                                  typeof(CockpitAudio) };   // cockpit finish Task 20: the start-up's sounds, on Fitting beside it
+                                  typeof(CockpitAudio),   // cockpit finish Task 20: the start-up's sounds, on Fitting beside it
+                                  typeof(CockpitElectrics) };   // cockpit finish Task 8: the electrical hub, on Fitting
             var mech = All<MonoBehaviour>()
                 .Where(c => c != null && c.GetType().Namespace == "IronLiturgy.Mech" && !allowed.Contains(c.GetType()) && !Home(c))
                 .Select(c => c.GetType().Name + " on " + c.name).ToArray();
