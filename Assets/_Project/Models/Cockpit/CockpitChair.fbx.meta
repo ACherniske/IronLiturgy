@@ -38,12 +38,22 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Paint
-    second: {fileID: 2100000, guid: 907baea0991170b45acf4b4428b4a617, type: 2}
+    second: {fileID: 2100000, guid: c960d2799b170dd479db04ac38ca93e0, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Steel
-    second: {fileID: 2100000, guid: 29a2f9cd4457a4b47aa79efda94092f0, type: 2}
+    second: {fileID: 2100000, guid: 9a065a8aadf934b4598e2b96ec78c6ff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Vinyl
+    second: {fileID: 2100000, guid: 3f15c5e909640914898846a654db13eb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Webbing
+    second: {fileID: 2100000, guid: 9beb0fef2bcf5604aac14502cf2b0b0a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
